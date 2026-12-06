@@ -37,7 +37,6 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const [saved, setSaved] = useState<PredictionCandidate[]>([]);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     try { setSaved(await getPredictionCandidates(image.id, projectId)); }
@@ -161,7 +160,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     {embedded && open && <canvas ref={canvasRef} className="sam2-shared-canvas" style={{ pointerEvents: "none" }} aria-label="SAM 3 mask preview" />}
     <div className="sam3-toolkit">
       <div className="sam2-model-status">
-        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><div className="sam3-status-actions"><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span><button type="button" className="sam2-toolkit-help" onClick={() => setHelpOpen(true)} aria-label="How to use SAM 3">?</button></div></div>
+        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
         <div className="sam2-toolkit-runtime" role="status"><span>{status}</span><span className="sam2-toolkit-runtime-meta">Inference {inferenceMs === null ? "—" : inferenceMs.toFixed(0) + " ms"} · {size.width ? size.width + " × " + size.height : "image pending"}</span></div>
         {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Loading SAM 3"><span style={{ width: (phase === "loading" ? progress : 65) + "%" }} /></div>}
       </div>
@@ -182,12 +181,11 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         <div className="sam2-section-heading"><strong>SAVED SUGGESTIONS</strong><span className="sam2-section-meta">{saved.filter(item => item.modelId === "sam3-text-onnx").length} saved</span></div>
         <div className="sam2-suggestions-list">{saved.filter(item => item.modelId === "sam3-text-onnx").length === 0 ? <span style={{ fontSize: 10, color: "#858c96" }}>No SAM 3 suggestions saved for this image.</span> : saved.filter(item => item.modelId === "sam3-text-onnx").map(candidate => <div key={candidate.id} className="sam2-suggestion-row">
           <div className="sam2-suggestion-info"><strong>{candidate.modelName}</strong><div>{String(candidate.prediction.metadata?.prompt ?? "Text prompt")} · {candidate.prediction.score === undefined ? "score unavailable" : (candidate.prediction.score * 100).toFixed(1) + "%"} · {candidate.status}</div></div>
-          {candidate.status === "pending" ? <div style={{ display: "flex", gap: 5 }}><button type="button" style={{ border: "1px solid #3b414a", borderRadius: 5, padding: "7px 9px", background: "#252a31", color: "#d5d1c9", fontSize: 10 }} disabled={busy} onClick={() => void review(candidate, "accepted")}>Accept</button><button type="button" style={{ border: "1px solid #3b414a", borderRadius: 5, padding: "7px 9px", background: "#252a31", color: "#d5d1c9", fontSize: 10 }} disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button></div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
+          {candidate.status === "pending" ? <div style={{ display: "flex", gap: 5 }}><button type="button" className="sam2-yolo-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}>Accept as vectors</button><button type="button" className="sam2-yolo-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button></div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
         </div>)}</div>
       </div>
       {error && <div role="alert" className="sam2-model-error"><span>{error}</span><button type="button" onClick={() => { setError(""); setBackend(null); setEncoded(false); setProgress(0); setPhase("idle"); setStatus("Retrying SAM 3 initialization…"); }}>Retry setup</button></div>}
       <p className="sam2-toolkit-hint">SAM 3 runs locally in your browser using WebGPU. Model files are cached where browser storage permits, and initialized sessions remain in a shared worker while this page stays open. Meta’s SAM License applies to the model; review its terms before redistribution.</p>
     </div>
-    {embedded && helpOpen && <div className="sam2-help-overlay" role="dialog" aria-modal="true"><div className="sam2-help-panel"><div className="sam2-help-heading"><div><span className="sam2-toolkit-kicker">QUICK GUIDE</span><h2>Using SAM 3</h2></div><button type="button" className="sam2-toolkit-close" onClick={() => setHelpOpen(false)}>×</button></div><p>Enter a text description, run segmentation, inspect each candidate on the canvas, save useful masks, then accept them from Saved Suggestions. Accepted masks enter the normal raster-editing and vectorization workflow.</p><button type="button" className="sam2-help-done" onClick={() => setHelpOpen(false)}>Got it</button></div></div>}
   </>;
 }
