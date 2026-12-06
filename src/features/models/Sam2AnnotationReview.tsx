@@ -63,7 +63,6 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [box, setBox] = useState<PromptBox | null>(null);
   const [mode, setMode] = useState<"positive" | "negative" | "box">("positive");
   const [mask, setMask] = useState<Uint8Array | null>(null);
-  const [reviewHover, setReviewHover] = useState(false);
   const [score, setScore] = useState<number | null>(null);
   const [encodingMs, setEncodingMs] = useState<number | null>(null);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
@@ -115,7 +114,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     const ctx = canvas.getContext("2d"); if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, viewport.width, viewport.height);
     ctx.setTransform(dpr * canvasRect.scale, 0, 0, dpr * canvasRect.scale, dpr * canvasRect.x, dpr * canvasRect.y);
-    if (reviewHover && mask && mask.length === size.width * size.height) {
+    if (mask && mask.length === size.width * size.height) {
       const path = new Path2D(maskToSvgPath(mask, size.width, size.height));
       ctx.globalAlpha = 0.12;
       ctx.fillStyle = classColor;
@@ -128,7 +127,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     ctx.lineWidth = Math.max(2, 2 / canvasRect.scale); ctx.strokeStyle = classColor;
     if (box) ctx.strokeRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
     points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = classColor; ctx.fill(); ctx.strokeStyle = p.label ? "#17191d" : "#ffffff"; ctx.stroke(); });
-  }, [mask, points, box, size, embedded, open, canvasRect, viewport, reviewHover, classColor]);
+  }, [mask, points, box, size, embedded, open, canvasRect, viewport, classColor]);
 
   function loadModel() { modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setEncodingMs(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
   async function encode() {
@@ -204,7 +203,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <button style={button} onClick={loadModel} disabled={phase === "loading" || phase === "encoding"}>Load model</button>
         <button style={button} onClick={() => void encode()} disabled={phase !== "ready" || !imageUrl || !!mask}>Encode image</button>
         <button style={button} onClick={clearPrompts} disabled={phase === "decoding" || (!points.length && !box && !mask)}>Clear prompts</button>
-        <button style={{ ...button, borderColor: "#8d5b4a" }} onClick={() => void reviewCurrentMask("accepted")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}>Accept mask</button><button style={button} onClick={() => void reviewCurrentMask("rejected")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}>Reject</button>
+        <button style={{ ...button, borderColor: "#8d5b4a" }} onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}>Accept mask</button><button style={button} onClick={() => void reviewCurrentMask("rejected")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}>Reject</button>
       </div>}
       {!embedded && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 190px", gap: 12, alignItems: "start" }}>
         <div style={{ position: "relative", background: "#111419", borderRadius: 5, overflow: "hidden", lineHeight: 0, minHeight: 120 }}>
@@ -268,7 +267,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           <button onClick={() => void reviewCurrentMask("rejected")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}><Ban size={13} /> Reject</button>
         </div>
         {error && <div role="alert" className="sam2-model-error">{error}</div>}
-        <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}Hover over Accept mask or Reject to preview the generated vector outline on the image.</div>
+        <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The generated mask appears on the image as soon as each prompt finishes. Add positive or negative points, or draw a box, to refine it before accepting or rejecting.</div>
       </>}
       </>}
     </section>}
