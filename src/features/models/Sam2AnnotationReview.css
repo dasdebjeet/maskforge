@@ -823,3 +823,25 @@
   .sam3-candidate { grid-template-columns:minmax(0,1fr); }
   .sam3-candidate-actions { grid-template-columns:minmax(0,1fr) minmax(76px,auto); }
 }
+
+/* Shared live diagnostics: bounded height with an always-visible inner scrollbar. */
+.ai-diagnostics-panel {
+  display:grid; grid-template-rows:auto minmax(0,1fr); gap:6px;
+  height:126px; min-height:126px; max-height:126px; min-width:0;
+  padding:8px; border:1px solid var(--line-soft); border-radius:6px;
+  background:#151a20; overflow:hidden;
+}
+.ai-diagnostics-heading { display:flex; align-items:center; gap:8px; min-width:0; color:var(--muted); font:9px var(--mono); letter-spacing:.7px; }
+.ai-diagnostics-heading > span:nth-child(2) { margin-left:auto; color:#858d97; font-size:8px; white-space:nowrap; }
+.ai-diagnostics-heading button { padding:3px 6px; border:1px solid var(--line); border-radius:4px; color:#aeb4ba; background:#20262d; font:8px var(--sans); cursor:pointer; }
+.ai-diagnostics-heading button:disabled { opacity:.4; cursor:default; }
+.ai-diagnostics-list { display:grid; align-content:start; gap:5px; min-height:0; overflow-x:hidden; overflow-y:scroll; padding-right:4px; scrollbar-width:thin; scrollbar-color:#68717c #20262d; }
+.ai-diagnostics-list::-webkit-scrollbar { width:8px; }
+.ai-diagnostics-list::-webkit-scrollbar-track { background:#20262d; border-radius:8px; }
+.ai-diagnostics-list::-webkit-scrollbar-thumb { background:#68717c; border:2px solid #20262d; border-radius:8px; }
+.ai-diagnostic-entry { display:grid; grid-template-columns:64px minmax(0,1fr); gap:7px; min-width:0; color:#aeb4ba; font-size:8px; line-height:1.45; }
+.ai-diagnostic-entry time { color:#858d97; font:8px var(--mono); white-space:nowrap; }
+.ai-diagnostic-entry strong { display:block; color:#c7cbd0; font-size:8px; font-weight:600; overflow-wrap:anywhere; }
+.ai-diagnostic-entry small { display:block; margin-top:2px; color:#858d97; font:8px/1.4 var(--mono); overflow-wrap:anywhere; white-space:normal; }
+.ai-diagnostics-empty { margin:4px 0; color:#858d97; font-size:8px; }
+@media(max-width:760px) { .ai-diagnostics-panel { height:112px; min-height:112px; max-height:112px; } }
