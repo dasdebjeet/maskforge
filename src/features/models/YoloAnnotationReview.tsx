@@ -268,9 +268,6 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         </g>
       </svg>, canvasHost)}
     <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
-    <div className="sam2-yolo-intro">
-      <p>Generate object proposals locally with the selected model. Review each instance before accepting it into MaskForge's vector annotation workflow. Automatic checks flag unusual masks, but cannot confirm that a detection matches your intended prompt.</p>
-    </div>
 
     <div className="sam2-model-status">
       <div className="sam2-section-heading">
