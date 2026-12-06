@@ -5,6 +5,7 @@ import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
 import { maskToSvgPath } from "./maskToSvgPath";
 import { logAiAssist } from "./aiAssistLogger";
+import { AiAssistDiagnostics } from "./AiAssistDiagnostics";
 import { createSam3Adapter, type Sam3Adapter, type Sam3Candidate, type Sam3WorkerReply } from "./sam3Adapter";
 
 type CanvasRect = { x: number; y: number; scale: number };
