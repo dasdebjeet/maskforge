@@ -10,6 +10,7 @@ import { Sam3AnnotationReview } from "./Sam3AnnotationReview";
 import { getInteractiveModelProvider, listInteractiveModelProviders, registerInteractiveModelProvider } from "./modelRegistry";
 import { CustomDropdown } from "../../components/CustomDropdown";
 import { logAiAssist } from "./aiAssistLogger";
+import { AiAssistDiagnostics } from "./AiAssistDiagnostics";
 
 type CanvasRect = { x: number; y: number; scale: number };
 type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
@@ -258,6 +259,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           </div>
           {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
         </div>
+        <AiAssistDiagnostics />
         <div className="sam2-toolkit-section sam2-prompt-section">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">PROMPT</span>
