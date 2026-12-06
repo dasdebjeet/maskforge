@@ -31,16 +31,48 @@ const BPE_URL="https://raw.githubusercontent.com/wkentaro/osam/main/osam/_models
 let ort=null,sessions={},imageBitmap=null,features=null,tokenizer=null;
 const log=m=>{logEl.textContent+="\n["+new Date().toLocaleTimeString()+"] "+m;logEl.scrollTop=logEl.scrollHeight};
 function status(id,s){$(id).textContent=s}
+function describeError(error){
+if(error===undefined)return "Unknown error (undefined rejection)";
+if(error===null)return "Unknown error (null rejection)";
+if(typeof error==="string")return error;
+if(typeof error!=="object")return String(error);
+const details={name:error.name,message:error.message,stack:error.stack};
+for(const key of Object.getOwnPropertyNames(error)){if(!(key in details)){try{details[key]=String(error[key])}catch{details[key]="[unreadable]"}}}
+return Object.entries(details).filter(([,v])=>v!==undefined&&v!=="").map(([k,v])=>k+": "+v).join(" | ")||Object.prototype.toString.call(error)
+}
+function enableLargeModelWebGpuLimits(){
+const gpu=navigator.gpu,originalRequestAdapter=gpu.requestAdapter.bind(gpu);
+gpu.requestAdapter=async options=>{
+const adapter=await originalRequestAdapter(options);
+if(!adapter)return adapter;
+const originalRequestDevice=adapter.requestDevice.bind(adapter);
+adapter.requestDevice=async descriptor=>{
+const requiredLimits={...(descriptor?.requiredLimits||{})};
+for(const key of ["maxBufferSize","maxStorageBufferBindingSize"]){
+const supported=adapter.limits[key];
+if(Number.isFinite(supported)&&supported>0)requiredLimits[key]=supported;
+}
+log("Requesting WebGPU device limits: maxBufferSize "+(requiredLimits.maxBufferSize/1048576).toFixed(0)+" MiB; maxStorageBufferBindingSize "+(requiredLimits.maxStorageBufferBindingSize/1048576).toFixed(0)+" MiB.");
+const device=await originalRequestDevice({...descriptor,requiredLimits});
+log("WebGPU device granted limits: maxBufferSize "+(device.limits.maxBufferSize/1048576).toFixed(0)+" MiB; maxStorageBufferBindingSize "+(device.limits.maxStorageBufferBindingSize/1048576).toFixed(0)+" MiB.");
+device.addEventListener("uncapturederror",event=>log("UNCAUGHT WEBGPU ERROR: "+(event.error?.message||String(event.error))));
+return device;
+};
+return adapter;
+};
+log("Large-model WebGPU limit negotiation enabled.");
+}
 function card(){ $("modelInfo").innerHTML=[["Image encoder",sessions.image?"Ready · FP16 fused WebGPU":"Not initialized"],["Language encoder",sessions.language?"Ready · FP16":"Not initialized"],["Decoder",sessions.decoder?"Ready · FP16":"Not initialized"]].map(([a,b])=>'<div class="item"><strong>'+a+'</strong>'+b+'</div>').join("")}
 async function fetchBytes(url,label){log("Downloading "+label+"…");const r=await fetch(url,{mode:"cors"});if(!r.ok)throw Error(label+" download failed: HTTP "+r.status);const b=await r.arrayBuffer();log(label+" downloaded: "+(b.byteLength/1048576).toFixed(1)+" MiB");return b}
 function bytesToUnicode(){const bs=[...Array(94)].map((_,i)=>i+33).concat([...Array(12)].map((_,i)=>i+161),[...Array(2)].map((_,i)=>i+174),[...Array(30)].map((_,i)=>i+ 'ÿ'.charCodeAt(0)-29));const cs=bs.slice();let n=0;for(let b=0;b<256;b++)if(!bs.includes(b)){bs.push(b);cs.push(256+n++)}const map=Object.fromEntries(bs.map((b,i)=>[b,String.fromCharCode(cs[i])]));return {map,chars:cs.map(cp=>String.fromCharCode(cp))}}
 async function makeTokenizer(){const gz=await fetchBytes(BPE_URL,"CLIP BPE vocabulary");const stream=new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));const text=await new Response(stream).text();const lines=text.split("\n").slice(1,49152-256-2+1);const merges=lines.map(x=>x.trim().split(" ")).filter(x=>x.length===2);const byteMap=bytesToUnicode(),bt=byteMap.map,vocab=byteMap.chars;const all=[...vocab,...vocab.map(x=>x+"</w>"),...merges.map(x=>x.join("")),"<|startoftext|>","<|endoftext|>"];const enc=new Map(all.map((x,i)=>[x,i]));const ranks=new Map(merges.map((x,i)=>[x.join(" "),i]));const cache=new Map();function bpe(token){if(cache.has(token))return cache.get(token);let word=[...token.slice(0,-1),token.slice(-1)+"</w>"];while(word.length>1){let best=-1,pair=null;for(let i=0;i<word.length-1;i++){const key=word[i]+" "+word[i+1],rank=ranks.get(key);if(rank!==undefined&&(best<0||rank<best)){best=rank;pair=[word[i],word[i+1]]}}if(!pair)break;const next=[];for(let i=0;i<word.length;i++){if(i<word.length-1&&word[i]===pair[0]&&word[i+1]===pair[1]){next.push(pair[0]+pair[1]);i++}else next.push(word[i])}word=next}const out=word.join(" ");cache.set(token,out);return out}
 return {encode(input){const cleaned=input.trim().replace(/\s+/g," ").toLowerCase();const pieces=cleaned.match(/'s|'t|'re|'ve|'m|'ll|'d|[\p{L}]+|[\p{N}]+|[^\s\p{L}\p{N}]+/gu)||[];const ids=[];for(const p of pieces){const mapped=[...new TextEncoder().encode(p)].map(b=>bt[b]).join("");for(const sub of bpe(mapped).split(" ")){const id=enc.get(sub);if(id===undefined)throw Error("Tokenizer vocabulary missing token: "+sub);ids.push(id)}}const out=new Array(32).fill(0);out[0]=49406;ids.slice(0,30).forEach((id,i)=>out[i+1]=id);out[Math.min(ids.length+1,31)]=49407;return BigInt64Array.from(out.map(BigInt))}}}
 async function init(){const btn=$("loadModels");btn.disabled=true;status("modelStatus","Initializing runtime and downloading models…");try{
-ort=await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/+esm");ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
 if(!navigator.gpu)throw Error("WebGPU is unavailable. Use a recent Chrome or Edge with WebGPU enabled.");
-const adapter=await navigator.gpu.requestAdapter();if(!adapter)throw Error("No WebGPU adapter available.");
-const device=await adapter.requestDevice();log("WebGPU adapter acquired; max buffer "+(device.limits.maxBufferSize/1048576).toFixed(0)+" MiB.");device.destroy();
+enableLargeModelWebGpuLimits();
+ort=await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/+esm");ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";ort.env.debug=true;ort.env.logLevel="verbose";
+const adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});if(!adapter)throw Error("No WebGPU adapter available.");
+log("WebGPU adapter acquired; adapter maxBufferSize "+(adapter.limits.maxBufferSize/1048576).toFixed(0)+" MiB; adapter maxStorageBufferBindingSize "+(adapter.limits.maxStorageBufferBindingSize/1048576).toFixed(0)+" MiB.");
 tokenizer=await makeTokenizer();
 for(const [key,label] of [["image","SAM 3 FP16 fused image encoder"],["language","SAM 3 FP16 language encoder"],["decoder","SAM 3 FP16 decoder"]]){
 const bytes=await fetchBytes(URLS[key],label);
@@ -49,7 +81,7 @@ log(label+" session created. Inputs: "+sessions[key].inputNames.join(", ")+" · 
 card();
 }
 status("modelStatus","All three model sessions ready");$("run").disabled=!imageBitmap;log("SAM 3 text pipeline sessions are initialized.");
-}catch(e){status("modelStatus","Initialization failed: "+e.message);log("ERROR: "+e.message);log("If the browser runs out of memory, reload the page. Model downloads are not cached by this prototype.");}finally{btn.disabled=false}}
+}catch(e){const detail=describeError(e);status("modelStatus","Initialization failed: "+detail);log("INITIALIZATION ERROR: "+detail);log("If the browser reports a GPU buffer limit, check the adapter/device limit lines above. If it reports out of memory, reload the page before retrying.");}finally{btn.disabled=false}}
 function loadImage(file){return new Promise((resolve,reject)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);resolve(im)};im.onerror=reject;im.src=u})}
 $("imageFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{imageBitmap=await loadImage(f);const c=$("result"),ctx=c.getContext("2d");c.width=imageBitmap.naturalWidth;c.height=imageBitmap.naturalHeight;ctx.drawImage(imageBitmap,0,0);status("runStatus","Image ready · "+c.width+"×"+c.height);$("run").disabled=!sessions.decoder;log("Image loaded: "+f.name+" ("+c.width+"×"+c.height+")")}catch(err){log("Image error: "+err.message)}});
 $("loadModels").addEventListener("click",init);
