@@ -6,6 +6,8 @@ import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
 import { maskToSvgPath } from "./maskToSvgPath";
+import { logAiAssist } from "./aiAssistLogger";
+import { AiAssistDiagnostics } from "./AiAssistDiagnostics";
 import { appConfig, getModelManifest } from "../../config/appConfig";
 
 type WorkerCandidate = {
@@ -133,16 +135,17 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     const worker = new Worker(new URL("./yolo.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (event: MessageEvent<WorkerReply>) => {
       const reply = event.data;
-      if (reply.type === "fallback") { setStatus(reply.message ?? "Switching runtime…"); return; }
+      if (reply.type === "fallback") { logAiAssist(modelLabel, "runtime-fallback", { message: reply.message }, "warn"); setStatus(reply.message ?? "Switching runtime…"); return; }
       const item = pending.current.get(reply.id);
       if (!item) return;
       pending.current.delete(reply.id);
       window.clearTimeout(item.timer);
-      if (reply.type === "error") item.reject(new Error(reply.message || "YOLO worker failed."));
+      if (reply.type === "error") { logAiAssist(modelLabel, "worker-error", { message: reply.message }, "error"); item.reject(new Error(reply.message || "YOLO worker failed.")); }
       else item.resolve(reply);
     };
     worker.onerror = event => {
       const reason = new Error(event.message || "YOLO worker failed.");
+      logAiAssist(modelLabel, "worker-crashed", { message: reason.message, filename: event.filename, line: event.lineno, column: event.colno }, "error");
       setError(reason.message);
       setRunning(false);
       setModelReady(false);
@@ -154,6 +157,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
 
   async function loadModel() {
     if (modelReady || running) return;
+    logAiAssist(modelLabel, "initialize-start", { modelId, imageId: image.id });
     setError("");
     setModelReady(false);
     setStatus(`Downloading hosted ${modelLabel} ONNX weights…`);
@@ -189,9 +193,11 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       const reply = await send("init", { model: buffer, classNames }, [buffer]);
       if (reply.type !== "ready") throw new Error(reply.message || "The hosted model did not initialize.");
       setBackend(reply.backend ?? null);
+      logAiAssist(modelLabel, "runtime-ready", { backend: reply.backend ?? "unknown", inputWidth: reply.inputWidth, inputHeight: reply.inputHeight, modelVersion: modelVersionRef.current });
       setModelReady(true);
       setStatus(`Hosted ${modelLabel} ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
     } catch (reason) {
+      logAiAssist(modelLabel, "initialize-failed", { error: reason }, "error");
       setError(reason instanceof Error ? reason.message : "Could not load the hosted YOLO model.");
       setStatus("Hosted model unavailable. Check the Pages model asset deployment.");
     }
@@ -204,11 +210,13 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       setStatus("No supported prompt selected.");
       return;
     }
+    logAiAssist(modelLabel, "inference-start", { threshold, promptClasses: matchedClassIndices, width: image.width, height: image.height }, "debug");
     setRunning(true); setError(""); setStatus("Running instance segmentation locally…");
     try {
       const blob = await getOriginalImage(image.id);
       if (!blob) throw new Error("The original image is unavailable in local storage.");
       const bitmap = await createImageBitmap(blob);
+      const inferenceStartedAt = performance.now();
       const reply = await send("predict", { bitmap, threshold, classIndices: isYoloE && promptInput.trim() ? matchedClassIndices : undefined }, [bitmap]);
       if (reply.type !== "predictions" || !reply.candidates) throw new Error(reply.message || "YOLO returned no usable predictions.");
       const runtime = backend === "webgpu" ? "browser-webgpu" : "browser-wasm";
@@ -226,10 +234,12 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         },
         status: "pending", createdAt: Date.now(),
       }));
+      logAiAssist(modelLabel, "inference-complete", { detectionCount: proposals.length, inferenceMs: Number((performance.now() - inferenceStartedAt).toFixed(1)), backend, threshold, detections: proposals.map(candidate => ({ className: candidate.prediction.className, score: candidate.prediction.score, box: candidate.prediction.box })) });
       setCandidates(proposals);
       const promptStatus = isYoloE && promptInput.trim() ? ` Prompt filter: ${matchedPrompts.filter(item => item.index >= 0).map(item => item.term).join(", ")}.` : "";
       setStatus(proposals.length ? `Found ${proposals.length} detection(s). Accept or reject each mask.${promptStatus}` : `No objects met the confidence threshold or selected prompts.${promptStatus} Lower the threshold or try another supported class.`);
     } catch (reason) {
+      logAiAssist(modelLabel, "inference-failed", { error: reason instanceof Error ? reason.message : String(reason) }, "error");
       setError(reason instanceof Error ? reason.message : "YOLO inference failed.");
       setStatus("Inference did not complete.");
     } finally { setRunning(false); }
@@ -238,10 +248,12 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   async function review(candidate: PredictionCandidate, decision: "accepted" | "rejected") {
     setBusy(true); setError("");
     try {
-      if (decision === "accepted") await onAccept(candidate);
+      if (decision === "accepted") { await onAccept(candidate); logAiAssist(modelLabel, "detection-accepted", { className: candidate.prediction.className, score: candidate.prediction.score, candidateId: candidate.id }); }
+      else logAiAssist(modelLabel, "detection-rejected", { className: candidate.prediction.className, score: candidate.prediction.score, candidateId: candidate.id });
       setCandidates(current => current.filter(item => item.id !== candidate.id));
       setStatus(decision === "accepted" ? "Mask accepted and added to annotations." : "Detection rejected.");
     } catch (reason) {
+      logAiAssist(modelLabel, "detection-review-failed", { candidateId: candidate.id, error: reason instanceof Error ? reason.message : String(reason) }, "error");
       setError(reason instanceof Error ? reason.message : "Could not accept the prediction.");
     } finally { setBusy(false); }
   }
@@ -256,9 +268,6 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         </g>
       </svg>, canvasHost)}
     <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
-    <div className="sam2-yolo-intro">
-      <p>Generate object proposals locally with the selected model. Review each instance before accepting it into MaskForge's vector annotation workflow. Automatic checks flag unusual masks, but cannot confirm that a detection matches your intended prompt.</p>
-    </div>
 
     <div className="sam2-model-status">
       <div className="sam2-section-heading">
@@ -273,6 +282,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       {running && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
       {error && <div className="sam2-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
     </div>
+    <AiAssistDiagnostics />
 
     {isYoloE && <div className="sam2-yolo-prompt-controls">
       <div className="sam2-yolo-prompt-title-row">
@@ -350,20 +360,18 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         <div><span className="sam2-toolkit-kicker">DETECTIONS</span><small>Accept or reject each generated mask</small></div>
         <span className="sam2-yolo-count">{modelCandidates.length}</span>
       </div>
-      {modelCandidates.length ? <div className="sam2-yolo-candidate-list">
+      {modelCandidates.length ? <div className="sam3-candidate-list">
         {modelCandidates.map(candidate =>
-          <article className="sam2-yolo-candidate" key={candidate.id} onMouseEnter={() => setHoveredCandidateId(candidate.id)} onMouseLeave={() => setHoveredCandidateId(null)}>
-            <div className="sam2-yolo-candidate-top">
-              <div><strong>{getCandidateClassName(candidate)}</strong><span>Detection {String(candidate.prediction.metadata?.query ?? "—")}</span></div>
-              <span className="sam2-yolo-confidence">{Math.round((candidate.prediction.score ?? 0) * 100)}<small>%</small></span>
-            </div>
+          <article className="sam3-candidate" key={candidate.id} onMouseEnter={() => setHoveredCandidateId(candidate.id)} onMouseLeave={() => setHoveredCandidateId(null)}>
+            <div className="sam3-candidate-select"><span>{getCandidateClassName(candidate)} · Detection {String(candidate.prediction.metadata?.query ?? "—")}</span><strong>{Math.round((candidate.prediction.score ?? 0) * 100)}% confidence</strong></div>
+
             {getCandidateQualityWarnings(candidate).length > 0 && <div className="sam2-yolo-quality-warning" role="note">
               <AlertCircle size={13}/>
               <div><strong>Check this mask before accepting</strong><ul>{getCandidateQualityWarnings(candidate).map(warning => <li key={warning}>{warning}</li>)}</ul></div>
             </div>}
-            {candidate.status === "pending" ? <div className="sam2-yolo-candidate-actions">
-              <button type="button" className="sam2-yolo-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={13}/>Accept mask</button>
-              <button type="button" className="sam2-yolo-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button>
+            {candidate.status === "pending" ? <div className="sam3-candidate-actions">
+              <button type="button" className="sam3-candidate-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={13}/>Accept mask</button>
+              <button type="button" className="sam3-candidate-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button>
             </div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
           </article>
         )}
