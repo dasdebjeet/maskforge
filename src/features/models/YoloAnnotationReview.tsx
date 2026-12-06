@@ -246,7 +246,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   }
 
   if (!open) return null;
-  const pendingCandidates = candidates.filter(item => item.modelId === candidateModelId && item.status === "pending");
+  const modelCandidates = candidates.filter(item => item.modelId === candidateModelId);
+  const pendingCandidates = modelCandidates.filter(item => item.status === "pending");
   return <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
     <div className="sam2-yolo-intro">
       <p>Generate object proposals locally with the selected model. Review each instance before accepting it into MaskForge's vector annotation workflow. Automatic checks flag unusual masks, but cannot confirm that a detection matches your intended prompt.</p>
@@ -340,10 +341,10 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     <div className="sam2-yolo-review">
       <div className="sam2-yolo-review-heading">
         <div><span className="sam2-toolkit-kicker">SAVED SUGGESTIONS</span><small>Accept or reject each generated mask</small></div>
-        <span className="sam2-yolo-count">{pendingCandidates.length}</span>
+        <span className="sam2-yolo-count">{modelCandidates.length}</span>
       </div>
-      {pendingCandidates.length ? <div className="sam2-yolo-candidate-list">
-        {pendingCandidates.map(candidate =>
+      {modelCandidates.length ? <div className="sam2-yolo-candidate-list">
+        {modelCandidates.map(candidate =>
           <article className="sam2-yolo-candidate" key={candidate.id}>
             <div className="sam2-yolo-candidate-top">
               <div><strong>{getCandidateClassName(candidate)}</strong><span>Detection {String(candidate.prediction.metadata?.query ?? "—")}</span></div>
@@ -353,13 +354,13 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
               <AlertCircle size={13}/>
               <div><strong>Check this mask before accepting</strong><ul>{getCandidateQualityWarnings(candidate).map(warning => <li key={warning}>{warning}</li>)}</ul></div>
             </div>}
-            <div className="sam2-yolo-candidate-actions">
+            {candidate.status === "pending" ? <div className="sam2-yolo-candidate-actions">
               <button type="button" className="sam2-yolo-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={13}/>Accept as vectors</button>
               <button type="button" className="sam2-yolo-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button>
-            </div>
+            </div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
           </article>
         )}
-      </div> : <div className="sam2-yolo-empty"><span className="sam2-yolo-empty-mark">—</span><span>No pending YOLO proposals for this image.</span></div>}
+      </div> : <div className="sam2-yolo-empty"><span className="sam2-yolo-empty-mark">—</span><span>No YOLO suggestions saved for this image yet.</span></div>}
     </div>
 
     <p className="sam2-yolo-license">{modelLabel} · AGPL-3.0. {isYoloE ? `Static text-prompt profile: ${modelClassNames.length} baked classes; change the vocabulary by exporting a new profile.` : isYolo11 ? "Raw YOLO11 segmentation output with browser-side NMS." : "YOLO26 NMS-free segmentation output."}</p>
