@@ -51,10 +51,15 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   const response = await fetch(url, { mode: "cors", cache: "force-cache" });
   if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + ").");
   const total = Number(response.headers.get("content-length")) || 0;
+  // Cache the response stream in parallel instead of copying the 771 MiB model
+  // buffer a second time just to persist it.
+  const cacheWrite = cache.put(url, response.clone()).catch(() => {
+    log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy.");
+  });
   const reader = response.body?.getReader();
   if (!reader) {
     const bytes = await response.arrayBuffer();
-    try { await cache.put(url, new Response(bytes.slice(0), { headers: response.headers })); } catch { log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."); }
+    await cacheWrite;
     return bytes;
   }
   const chunks: Uint8Array[] = [];
@@ -71,172 +76,6 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   const bytes = new Uint8Array(received);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  try { await cache.put(url, new Response(bytes.slice().buffer, { headers: response.headers })); } catch { log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."); }
-  log(id, label + " downloaded (" + (received / 1048576).toFixed(1) + " MiB) and cached.");
+  await cacheWrite;
+  log(id, label + " downloaded (" + (received / 1048576).toFixed(1) + " MiB).");
   return bytes.buffer;
-}
-async function createTokenizer(id: number) {
-  const gz = await cachedBytes(BPE_URL, "CLIP tokenizer vocabulary", id);
-  const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
-  const text = await new Response(stream).text();
-  const lines = text.split("\n").slice(1, 49152 - 256 - 2 + 1);
-  const merges = lines.map(line => line.trim().split(" ")).filter(pair => pair.length === 2);
-  const initial: number[] = [...Array(94)].map((_, i) => i + 33).concat([...Array(12)].map((_, i) => i + 161), [...Array(82)].map((_, i) => i + 174));
-  const byteValues = [...initial];
-  const codepoints = [...initial];
-  let n = 0;
-  for (let b = 0; b < 256; b++) if (!byteValues.includes(b)) { byteValues.push(b); codepoints.push(256 + n++); }
-  const byteMap = new Map(byteValues.map((value, index) => [value, String.fromCharCode(codepoints[index])]));
-  const vocabChars = codepoints.map(value => String.fromCharCode(value));
-  const all = [...vocabChars, ...vocabChars.map(value => value + "</w>"), ...merges.map(pair => pair.join("")), "<|startoftext|>", "<|endoftext|>"];
-  const encoder = new Map(all.map((value, index) => [value, index]));
-  const ranks = new Map(merges.map((pair, index) => [pair.join(" "), index]));
-  const cache = new Map<string, string>();
-  function bpe(token: string) {
-    const known = cache.get(token); if (known) return known;
-    let word = [...token.slice(0, -1), token.slice(-1) + "</w>"];
-    while (word.length > 1) {
-      let best = Infinity; let pair: [string, string] | null = null;
-      for (let i = 0; i < word.length - 1; i++) { const rank = ranks.get(word[i] + " " + word[i + 1]); if (rank !== undefined && rank < best) { best = rank; pair = [word[i], word[i + 1]]; } }
-      if (!pair) break;
-      const next: string[] = [];
-      for (let i = 0; i < word.length; i++) { if (i < word.length - 1 && word[i] === pair[0] && word[i + 1] === pair[1]) { next.push(pair[0] + pair[1]); i++; } else next.push(word[i]); }
-      word = next;
-    }
-    const result = word.join(" "); cache.set(token, result); return result;
-  }
-  return { encode(input: string) {
-    const cleaned = input.trim().replace(/\s+/g, " ").toLowerCase();
-    const pieces = cleaned.match(/'s|'t|'re|'ve|'m|'ll|'d|[\p{L}]+|[\p{N}]+|[^\s\p{L}\p{N}]+/gu) ?? [];
-    const ids: number[] = [];
-    for (const piece of pieces) {
-      const mapped = [...new TextEncoder().encode(piece)].map(byte => byteMap.get(byte) ?? "").join("");
-      for (const token of bpe(mapped).split(" ")) { const tokenId = encoder.get(token); if (tokenId === undefined) throw new Error("Tokenizer vocabulary missing token: " + token); ids.push(tokenId); }
-    }
-    const output = new Array<bigint>(32).fill(0n); output[0] = 49406n;
-    ids.slice(0, 30).forEach((tokenId, index) => { output[index + 1] = BigInt(tokenId); });
-    output[Math.min(ids.length + 1, 31)] = 49407n;
-    return BigInt64Array.from(output);
-  } };
-}
-async function initialize(id: number) {
-  if (imageSession && languageSession && decoderSession && tokenizer) { reply(id, "ready", { backend: "webgpu", cached: true }); return; }
-  if (!navigator.gpu) throw new Error("WebGPU is unavailable. Use a recent desktop Chrome or Edge browser.");
-  patchLimits(id);
-  progress(id, "Loading ONNX Runtime Web 1.31.1…");
-  const runtimeBase = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1";
-  ort = await import(/* @vite-ignore */ runtimeBase + "/webgpu/+esm") as Ort;
-  ort.env.wasm.wasmPaths = runtimeBase + "/dist/";
-  ort.env.debug = false;
-  const adapter = await gpu.requestAdapter({ powerPreference: "high-performance" });
-  if (!adapter) throw new Error("No WebGPU adapter is available.");
-  if (ort.env.webgpu) { ort.env.webgpu.adapter = adapter; ort.env.webgpu.powerPreference = "high-performance"; }
-  log(id, "ONNX Runtime Web 1.31.1 loaded; high-performance WebGPU adapter selected.");
-  tokenizer = await createTokenizer(id);
-  progress(id, "Creating SAM 3 image encoder session…");
-  imageSession = await ort.InferenceSession.create(IMAGE_URL, { executionProviders: ["webgpu"], graphOptimizationLevel: "disabled", logSeverityLevel: 3 });
-  log(id, "SAM 3 fused FP16 image encoder session ready.");
-  const languageBytes = await cachedBytes(LANGUAGE_URL, "SAM 3 FP16 language encoder", id);
-  progress(id, "Creating language encoder session…");
-  languageSession = await ort.InferenceSession.create(languageBytes, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 });
-  log(id, "SAM 3 language encoder session ready.");
-  const decoderBytes = await cachedBytes(DECODER_URL, "SAM 3 FP16 decoder", id);
-  progress(id, "Creating mask decoder session…");
-  decoderSession = await ort.InferenceSession.create(decoderBytes, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 });
-  log(id, "SAM 3 decoder session ready.");
-  reply(id, "ready", { backend: "webgpu", cached: false });
-}
-function makeImageTensor(bitmap: ImageBitmap) {
-  const canvas = new OffscreenCanvas(1008, 1008);
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Could not create the SAM 3 preprocessing canvas.");
-  context.imageSmoothingEnabled = true; context.imageSmoothingQuality = "high";
-  context.drawImage(bitmap, 0, 0, 1008, 1008);
-  const rgba = context.getImageData(0, 0, 1008, 1008).data;
-  const plane = 1008 * 1008; const data = new Uint8Array(plane * 3);
-  for (let i = 0; i < plane; i++) { data[i] = rgba[i * 4]; data[plane + i] = rgba[i * 4 + 1]; data[plane * 2 + i] = rgba[i * 4 + 2]; }
-  return new ort!.Tensor("uint8", data, [3, 1008, 1008]);
-}
-async function encode(id: number, bitmap: ImageBitmap) {
-  if (!imageSession) throw new Error("Initialize SAM 3 before encoding an image.");
-  progress(id, "Encoding image…");
-  const started = performance.now();
-  const tensor = makeImageTensor(bitmap);
-  imageFeatures = await imageSession.run({ image: tensor }, ["vision_pos_enc_2", "backbone_fpn_0", "backbone_fpn_1", "backbone_fpn_2"]);
-  bitmap.close();
-  log(id, "Image encoder completed in " + (performance.now() - started).toFixed(0) + " ms.");
-  reply(id, "encoded", { encoderMs: performance.now() - started });
-}
-async function segment(id: number, prompt: string, width: number, height: number) {
-  if (!languageSession || !decoderSession || !imageFeatures || !tokenizer || !ort) throw new Error("Initialize SAM 3 and encode the image first.");
-  const cleanPrompt = prompt.trim();
-  if (!cleanPrompt) throw new Error("Enter a text prompt.");
-  progress(id, "Encoding text prompt…");
-  const tokens = new ort.Tensor("int64", tokenizer.encode(cleanPrompt), [1, 32]);
-  const languageOutput = await languageSession.run({ tokens });
-  const languageMask = languageOutput[languageSession.outputNames[0]];
-  const languageFeatures = languageOutput[languageSession.outputNames[1]];
-  progress(id, "Generating instance masks…");
-  const slots = 16;
-  const feeds: Record<string, Tensor> = {
-    vision_pos_enc_2: imageFeatures.vision_pos_enc_2,
-    backbone_fpn_0: imageFeatures.backbone_fpn_0,
-    backbone_fpn_1: imageFeatures.backbone_fpn_1,
-    backbone_fpn_2: imageFeatures.backbone_fpn_2,
-    language_mask: languageMask,
-    language_features: languageFeatures,
-    box_coords: new ort.Tensor("float32", new Float32Array(slots * 4), [slots, 1, 4]),
-    box_labels: new ort.Tensor("int64", new BigInt64Array(slots).fill(1n), [slots, 1]),
-    box_masks: new ort.Tensor("bool", new Uint8Array(slots).fill(1), [1, slots]),
-  };
-  const started = performance.now();
-  const output = await decoderSession.run(feeds, ["boxes", "scores", "masks"]);
-  const dims = output.masks.dims;
-  const count = dims[0]; const maskHeight = dims[dims.length - 2]; const maskWidth = dims[dims.length - 1];
-  const maskValues = output.masks.data as Float32Array;
-  const scores = output.scores.data as Float32Array;
-  const boxes = output.boxes.data as Float32Array;
-  const candidates: Array<{ mask: Uint8Array; score: number; box: { x: number; y: number; width: number; height: number } | null }> = [];
-  for (let index = 0; index < count; index++) {
-    const score = Number(scores[index] ?? 0);
-    if (!Number.isFinite(score) || score < 0.25) continue;
-    const mask = new Uint8Array(width * height);
-    const offset = index * maskWidth * maskHeight;
-    for (let y = 0; y < height; y++) {
-      const sy = Math.min(maskHeight - 1, Math.floor(y * maskHeight / height));
-      for (let x = 0; x < width; x++) {
-        const sx = Math.min(maskWidth - 1, Math.floor(x * maskWidth / width));
-        if (maskValues[offset + sy * maskWidth + sx] > 0.5) mask[y * width + x] = 1;
-      }
-    }
-    const boxOffset = index * 4;
-    const raw = Array.from(boxes.slice(boxOffset, boxOffset + 4)).map(Number);
-    const box = raw.length === 4 && raw.every(Number.isFinite)
-      ? { x: Math.max(0, (raw[0] - raw[2] / 2) * width), y: Math.max(0, (raw[1] - raw[3] / 2) * height), width: raw[2] * width, height: raw[3] * height }
-      : null;
-    candidates.push({ mask, score, box });
-  }
-  candidates.sort((a, b) => b.score - a.score);
-  const transfer = candidates.map(candidate => candidate.mask.buffer as ArrayBuffer);
-  reply(id, "candidates", { candidates, inferenceMs: performance.now() - started, prompt: cleanPrompt }, transfer);
-}
-async function release() {
-  imageFeatures = null;
-  const sessions = [imageSession, languageSession, decoderSession];
-  imageSession = null; languageSession = null; decoderSession = null;
-  await Promise.all(sessions.filter((session): session is Session => Boolean(session)).map(session => session.release()));
-}
-worker.onmessage = event => {
-  const message = event.data;
-  const task = busy.then(async () => {
-    try {
-      if (message.type === "init") await initialize(message.id);
-      else if (message.type === "encode") await encode(message.id, message.bitmap);
-      else if (message.type === "segment") await segment(message.id, message.prompt, message.width, message.height);
-      else if (message.type === "dispose") { await release(); reply(message.id, "disposed"); }
-    } catch (error) {
-      reply(message.id, "error", { stage: message.type, message: error instanceof Error ? error.message : String(error) });
-    }
-  });
-  busy = task.then(() => undefined, () => undefined);
-};
