@@ -236,7 +236,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <div className="sam2-model-picker" aria-label="AI Assist model selection">
           <div className="sam2-section-heading">
             <label className="sam2-toolkit-kicker" htmlFor="sam2-model-select">SEGMENTATION MODEL</label>
-            <span className="sam2-section-meta">{registeredInteractiveModels.length + 3} AVAILABLE</span>
+            <span className="sam2-section-meta">{registeredInteractiveModels.length + 4} AVAILABLE</span>
           </div>
           <select id="sam2-model-select" className="sam2-model-select" value={selectedModelId} onChange={event => { const nextProvider = getInteractiveModelProvider(event.target.value); const capabilities = nextProvider?.descriptor.capabilities; setSelectedModelId(event.target.value); setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box"); setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false; }} aria-describedby="sam2-model-availability">
             {registeredInteractiveModels.map(model => <option key={model.descriptor.id} value={model.descriptor.id}>{model.descriptor.name} · Active</option>)}
@@ -284,7 +284,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The mask preview tracks canvas zoom and pan.</div>
       </>}
       </>}
-      {!isBatchModelSelected && <>
+      {!isBatchModelSelected && !isSam3Selected && <>
       <div className="sam2-suggestions-section">
         <div className="sam2-section-heading"><strong>SAVED SUGGESTIONS</strong><span className="sam2-section-meta">{candidates.length} saved</span></div>
         <div className="sam2-suggestions-list">{candidates.length === 0 ? <span style={{ fontSize: 10, color: "#858c96" }}>No suggestions saved for this image yet.</span> : candidates.map(candidate => <div key={candidate.id} className="sam2-suggestion-row">
