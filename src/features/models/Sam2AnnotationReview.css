@@ -1288,7 +1288,7 @@
   width: 100%;
   min-width: 0;
   margin: 0 !important;
-  padding: 0;
+  padding: 12px 0 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -1297,10 +1297,10 @@
 }
 
 .ai-floating-toolkit .sam2-model-availability {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.5;
+  margin: 0;
+  font-size: 8.5px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }
