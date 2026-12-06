@@ -104,7 +104,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     const candidate = selectedCandidate === null ? null : candidates[selectedCandidate];
     if (!candidate) return;
     const rgba = new Uint8ClampedArray(candidate.mask.length * 4);
-    const rgb = classColor.match(/[\\da-f]{2}/gi)?.slice(0, 3).map(value => parseInt(value, 16)) ?? [255, 112, 72];
+    const rgb = classColor.match(/[0-9a-f]{2}/gi)?.slice(0, 3).map(value => parseInt(value, 16)) ?? [255, 112, 72];
     for (let i = 0; i < candidate.mask.length; i++) if (candidate.mask[i]) {
       rgba[i * 4] = rgb[0]; rgba[i * 4 + 1] = rgb[1]; rgba[i * 4 + 2] = rgb[2]; rgba[i * 4 + 3] = 115;
     }
