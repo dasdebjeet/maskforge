@@ -22,7 +22,8 @@ function log(id: number, message: string) { reply(id, "log", { message }); }
 function progress(id: number, message: string, percent?: number) { reply(id, "progress", { message, progress: percent }); }
 function patchLimits(id: number) {
   if (limitsPatched) return;
-  const gpu = (navigator as Navigator & { gpu?: { requestAdapter: (options?: unknown) => Promise<any> } }).gpu;\n  if (!gpu) throw new Error("WebGPU is unavailable.");
+  const gpu = (navigator as Navigator & { gpu?: { requestAdapter: (options?: unknown) => Promise<any> } }).gpu;
+  if (!gpu) throw new Error("WebGPU is unavailable.");
   const original = gpu.requestAdapter.bind(gpu);
   gpu.requestAdapter = async options => {
     const adapter = await original(options);
