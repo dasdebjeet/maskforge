@@ -3,6 +3,7 @@ import { CircleMinus, CirclePlus, Scan, X, RotateCcw, CircleHelp, Check, Ban } f
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
+import { maskToSvgPath } from "./maskToSvgPath";
 import { sam21InteractiveProvider, type Sam21WorkerReply } from "./sam21Adapter";
 import { YoloAnnotationReview } from "./YoloAnnotationReview";
 import { Sam3AnnotationReview } from "./Sam3AnnotationReview";
@@ -62,6 +63,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [box, setBox] = useState<PromptBox | null>(null);
   const [mode, setMode] = useState<"positive" | "negative" | "box">("positive");
   const [mask, setMask] = useState<Uint8Array | null>(null);
+  const [reviewHover, setReviewHover] = useState(false);
   const [score, setScore] = useState<number | null>(null);
   const [encodingMs, setEncodingMs] = useState<number | null>(null);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
@@ -113,17 +115,18 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     const ctx = canvas.getContext("2d"); if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, viewport.width, viewport.height);
     ctx.setTransform(dpr * canvasRect.scale, 0, 0, dpr * canvasRect.scale, dpr * canvasRect.x, dpr * canvasRect.y);
-    if (mask && mask.length === size.width * size.height) {
-      const rgba = new Uint8ClampedArray(mask.length * 4);
-      const color = classColor.match(/[\da-f]{2}/gi)?.slice(0, 3).map(value => parseInt(value, 16)) ?? [255, 112, 72];
-      for (let i = 0; i < mask.length; i++)if (mask[i]) { rgba[i * 4] = color[0]; rgba[i * 4 + 1] = color[1]; rgba[i * 4 + 2] = color[2]; rgba[i * 4 + 3] = 115; }
-      const maskCanvas = document.createElement("canvas"); maskCanvas.width = size.width; maskCanvas.height = size.height;
-      const maskContext = maskCanvas.getContext("2d"); if (maskContext) { maskContext.putImageData(new ImageData(rgba, size.width, size.height), 0, 0); ctx.drawImage(maskCanvas, 0, 0); }
+    if (reviewHover && mask && mask.length === size.width * size.height) {
+      const path = new Path2D(maskToSvgPath(mask, size.width, size.height));
+      ctx.fillStyle = classColor + "22";
+      ctx.strokeStyle = classColor;
+      ctx.lineWidth = Math.max(2, 2 / canvasRect.scale);
+      ctx.fill(path);
+      ctx.stroke(path);
     }
     ctx.lineWidth = Math.max(2, 2 / canvasRect.scale); ctx.strokeStyle = classColor;
     if (box) ctx.strokeRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
     points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = classColor; ctx.fill(); ctx.strokeStyle = p.label ? "#17191d" : "#ffffff"; ctx.stroke(); });
-  }, [mask, points, box, size, embedded, open, canvasRect, viewport]);
+  }, [mask, points, box, size, embedded, open, canvasRect, viewport, reviewHover, classColor]);
 
   function loadModel() { modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setEncodingMs(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
   async function encode() {
@@ -199,7 +202,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <button style={button} onClick={loadModel} disabled={phase === "loading" || phase === "encoding"}>Load model</button>
         <button style={button} onClick={() => void encode()} disabled={phase !== "ready" || !imageUrl || !!mask}>Encode image</button>
         <button style={button} onClick={clearPrompts} disabled={phase === "decoding" || (!points.length && !box && !mask)}>Clear prompts</button>
-        <button style={{ ...button, borderColor: "#8d5b4a" }} onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}>Accept mask</button><button style={button} onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}>Reject</button>
+        <button style={{ ...button, borderColor: "#8d5b4a" }} onClick={() => void reviewCurrentMask("accepted")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}>Accept mask</button><button style={button} onClick={() => void reviewCurrentMask("rejected")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}>Reject</button>
       </div>}
       {!embedded && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 190px", gap: 12, alignItems: "start" }}>
         <div style={{ position: "relative", background: "#111419", borderRadius: 5, overflow: "hidden", lineHeight: 0, minHeight: 120 }}>
@@ -259,8 +262,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           </div>
         </div>
         <div className="sam2-toolkit-actions sam2-direct-review-actions">
-          <button className="primary" onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}><Check size={13} /> {busy ? "Accepting…" : "Accept mask"}</button>
-          <button onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}><Ban size={13} /> Reject</button>
+          <button className="primary" onClick={() => void reviewCurrentMask("accepted")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}><Check size={13} /> {busy ? "Accepting…" : "Accept mask"}</button>
+          <button onClick={() => void reviewCurrentMask("rejected")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}><Ban size={13} /> Reject</button>
         </div>
         {error && <div role="alert" className="sam2-model-error">{error}</div>}
         <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The mask preview tracks canvas zoom and pan.</div>
