@@ -7,6 +7,7 @@ import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
 import { maskToSvgPath } from "./maskToSvgPath";
 import { logAiAssist } from "./aiAssistLogger";
+import { AiAssistDiagnostics } from "./AiAssistDiagnostics";
 import { appConfig, getModelManifest } from "../../config/appConfig";
 
 type WorkerCandidate = {
@@ -284,6 +285,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       {running && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
       {error && <div className="sam2-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
     </div>
+    <AiAssistDiagnostics />
 
     {isYoloE && <div className="sam2-yolo-prompt-controls">
       <div className="sam2-yolo-prompt-title-row">
@@ -365,10 +367,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         {modelCandidates.map(candidate =>
           <article className="sam3-candidate" key={candidate.id} onMouseEnter={() => setHoveredCandidateId(candidate.id)} onMouseLeave={() => setHoveredCandidateId(null)}>
             <div className="sam3-candidate-select"><span>{getCandidateClassName(candidate)} · Detection {String(candidate.prediction.metadata?.query ?? "—")}</span><strong>{Math.round((candidate.prediction.score ?? 0) * 100)}% confidence</strong></div>
-            <div className="sam2-yolo-candidate-top" style={{ display: "none" }}>
-              <div><strong>{getCandidateClassName(candidate)}</strong><span>Detection {String(candidate.prediction.metadata?.query ?? "—")}</span></div>
-              <span className="sam2-yolo-confidence">{Math.round((candidate.prediction.score ?? 0) * 100)}<small>%</small></span>
-            </div>
+
             {getCandidateQualityWarnings(candidate).length > 0 && <div className="sam2-yolo-quality-warning" role="note">
               <AlertCircle size={13}/>
               <div><strong>Check this mask before accepting</strong><ul>{getCandidateQualityWarnings(candidate).map(warning => <li key={warning}>{warning}</li>)}</ul></div>
