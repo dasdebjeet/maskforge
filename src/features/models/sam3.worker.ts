@@ -64,7 +64,7 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
     if (value) {
       chunks.push(value);
       received += value.byteLength;
-      progress(id, total ? "Downloading " + label + " · " + Math.round(received / total * 100) + "%" : "Downloading " + label + " · " + (received / 1048576).toFixed(0) + " MiB");
+      progress(id, total ? "Downloading " + label + " · " + Math.round(received / total * 100) + "%" : "Downloading " + label + " · " + (received / 1048576).toFixed(0) + " MiB", total ? Math.round(received / total * 100) : undefined);
     }
   }
   const bytes = new Uint8Array(received);
@@ -73,15 +73,6 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   try { await cache.put(url, new Response(bytes.slice().buffer, { headers: response.headers })); } catch { log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."); }
   log(id, label + " downloaded (" + (received / 1048576).toFixed(1) + " MiB) and cached.");
   return bytes.buffer;
-}
-function byteEncoder() {
-  const bytes = [...Array(94)].map((_, i) => i + 33).concat([...Array(12)].map((_, i) => i + 161), [...Array(82)].map((_, i) => i + 174));
-  const base = [...bytes];
-  let extra = 0;
-  for (let b = 0; b < 256; b++) if (!base.includes(b)) { bytes.push(b); extra++; }
-  const codepoints = base.concat([...Array(extra)].map((_, i) => 256 + i));
-  const map = new Map(bytes.map((b, i) => [b, String.fromCharCode(codepoints[i])]));
-  return { map };
 }
 async function createTokenizer(id: number) {
   const gz = await cachedBytes(BPE_URL, "CLIP tokenizer vocabulary", id);
@@ -136,7 +127,7 @@ async function initialize(id: number) {
   ort = await import(/* @vite-ignore */ runtimeBase + "/webgpu/+esm") as Ort;
   ort.env.wasm.wasmPaths = runtimeBase + "/dist/";
   ort.env.debug = false;
-  const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  const adapter = await gpu.requestAdapter({ powerPreference: "high-performance" });
   if (!adapter) throw new Error("No WebGPU adapter is available.");
   if (ort.env.webgpu) { ort.env.webgpu.adapter = adapter; ort.env.webgpu.powerPreference = "high-performance"; }
   log(id, "ONNX Runtime Web 1.31.1 loaded; high-performance WebGPU adapter selected.");
