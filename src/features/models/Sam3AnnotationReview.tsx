@@ -26,7 +26,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const [imageUrl, setImageUrl] = useState("");
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [phase, setPhase] = useState<Phase>("idle");
-  const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
+  const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);\n  const [encoded, setEncoded] = useState(false);
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState("Open AI Assist to initialize SAM 3.");
   const [error, setError] = useState("");
@@ -56,7 +56,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         if (reply.type === "progress") { setProgress(reply.progress ?? 0); setStatus(reply.message ?? "Loading SAM 3…"); }
         else if (reply.type === "log") setStatus(reply.message ?? "Preparing SAM 3…");
         else if (reply.type === "ready") { setBackend(reply.backend ?? "webgpu"); setPhase("ready"); setProgress(100); setError(""); setStatus(reply.cached ? "SAM 3 sessions reused. Preparing this image…" : "SAM 3 initialized. Preparing this image…"); }
-        else if (reply.type === "encoded") { setPhase("ready"); setError(""); setStatus("Image prepared. Enter a text prompt to find objects."); }
+        else if (reply.type === "encoded") { setEncoded(true); setPhase("ready"); setError(""); setStatus("Image prepared. Enter a text prompt to find objects."); }
         else if (reply.type === "candidates") { setCandidates(reply.candidates ?? []); setSelectedCandidate(reply.candidates?.length ? 0 : null); setInferenceMs(reply.inferenceMs ?? null); setPhase("ready"); setError(""); setStatus((reply.candidates?.length ?? 0) + " candidate masks returned for “" + (reply.prompt ?? prompt) + "”."); }
         else if (reply.type === "error") { setPhase("error"); setError(reply.message ?? "SAM 3 inference failed."); setStatus("SAM 3 could not complete this step."); }
       });
@@ -68,7 +68,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       adapterRef.current?.dispose();
       adapterRef.current = null;
       if (url) URL.revokeObjectURL(url);
-      setImageUrl(""); setPhase("idle"); setCandidates([]); setSelectedCandidate(null);
+      setImageUrl(""); setPhase("idle"); setEncoded(false); setCandidates([]); setSelectedCandidate(null);
     };
   }, [image.id]);
 
@@ -88,7 +88,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       adapterRef.current?.encode(bitmap);
     }).catch(reason => { setPhase("error"); setError(reason instanceof Error ? reason.message : "Could not prepare image."); });
     return () => { cancelled = true; };
-  }, [phase, backend, imageUrl, size.width]);
+  }, [phase, encoded, backend, imageUrl, size.width]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
