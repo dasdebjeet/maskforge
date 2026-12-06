@@ -28,14 +28,14 @@ const $=id=>document.getElementById(id), logEl=$("log");
 const BASE="https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0/resolve/main/";
 const URLS={image:BASE+"sam3_image_encoder_fused_fp16.onnx",language:BASE+"sam3_language_encoder_fp16.onnx",decoder:BASE+"sam3_decoder_fp16.onnx"};
 const BPE_URL="https://raw.githubusercontent.com/wkentaro/osam/main/osam/_models/_clip/bpe_simple_vocab_16e6.txt.gz";
-let ort=null,sessions={},imageBitmap=null,features=null,tokenizer=null;
+let ort=null,sessions={},imageBitmap=null,features=null,tokenizer=null,initStage="startup";
 const log=m=>{logEl.textContent+="\n["+new Date().toLocaleTimeString()+"] "+m;logEl.scrollTop=logEl.scrollHeight};
 function status(id,s){$(id).textContent=s}
 function describeError(error){
 if(error===undefined)return "Unknown error (undefined rejection)";
 if(error===null)return "Unknown error (null rejection)";
 if(typeof error==="string")return error;
-if(typeof error!=="object")return String(error);
+if(typeof error!=="object")return String(error)+" (type: "+typeof error+", hex: "+(typeof error==="number"&&Number.isFinite(error)?"0x"+(error>>>0).toString(16):"n/a")+")";
 const details={name:error.name,message:error.message,stack:error.stack};
 for(const key of Object.getOwnPropertyNames(error)){if(!(key in details)){try{details[key]=String(error[key])}catch{details[key]="[unreadable]"}}}
 return Object.entries(details).filter(([,v])=>v!==undefined&&v!=="").map(([k,v])=>k+": "+v).join(" | ")||Object.prototype.toString.call(error)
@@ -70,18 +70,20 @@ return {encode(input){const cleaned=input.trim().replace(/\s+/g," ").toLowerCase
 async function init(){const btn=$("loadModels");btn.disabled=true;status("modelStatus","Initializing runtime and downloading models…");try{
 if(!navigator.gpu)throw Error("WebGPU is unavailable. Use a recent Chrome or Edge with WebGPU enabled.");
 enableLargeModelWebGpuLimits();
-ort=await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/+esm");ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";ort.env.debug=true;ort.env.logLevel="verbose";
+initStage="loading ONNX Runtime Web";ort=await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/+esm");ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";ort.env.debug=true;ort.env.logLevel="verbose";
 const adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});if(!adapter)throw Error("No WebGPU adapter available.");
 log("WebGPU adapter acquired; adapter maxBufferSize "+(adapter.limits.maxBufferSize/1048576).toFixed(0)+" MiB; adapter maxStorageBufferBindingSize "+(adapter.limits.maxStorageBufferBindingSize/1048576).toFixed(0)+" MiB.");
-tokenizer=await makeTokenizer();
+initStage="configuring ONNX Runtime WebGPU adapter";if(ort.env.webgpu){ort.env.webgpu.adapter=adapter;ort.env.webgpu.powerPreference="high-performance";log("Pinned ONNX Runtime WebGPU to the inspected high-performance adapter.");}else{log("WARNING: this ONNX Runtime build does not expose env.webgpu; adapter cannot be pinned explicitly.");}
+initStage="loading CLIP tokenizer";tokenizer=await makeTokenizer();
 for(const [key,label] of [["image","SAM 3 FP16 fused image encoder"],["language","SAM 3 FP16 language encoder"],["decoder","SAM 3 FP16 decoder"]]){
-const bytes=await fetchBytes(URLS[key],label);
-sessions[key]=await ort.InferenceSession.create(bytes,{executionProviders:["webgpu"],graphOptimizationLevel:"all"});
+initStage="downloading "+key+" model";const bytes=await fetchBytes(URLS[key],label);
+initStage="creating "+key+" WebGPU session ("+(bytes.byteLength/1048576).toFixed(1)+" MiB)";log("Creating "+key+" WebGPU session; model bytes "+bytes.byteLength+".");
+try{sessions[key]=await ort.InferenceSession.create(bytes,{executionProviders:["webgpu"],graphOptimizationLevel:"all"});}catch(sessionError){log("SESSION CREATE FAILED ["+key+"]: "+describeError(sessionError));throw sessionError;}
 log(label+" session created. Inputs: "+sessions[key].inputNames.join(", ")+" · Outputs: "+sessions[key].outputNames.join(", "));
 card();
 }
 status("modelStatus","All three model sessions ready");$("run").disabled=!imageBitmap;log("SAM 3 text pipeline sessions are initialized.");
-}catch(e){const detail=describeError(e);status("modelStatus","Initialization failed: "+detail);log("INITIALIZATION ERROR: "+detail);log("If the browser reports a GPU buffer limit, check the adapter/device limit lines above. If it reports out of memory, reload the page before retrying.");}finally{btn.disabled=false}}
+}catch(e){const detail=describeError(e);status("modelStatus","Initialization failed during "+initStage);log("INITIALIZATION ERROR during "+initStage+": "+detail);log("If the browser reports a GPU buffer limit, check the adapter/device limit lines above. If it reports out of memory, reload the page before retrying.");}finally{btn.disabled=false}}
 function loadImage(file){return new Promise((resolve,reject)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);resolve(im)};im.onerror=reject;im.src=u})}
 $("imageFile").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{imageBitmap=await loadImage(f);const c=$("result"),ctx=c.getContext("2d");c.width=imageBitmap.naturalWidth;c.height=imageBitmap.naturalHeight;ctx.drawImage(imageBitmap,0,0);status("runStatus","Image ready · "+c.width+"×"+c.height);$("run").disabled=!sessions.decoder;log("Image loaded: "+f.name+" ("+c.width+"×"+c.height+")")}catch(err){log("Image error: "+err.message)}});
 $("loadModels").addEventListener("click",init);
