@@ -8,6 +8,8 @@ import { sam21InteractiveProvider, type Sam21WorkerReply } from "./sam21Adapter"
 import { YoloAnnotationReview } from "./YoloAnnotationReview";
 import { Sam3AnnotationReview } from "./Sam3AnnotationReview";
 import { getInteractiveModelProvider, listInteractiveModelProviders, registerInteractiveModelProvider } from "./modelRegistry";
+import { CustomDropdown } from "../../components/CustomDropdown";
+import { logAiAssist } from "./aiAssistLogger";
 
 type CanvasRect = { x: number; y: number; scale: number };
 type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
@@ -83,12 +85,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       adapter = activeProvider.createAdapter({
         onMessage: (reply: Sam21WorkerReply) => {
           if (reply.type === "progress") { setProgress(reply.totalBytes ? Math.round((reply.bytes ?? 0) / reply.totalBytes * 100) : 0); setStatus(reply.message ?? "Loading model…"); }
-          else if (reply.type === "ready") { setBackend(reply.backend ?? null); setPhase("ready"); setProgress(100); setError(""); setStatus("Model initialized on " + (reply.backend ?? "unknown").toUpperCase() + ". Preparing image embedding…"); }
-          else if (reply.type === "encoded") { setEncodingMs(reply.encoderMs ?? null); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image encoded successfully. " + activeModel.name + " is ready for prompts."); }
-          else if (reply.type === "mask") { setMask(reply.mask ?? null); setInferenceMs(reply.inferenceMs ?? null); setScore(reply.score ?? null); setPhase("ready"); setError(""); setStatus("Mask generated successfully. Review it on the canvas, then accept or reject the mask."); }
-          else if (reply.type === "error") { const isPromptError = reply.stage === "decode"; setError(reply.message ?? activeModel.name + " inference failed."); setPhase(isPromptError ? "ready" : "error"); setStatus(isPromptError ? "Prompt inference failed. Adjust the prompt and try again." : "Model setup failed. Retry initialization."); }
+          else if (reply.type === "ready") { logAiAssist(activeModel.name, "runtime-ready", { backend: reply.backend ?? "unknown" }); setBackend(reply.backend ?? null); setPhase("ready"); setProgress(100); setError(""); setStatus("Model initialized on " + (reply.backend ?? "unknown").toUpperCase() + ". Preparing image embedding…"); }
+          else if (reply.type === "encoded") { logAiAssist(activeModel.name, "image-encoded", { encodingMs: reply.encoderMs ?? null, width: size.width, height: size.height }); setEncodingMs(reply.encoderMs ?? null); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image encoded successfully. " + activeModel.name + " is ready for prompts."); }
+          else if (reply.type === "mask") { logAiAssist(activeModel.name, "mask-generated", { inferenceMs: reply.inferenceMs ?? null, score: reply.score ?? null, pointCount: points.length, hasBox: Boolean(box), width: size.width, height: size.height }); setMask(reply.mask ?? null); setInferenceMs(reply.inferenceMs ?? null); setScore(reply.score ?? null); setPhase("ready"); setError(""); setStatus("Mask generated successfully. Review it on the canvas, then accept or reject the mask."); }
+          else if (reply.type === "error") { const isPromptError = reply.stage === "decode"; logAiAssist(activeModel.name, "worker-error", { stage: reply.stage ?? "unknown", message: reply.message }, "error"); setError(reply.message ?? activeModel.name + " inference failed."); setPhase(isPromptError ? "ready" : "error"); setStatus(isPromptError ? "Prompt inference failed. Adjust the prompt and try again." : "Model setup failed. Retry initialization."); }
         },
-        onError: message => { setError(message || "The model worker stopped unexpectedly."); setPhase("error"); setStatus("The model worker stopped. Retry model initialization."); setEncoded(false); },
+        onError: message => { logAiAssist(activeModel.name, "worker-crashed", { message }, "error"); setError(message || "The model worker stopped unexpectedly."); setPhase("error"); setStatus("The model worker stopped. Retry model initialization."); setEncoded(false); },
       });
       adapterRef.current = adapter;
       setPhase("idle"); setEncoded(false); setError(""); setStatus("Image ready. AI Assist will prepare " + activeModel.name + " when opened.");
@@ -98,7 +100,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
   useEffect(() => {
     if (isBatchModelSelected || isSam3Selected || !open || !imageUrl || !adapterRef.current || modelInitRequested.current || phase !== "idle") return;
-    modelInitRequested.current = true; setError(""); setPhase("loading"); setProgress(0); setStatus("Loading " + activeModel.name + " in the background…"); adapterRef.current?.initialize();
+    modelInitRequested.current = true; logAiAssist(activeModel.name, "initialize-start", { imageId: image.id }); setError(""); setPhase("loading"); setProgress(0); setStatus("Loading " + activeModel.name + " in the background…"); adapterRef.current?.initialize();
   }, [open, imageUrl, phase, activeModel.name, isBatchModelSelected, isSam3Selected]);
 
   useEffect(() => {
@@ -129,14 +131,14 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = classColor; ctx.fill(); ctx.strokeStyle = p.label ? "#17191d" : "#ffffff"; ctx.stroke(); });
   }, [mask, points, box, size, embedded, open, canvasRect, viewport, classColor]);
 
-  function loadModel() { modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setEncodingMs(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
+  function loadModel() { logAiAssist(activeModel.name, "initialize-retry", { imageId: image.id }); modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setEncodingMs(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
   async function encode() {
     const image = imageRef.current; if (!image || !image.complete || !image.naturalWidth) return;
-    setPhase("encoding"); setEncodingMs(null); setInferenceMs(null); setScore(null); setStatus("Computing image embedding…");
+    logAiAssist(activeModel.name, "image-encoding-start", { width: size.width, height: size.height }, "debug"); setPhase("encoding"); setEncodingMs(null); setInferenceMs(null); setScore(null); setStatus("Computing image embedding…");
     try { const bitmap = await createImageBitmap(image); adapterRef.current?.encode(bitmap); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not encode the image."); setPhase("error"); }
   }
-  function decode(nextPoints: PromptPoint[], nextBox: PromptBox | null) { setPoints(nextPoints); setBox(nextBox); setMask(null); setInferenceMs(null); setScore(null); setError(""); setPhase("decoding"); setStatus("Running " + activeModel.name + " prompt decoder…"); adapterRef.current?.decode(nextPoints, nextBox, size.width, size.height); }
+  function decode(nextPoints: PromptPoint[], nextBox: PromptBox | null) { logAiAssist(activeModel.name, "prompt-inference-start", { pointCount: nextPoints.length, positivePoints: nextPoints.filter(point => point.label === 1).length, negativePoints: nextPoints.filter(point => point.label === 0).length, hasBox: Boolean(nextBox) }, "debug"); setPoints(nextPoints); setBox(nextBox); setMask(null); setInferenceMs(null); setScore(null); setError(""); setPhase("decoding"); setStatus("Running " + activeModel.name + " prompt decoder…"); adapterRef.current?.decode(nextPoints, nextBox, size.width, size.height); }
   function coordinates(event: PointerEvent<HTMLCanvasElement>) { const bounds = event.currentTarget.getBoundingClientRect(); if (embedded && canvasRect) return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left - canvasRect.x) / canvasRect.scale)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top - canvasRect.y) / canvasRect.scale)) }; return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left) * size.width / bounds.width)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top) * size.height / bounds.height)) }; }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) { if (phase !== "ready" || !encoded || !size.width) return; if (mode === "box" && promptCapabilities.boundingBox) { dragStart.current = coordinates(event); event.currentTarget.setPointerCapture(event.pointerId); } }
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
@@ -147,12 +149,13 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   function clearPrompts() { setPoints([]); setBox(null); setMask(null); setScore(null); setStatus("Prompts cleared."); }
   async function reviewCurrentMask(decision: "accepted" | "rejected") {
     if (!mask || mask.length !== size.width * size.height) return;
-    if (decision === "rejected") { setMask(null); setScore(null); setStatus("Mask rejected."); return; }
+    if (decision === "rejected") { logAiAssist(activeModel.name, "mask-rejected", { score }); setMask(null); setScore(null); setStatus("Mask rejected."); return; }
     setBusy(true); setError("");
     try {
       const prompts: ModelPrompt[] = [...points.map(p => ({ type: "point" as const, x: p.x, y: p.y, label: p.label ? "foreground" as const : "background" as const })), ...(box ? [{ type: "box" as const, x: box.x1, y: box.y1, width: box.x2 - box.x1, height: box.y2 - box.y1 }] : [])];
       const candidate: PredictionCandidate = { id: crypto.randomUUID(), projectId, imageId: image.id, modelId: activeModel.id, modelName: activeModel.name, modelVersion: activeModel.version, runtime: backend === "webgpu" ? "browser-webgpu" : "browser-wasm", prediction: { id: crypto.randomUUID(), task: "promptable-segmentation", mask: { width: size.width, height: size.height, data: mask.slice() }, score: score ?? undefined, metadata: { backend: backend ?? "unknown", inference: "onnx-runtime-web" } }, prompts, status: "pending", createdAt: Date.now() };
       await onAccept(candidate);
+      logAiAssist(activeModel.name, "mask-accepted", { score, inferenceMs, backend });
       setMask(null); setScore(null); setStatus("Mask accepted and added to annotations.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not accept the mask."); }
     finally { setBusy(false); }
@@ -162,8 +165,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     {embedded && open && imageUrl && <img ref={imageRef} src={imageUrl} alt="" onLoad={e => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} style={{ display: "none" }} />}
     {embedded && open && !isSam3Selected && <canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e => e.preventDefault()} className="sam2-shared-canvas" style={{ pointerEvents: phase === "ready" && encoded && promptEnabled ? "auto" : "none" }} aria-label={`${activeModel.name} prompt layer`} />}
     {!embedded && <div className="sam2-review-entry"><button className="studio-tool-button" onClick={() => setOpen(v => !v)} aria-expanded={open}>✦ {open ? "Close AI assist" : "AI assist · SAM 2.1"}</button></div>}
-    {open && <section ref={panelRef} role={embedded ? "region" : "dialog"} aria-label={`${isYolo11Selected ? "YOLO11 Seg" : isYoloSelected ? "YOLO26 Seg" : activeModel.name} assisted annotation`} className={embedded ? "sam2-floating-toolkit" : undefined} style={{ ...panel, margin: embedded ? 0 : "10px 0", display: "grid", gap: 12, minWidth: 0, overflowY: "auto", ...(embedded ? { transform: `translate(${panelOffset.x}px, ${panelOffset.y}px)` } : {}) }}>
-      <header className={embedded ? "sam2-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+    {open && <section ref={panelRef} role={embedded ? "region" : "dialog"} aria-label={`${isYolo11Selected ? "YOLO11 Seg" : isYoloSelected ? "YOLO26 Seg" : activeModel.name} assisted annotation`} className={embedded ? "ai-floating-toolkit" : undefined} style={{ ...panel, margin: embedded ? 0 : "10px 0", display: "grid", gap: 12, minWidth: 0, overflowY: "auto", ...(embedded ? { transform: `translate(${panelOffset.x}px, ${panelOffset.y}px)` } : {}) }}>
+      <div className={embedded ? "ai-toolkit-fixed" : undefined}><header className={embedded ? "ai-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <div className="sam2-toolkit-brand"><div><strong>AI ASSIST <span>· {isSam3Selected ? "SAM 3" : isYoloSelected ? "YOLO26 Seg" : isYolo11Selected ? "YOLO11n-seg" : isYoloESelected ? "YOLOE-26n-seg" : activeModel.name}</span></strong><small>Single-image segmentation workspace · Local inference</small></div></div>
         <div className="sam2-toolkit-head-actions">
           {embedded && <button className="sam2-toolkit-help" type="button" onClick={() => setHelpOpen(true)} aria-label="How to use AI Assist" title="How to use AI Assist"><CircleHelp size={16} /></button>}
@@ -216,21 +219,32 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           <div style={{ fontSize: 10, color: "#9299a3" }}>Backend: {backend?.toUpperCase() ?? "not loaded"}<br />Mask score: {score === null ? "—" : score.toFixed(3)}<br />Image: {size.width ? size.width + " × " + size.height : "loading"}</div>
         </aside>
       </div>}
-      {embedded && <>
-        <div className="sam2-model-picker" aria-label="AI Assist model selection">
-          <div className="sam2-section-heading">
-            <label className="sam2-toolkit-kicker" htmlFor="sam2-model-select">SEGMENTATION MODEL</label>
-            <span className="sam2-section-meta">{registeredInteractiveModels.length + 4} AVAILABLE</span>
-          </div>
-          <select id="sam2-model-select" className="sam2-model-select" value={selectedModelId} onChange={event => { const nextProvider = getInteractiveModelProvider(event.target.value); const capabilities = nextProvider?.descriptor.capabilities; setSelectedModelId(event.target.value); setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box"); setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false; }} aria-describedby="sam2-model-availability">
-            {registeredInteractiveModels.map(model => <option key={model.descriptor.id} value={model.descriptor.id}>{model.descriptor.name}</option>)}
-            <option value="sam3">SAM 3 · Text prompt · Experimental</option>
-            <option value="yolo-seg">YOLO26 Seg · AGPL-3.0</option>
-            <option value="yoloe-26n-seg">YOLOE-26n-seg · AGPL-3.0 · Static text profile</option>
-            <option value="yolo11n-seg">YOLO11n-seg · AGPL-3.0</option>
-          </select>
-          <p id="sam2-model-availability" className="sam2-model-availability">{isSam3Selected ? "SAM 3 open-vocabulary text-prompt instance segmentation. Runs in the browser with WebGPU; large model files are cached when browser storage permits, and model sessions are reused while this page remains open." : isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
+      {embedded && <div className="sam2-model-picker" aria-label="AI Assist model selection">
+        <div className="sam2-section-heading">
+          <span className="sam2-toolkit-kicker">SEGMENTATION MODEL</span>
+          <span className="sam2-section-meta">{registeredInteractiveModels.length + 4} AVAILABLE</span>
         </div>
+        <CustomDropdown className="ai-model-dropdown" ariaLabel="Segmentation model" value={selectedModelId}
+          options={[
+            ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: model.descriptor.name })),
+            { value: "sam3", label: "SAM 3 · Text prompt · Experimental" },
+            { value: "yolo-seg", label: "YOLO26 Seg · AGPL-3.0" },
+            { value: "yoloe-26n-seg", label: "YOLOE-26n-seg · AGPL-3.0 · Static text profile" },
+            { value: "yolo11n-seg", label: "YOLO11n-seg · AGPL-3.0" },
+          ]}
+          onChange={value => {
+            const nextProvider = getInteractiveModelProvider(value);
+            const capabilities = nextProvider?.descriptor.capabilities;
+            logAiAssist(nextProvider?.descriptor.name ?? value, "model-selected", { previousModelId: selectedModelId, modelId: value });
+            setSelectedModelId(value);
+            setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box");
+            setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false;
+          }}
+        />
+        <p className="sam2-model-availability">{isSam3Selected ? "SAM 3 open-vocabulary text-prompt instance segmentation. Runs in the browser with WebGPU; large model files are cached when browser storage permits, and model sessions are reused while this page remains open." : isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
+      </div>
+      </div>
+      {embedded && <div className="ai-toolkit-scroll">
         {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded canvasRect={canvasRect} viewport={viewport} /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" canvasRect={canvasRect} viewport={viewport} /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" canvasRect={canvasRect} viewport={viewport} /> : <>
         <div className="sam2-model-status">
           <div className="sam2-section-heading">
@@ -269,7 +283,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         {error && <div role="alert" className="sam2-model-error">{error}</div>}
         <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The generated mask appears on the image as soon as each prompt finishes. Add positive or negative points, or draw a box, to refine it before accepting or rejecting.</div>
       </>}
-      </>}
+      </div>}
     </section>}
   </>;
 }
