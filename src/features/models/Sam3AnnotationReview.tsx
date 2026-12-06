@@ -23,7 +23,7 @@ type Props = {
 type Phase = "idle" | "loading" | "encoding" | "ready" | "decoding" | "error";
 
 const modelName = "SAM 3";
-const modelVersion = "ai-onnx-models-v0.7.0";
+const modelVersion = "sam3-onnx-models-v0.7.0";
 
 export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, open, embedded = true, canvasRect, viewport }: Props) {
   const adapterRef = useRef<Sam3Adapter | null>(null);
@@ -117,7 +117,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     setBusy(true); setError("");
     try {
       const record: PredictionCandidate = {
-        id: crypto.randomUUID(), projectId, imageId: image.id, modelId: "ai-text-onnx",
+        id: crypto.randomUUID(), projectId, imageId: image.id, modelId: "sam3-text-onnx",
         modelName, modelVersion, runtime: "browser-webgpu",
         prediction: {
           id: crypto.randomUUID(), task: "instance-segmentation",
