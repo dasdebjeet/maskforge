@@ -80,8 +80,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   }, [open, imageUrl, phase]);
 
   useEffect(() => {
-    if (phase !== "ready" || backend === null || !imageUrl || !size.width || !imageRef.current) return;
-    if (status.startsWith("Image prepared")) return;
+    if (phase !== "ready" || encoded || backend === null || !imageUrl || !size.width || !imageRef.current) return;
     let cancelled = false;
     void createImageBitmap(imageRef.current).then(bitmap => {
       if (cancelled) { bitmap.close(); return; }
