@@ -79,7 +79,18 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const [candidates, setCandidates] = useState<PredictionCandidate[]>([]);
   const [modelClassNames, setModelClassNames] = useState<string[]>([]);
   const [promptInput, setPromptInput] = useState("");
+  const [classSearch, setClassSearch] = useState("");
   const promptTerms = promptInput.split(",").map(value => value.trim()).filter(Boolean);
+  const filteredClassNames = modelClassNames
+    .map((name, index) => ({ name, index }))
+    .filter(item => item.name.toLocaleLowerCase().includes(classSearch.trim().toLocaleLowerCase()));
+  const togglePromptClass = (className: string) => {
+    const existing = promptTerms.find(term => term.toLocaleLowerCase() === className.toLocaleLowerCase());
+    const nextTerms = existing
+      ? promptTerms.filter(term => term.toLocaleLowerCase() !== className.toLocaleLowerCase())
+      : [...promptTerms, className];
+    setPromptInput(nextTerms.join(", "));
+  };
   const matchedPrompts = promptTerms.map(term => ({ term, index: modelClassNames.findIndex(name => name.trim().toLocaleLowerCase() === term.toLocaleLowerCase()) }));
   const matchedClassIndices = Array.from(new Set(matchedPrompts.filter(item => item.index >= 0).map(item => item.index)));
   const unsupportedPrompts = matchedPrompts.filter(item => item.index < 0).map(item => item.term);
@@ -250,21 +261,57 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     </div>
 
     {isYoloE && <div className="sam2-yolo-prompt-controls">
-      <label htmlFor="sam2-yolo-prompt">TEXT PROMPT TEST</label>
+      <div className="sam2-yolo-prompt-title-row">
+        <label htmlFor="sam2-yolo-prompt">TEXT PROMPTS</label>
+        <span>{modelClassNames.length} SUPPORTED CLASSES</span>
+      </div>
       <input
         id="sam2-yolo-prompt"
         className="sam2-yolo-prompt-input"
         type="text"
         value={promptInput}
         onChange={event => setPromptInput(event.target.value)}
-        placeholder="e.g. orange, banana, bus"
+        placeholder="Choose classes below or type: orange, banana"
         aria-describedby="sam2-yolo-prompt-help"
         disabled={running}
       />
-      <p id="sam2-yolo-prompt-help">Enter class names separated by commas. This profile matches its built-in 80 classes; it does not understand arbitrary text yet. Leave empty to test all classes.</p>
+      <p id="sam2-yolo-prompt-help">Choose from the model's built-in classes below. You can also type comma-separated names. Arbitrary text descriptions are not supported by this profile.</p>
+      <div className="sam2-yolo-class-browser">
+        <div className="sam2-yolo-class-browser-head">
+          <label htmlFor="sam2-yolo-class-search">BROWSE MODEL CLASSES</label>
+          <span>{matchedClassIndices.length} selected</span>
+        </div>
+        <input
+          id="sam2-yolo-class-search"
+          className="sam2-yolo-class-search"
+          type="search"
+          value={classSearch}
+          onChange={event => setClassSearch(event.target.value)}
+          placeholder="Search the 80 classes…"
+          disabled={running}
+        />
+        <div className="sam2-yolo-class-list" role="group" aria-label="YOLOE supported classes">
+          {filteredClassNames.map(item => {
+            const selected = promptTerms.some(term => term.toLocaleLowerCase() === item.name.toLocaleLowerCase());
+            return <button
+              type="button"
+              key={item.index}
+              className={`sam2-yolo-class-option ${selected ? "is-selected" : ""}`}
+              aria-pressed={selected}
+              disabled={running}
+              onClick={() => togglePromptClass(item.name)}
+            ><span>{item.name}</span><span className="sam2-yolo-class-check">{selected ? "✓" : "+"}</span></button>;
+          })}
+          {filteredClassNames.length === 0 && <span className="sam2-yolo-class-empty">No matching class names.</span>}
+        </div>
+        <div className="sam2-yolo-class-browser-foot">
+          <span>Click a class to add or remove it from the prompt.</span>
+          <button type="button" onClick={() => setPromptInput("")} disabled={running || !promptInput.trim()}>Clear selection</button>
+        </div>
+      </div>
       {promptTerms.length > 0 && <div className="sam2-yolo-prompt-results" aria-live="polite">
-        {matchedPrompts.filter(item => item.index >= 0).length > 0 && <span className="is-supported">Matched: {matchedPrompts.filter(item => item.index >= 0).map(item => modelClassNames[item.index]).join(", ")}</span>}
-        {unsupportedPrompts.length > 0 && <span className="is-unsupported">Not in this profile: {unsupportedPrompts.join(", ")}</span>}
+        {matchedPrompts.filter(item => item.index >= 0).length > 0 && <span className="is-supported">Supported: {matchedPrompts.filter(item => item.index >= 0).map(item => modelClassNames[item.index]).join(", ")}</span>}
+        {unsupportedPrompts.length > 0 && <span className="is-unsupported">Not supported: {unsupportedPrompts.join(", ")}</span>}
       </div>}
     </div>}
 
