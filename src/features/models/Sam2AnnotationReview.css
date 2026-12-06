@@ -622,3 +622,86 @@
   .sam3-candidate { grid-template-columns:minmax(0,1fr); }
   .sam3-candidate-save { width:100%; }
 }
+
+
+/* Unified AI Assist shell: one scroll container, one status pattern, one review language */
+.sam2-floating-toolkit {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch;
+  gap:0 !important;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  -webkit-overflow-scrolling:touch;
+}
+.sam2-floating-toolkit > * { flex:0 0 auto; min-width:0; }
+.sam2-floating-toolkit > .sam2-model-picker { margin:12px 13px 0; }
+.sam2-floating-toolkit > .sam2-model-status { margin:12px 13px 0; }
+.sam2-floating-toolkit > .sam2-model-status + .sam2-toolkit-section,
+.sam2-floating-toolkit > .sam3-toolkit,
+.sam2-floating-toolkit > .sam2-yolo-section { margin-top:12px; }
+.sam2-model-picker { display:grid; gap:8px; min-width:0; }
+.sam2-model-select {
+  width:100%; min-width:0; min-height:40px; padding:8px 34px 8px 11px;
+  border:1px solid var(--line); border-radius:6px; color:var(--bone);
+  background:#171c22; font:10px var(--sans); color-scheme:dark;
+}
+.sam2-model-select:focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
+.sam2-model-availability { margin:0; color:var(--muted); font-size:9px; line-height:1.55; }
+.sam2-model-status { display:grid; gap:7px; min-width:0; }
+.sam2-model-status > .sam2-section-heading { min-height:18px; }
+.sam2-model-status .sam2-toolkit-runtime {
+  min-height:58px; padding:9px 10px; border:1px solid var(--line-soft);
+  border-radius:6px; border-left:2px solid #6b765f; background:#1d2328;
+  overflow-wrap:anywhere;
+}
+.sam2-model-status .sam2-phase-loading,
+.sam2-model-status .sam2-phase-encoding,
+.sam2-model-status .sam2-phase-decoding { color:#d6b18d; }
+.sam2-model-status .sam2-phase-ready { color:#a8d0b0; }
+.sam2-model-status .sam2-phase-error { color:#e59a8d; }
+.sam2-model-error {
+  display:flex; align-items:flex-start; gap:8px; padding:9px 10px;
+  border:1px solid #69423d; border-radius:5px; color:#e5a69b;
+  background:#2a201f; font-size:9px; line-height:1.5; overflow-wrap:anywhere;
+}
+.sam2-model-error button {
+  flex:0 0 auto; padding:5px 8px; border:1px solid #76534a;
+  border-radius:4px; color:#f0c5b8; background:#352522; font-size:9px;
+}
+.sam3-toolkit { margin:0 13px; gap:12px; }
+.sam3-toolkit .sam2-model-status { margin:0; }
+.sam3-toolkit .sam2-prompt-section { margin:0; }
+.sam3-toolkit .sam2-suggestions-section { margin:0; }
+.sam3-toolkit .sam2-toolkit-hint { margin:0; }
+.sam3-prompt-row input { min-height:39px; }
+.sam3-prompt-row button { min-height:39px; }
+.sam3-candidate { min-height:45px; }
+.sam3-candidate.active { border-color:var(--orange); }
+.sam3-candidate-save { border-color:#76513e; color:#f0d5c5; background:#392b25; }
+.sam3-candidate-save:hover:not(:disabled) { border-color:#a8795d; background:#49352c; }
+.sam3-toolkit .sam2-suggestion-row { align-items:center; }
+.sam3-toolkit .sam2-suggestion-row > div:last-child { display:flex; gap:6px; }
+.sam3-toolkit .sam2-yolo-accept,
+.sam3-toolkit .sam2-yolo-reject { min-height:30px; padding:5px 9px; border-radius:5px; font-size:9px; }
+.sam2-yolo-section { max-height:none !important; overflow:visible !important; }
+.sam2-yolo-section .sam2-model-status { margin:0; }
+.sam2-yolo-section .sam2-yolo-review { margin-top:0; }
+.sam2-yolo-review-heading { align-items:center; }
+.sam2-yolo-candidate { background:#1a1e23; border-color:var(--line-soft); }
+.sam2-yolo-candidate-actions { grid-template-columns:minmax(0,1fr) minmax(76px,auto); }
+.sam2-yolo-candidate-actions .sam2-yolo-accept,
+.sam2-yolo-candidate-actions .sam2-yolo-reject { min-height:34px; }
+.sam2-yolo-candidate-actions .sam2-yolo-reject { background:#252a31; }
+.sam2-suggestions-list { max-height:210px; }
+.sam2-floating-toolkit .sam2-toolkit-hint,
+.sam2-floating-toolkit .sam2-yolo-license { color:#858c96; font-size:8px; line-height:1.55; }
+@media(max-width:760px) {
+  .sam2-floating-toolkit { max-height:calc(100% - 18px); }
+  .sam2-floating-toolkit > .sam2-model-picker,
+  .sam2-floating-toolkit > .sam2-model-status { margin-left:10px; margin-right:10px; }
+  .sam3-toolkit { margin-left:10px; margin-right:10px; }
+  .sam2-yolo-candidate-actions { grid-template-columns:minmax(0,1fr) minmax(70px,auto); }
+}
