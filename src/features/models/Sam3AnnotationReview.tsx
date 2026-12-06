@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
-import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
+import type { PredictionCandidate } from "./modelTypes";
 import { createSam3Adapter, type Sam3Adapter, type Sam3Candidate, type Sam3WorkerReply } from "./sam3Adapter";
 
 type CanvasRect = { x: number; y: number; scale: number };
