@@ -1,11 +1,11 @@
+import { appConfig } from "../../config/appConfig";
 type Backend = "webgpu" | "wasm";
 type Tensor = { data: Float32Array | BigInt64Array; dims: number[] };
 type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<string, Tensor>): Promise<Record<string, Tensor>>; release(): Promise<void> };
 type Ort = { env: { wasm: { wasmPaths: string; numThreads: number } }; Tensor: new (type: string, data: Float32Array, dims: number[]) => Tensor; InferenceSession: { create(model: ArrayBuffer, options: { executionProviders: Backend[] }): Promise<Session> } };
 type Crop = { x: number; y: number; width: number; height: number };
 type Message = { id: number; type: "init"; model: ArrayBuffer } | { id: number; type: "predict"; bitmap: ImageBitmap; crop: Crop; width: number; height: number } | { id: number; type: "dispose" };
-const ORT_VERSION = "1.22.0";
-const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+const ORT_BASE = appConfig.onnxRuntime.baseUrl;
 const INPUT_SIZE = 512;
 const CLASS_COUNT = 19;
 const FACE_CLASSES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);

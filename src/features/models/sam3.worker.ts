@@ -1,3 +1,4 @@
+import { appConfig } from "../../config/appConfig";
 type Tensor = { data: Float32Array | Uint8Array | BigInt64Array; dims: number[] };
 type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<string, Tensor>, fetches?: string[]): Promise<Record<string, Tensor>>; release(): Promise<void> };
 type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
@@ -133,7 +134,7 @@ async function initialize(id: number) {
   if (!gpu) throw new Error("WebGPU is unavailable. Use a recent desktop Chrome or Edge browser.");
   patchLimits(id);
   progress(id, "Loading ONNX Runtime Web 1.31.1…");
-  const runtimeBase = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1";
+  const runtimeBase = appConfig.onnxRuntime.packageUrl;
   ort = await import(/* @vite-ignore */ runtimeBase + "/webgpu/+esm") as Ort;
   ort.env.wasm.wasmPaths = runtimeBase + "/dist/";
   ort.env.debug = false;

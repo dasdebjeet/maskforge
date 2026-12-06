@@ -5,7 +5,7 @@ function readNumber(value: string | undefined, fallback: number, min: number, ma
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 }
 
-const runtimeVersion = import.meta.env.VITE_ONNX_RUNTIME_VERSION?.trim() || "1.22.0";
+const runtimeVersion = import.meta.env.VITE_ONNX_RUNTIME_VERSION?.trim() || "1.31.1";
 const runtimeCdn = (import.meta.env.VITE_ONNX_RUNTIME_CDN?.trim() || "https://cdn.jsdelivr.net/npm/onnxruntime-web").replace(/\/$/, "");
 
 /** Central defaults shared by browser features. VITE_* values are public build-time configuration. */
@@ -15,6 +15,7 @@ export const appConfig = {
   modelCache: (import.meta.env.VITE_MODEL_CACHE?.trim() || "no-cache") as RequestCache,
   onnxRuntime: {
     version: runtimeVersion,
+    packageUrl: `${runtimeCdn}@${runtimeVersion}`,
     baseUrl: `${runtimeCdn}@${runtimeVersion}/dist/`,
   },
   yolo: {
