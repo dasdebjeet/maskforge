@@ -70,7 +70,7 @@ return {encode(input){const cleaned=input.trim().replace(/\s+/g," ").toLowerCase
 async function init(){const btn=$("loadModels");btn.disabled=true;status("modelStatus","Initializing runtime and downloading models…");try{
 if(!navigator.gpu)throw Error("WebGPU is unavailable. Use a recent Chrome or Edge with WebGPU enabled.");
 enableLargeModelWebGpuLimits();
-initStage="loading ONNX Runtime Web";ort=await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/+esm");ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";ort.env.debug=true;ort.env.logLevel="verbose";
+initStage="loading ONNX Runtime WebGPU bundle";ort=await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/webgpu/+esm");ort.env.wasm.wasmPaths="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";ort.env.debug=true;ort.env.logLevel="verbose";
 const adapter=await navigator.gpu.requestAdapter({powerPreference:"high-performance"});if(!adapter)throw Error("No WebGPU adapter available.");
 log("WebGPU adapter acquired; adapter maxBufferSize "+(adapter.limits.maxBufferSize/1048576).toFixed(0)+" MiB; adapter maxStorageBufferBindingSize "+(adapter.limits.maxStorageBufferBindingSize/1048576).toFixed(0)+" MiB.");
 initStage="configuring ONNX Runtime WebGPU adapter";if(ort.env.webgpu){ort.env.webgpu.adapter=adapter;ort.env.webgpu.powerPreference="high-performance";log("Pinned ONNX Runtime WebGPU to the inspected high-performance adapter.");}else{log("WARNING: this ONNX Runtime build does not expose env.webgpu; adapter cannot be pinned explicitly.");}
