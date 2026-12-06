@@ -252,6 +252,20 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       <p>Generate object proposals locally with the selected model. Review each instance before accepting it into MaskForge's vector annotation workflow. Automatic checks flag unusual masks, but cannot confirm that a detection matches your intended prompt.</p>
     </div>
 
+    <div className="sam2-model-status">
+      <div className="sam2-section-heading">
+        <span className="sam2-toolkit-kicker">MODEL STATUS</span>
+        <span className={`sam2-section-meta ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`}>{error ? "ERROR" : running ? "RUNNING" : modelReady ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
+      </div>
+      <div className="sam2-toolkit-runtime" role="status">
+        <span>{status}</span>
+        <span className="sam2-toolkit-runtime-meta">{modelReady ? "Model loaded" : "Model not initialized"} · {modelLabel}</span>
+        {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
+      </div>
+      {running && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
+      {error && <div className="sam2-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
+    </div>
+
     {isYoloE && <div className="sam2-yolo-prompt-controls">
       <div className="sam2-yolo-prompt-title-row">
         <label htmlFor="sam2-yolo-prompt">TEXT PROMPTS</label>
@@ -307,19 +321,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       </div>}
     </div>}
 
-    <div className="sam2-model-status">
-      <div className="sam2-section-heading">
-        <span className="sam2-toolkit-kicker">MODEL STATUS</span>
-        <span className={`sam2-section-meta ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`}>{error ? "ERROR" : running ? "RUNNING" : modelReady ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
-      </div>
-      <div className="sam2-toolkit-runtime" role="status">
-        <span>{status}</span>
-        <span className="sam2-toolkit-runtime-meta">{modelReady ? "Model loaded" : "Model not initialized"} · {modelLabel}</span>
-        {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
-      </div>
-      {running && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
-      {error && <div className="sam2-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
-    </div>
+
 
     <div className="sam2-yolo-controls">
       <div className="sam2-yolo-control-heading">
