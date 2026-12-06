@@ -37,7 +37,6 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const [saved, setSaved] = useState<PredictionCandidate[]>([]);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
 
   const refresh = useCallback(async () => {
     try { setSaved(await getPredictionCandidates(image.id, projectId)); }
