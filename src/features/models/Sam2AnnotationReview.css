@@ -965,3 +965,110 @@
   .ai-yolo-class-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .ai-review-candidate { align-items:center; }
 }
+
+
+/* AI Assist typography scale — aligned with MaskForge's actual font tokens. */
+.ai-floating-toolkit {
+  --sans: "DM Sans", sans-serif;
+  --display: "Space Grotesk", sans-serif;
+  --mono: "DM Mono", monospace;
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ai-floating-toolkit :where(button, input, textarea, select) { font-family: var(--sans); }
+.ai-toolkit-brand strong {
+  font: 600 15px/1.15 var(--display) !important;
+  letter-spacing: -.15px;
+}
+.ai-toolkit-brand small { font: 11px/1.35 var(--sans) !important; }
+.ai-model-selector-label { font: 600 10px/1 var(--mono) !important; letter-spacing: .65px; }
+.ai-model-dropdown .pil-dropdown-trigger {
+  min-height: 40px;
+  font: 500 12px/1.35 var(--sans) !important;
+}
+.ai-model-dropdown .pil-dropdown-option {
+  min-height: 36px;
+  font: 500 11px/1.4 var(--sans) !important;
+}
+.ai-toolkit-kicker,
+.ai-yolo-prompt-title-row label,
+.ai-yolo-class-browser-head label,
+.ai-yolo-control-heading label,
+.ai-review-heading > span {
+  font: 600 10px/1.25 var(--mono) !important;
+  letter-spacing: .55px;
+}
+.ai-section-meta,
+.ai-yolo-prompt-title-row span,
+.ai-yolo-class-browser-head span {
+  font: 10px/1.35 var(--mono) !important;
+}
+.ai-model-status .ai-toolkit-runtime,
+.ai-toolkit-runtime {
+  font: 500 12px/1.5 var(--sans) !important;
+}
+.ai-model-status .ai-toolkit-runtime small,
+.ai-toolkit-runtime-meta {
+  font: 10px/1.45 var(--mono) !important;
+}
+.ai-model-status .ai-toolkit-runtime button,
+.ai-model-error button { font-size: 11px !important; }
+.ai-model-error,
+.ai-model-availability,
+.ai-toolkit-hint,
+.ai-review-empty,
+.ai-yolo-prompt-help,
+.ai-yolo-prompt-controls > p,
+.ai-prompt-guidance {
+  font: 11px/1.5 var(--sans) !important;
+}
+.ai-prompt-modes button,
+.ai-clear-prompts,
+.ai-toolkit-actions button,
+.ai-raster-edit-section .studio-raster-edit-toolbar button,
+.ai-yolo-run {
+  font: 600 11px/1.3 var(--sans) !important;
+}
+.ai-prompt-modes button { min-height: 38px; }
+.ai-prompt-guidance { line-height: 1.5 !important; }
+.ai-text-prompt,
+.ai-prompt-row input,
+.ai-prompt-row button,
+.ai-yolo-prompt-input,
+.ai-yolo-class-search {
+  font: 12px/1.4 var(--sans) !important;
+}
+.ai-yolo-prompt-input,
+.ai-yolo-class-search { min-height: 39px; }
+.ai-yolo-class-option { font: 11px/1.35 var(--sans) !important; min-height: 33px; }
+.ai-yolo-class-browser-foot,
+.ai-yolo-range-labels,
+.ai-yolo-prompt-results,
+.ai-yolo-license { font: 10px/1.4 var(--sans) !important; }
+.ai-yolo-control-heading output { font: 600 11px/1.3 var(--mono) !important; }
+.ai-review-heading > strong { font: 600 11px/1.2 var(--mono) !important; }
+.ai-review-summary { font: 11px/1.4 var(--sans) !important; }
+.ai-review-summary strong { font: 600 12px/1.3 var(--mono) !important; }
+.ai-review-candidate-info strong { font: 600 12px/1.35 var(--sans) !important; }
+.ai-review-candidate-info span { font: 11px/1.4 var(--sans) !important; }
+.ai-review-actions button { font-size: 12px; }
+.ai-diagnostics-heading { font: 600 10px/1.25 var(--mono) !important; }
+.ai-diagnostics-heading > span:nth-child(2) { font-size: 10px !important; }
+.ai-diagnostics-heading button { font: 500 10px/1.2 var(--sans) !important; }
+.ai-diagnostic-entry { font: 10px/1.45 var(--sans) !important; }
+.ai-diagnostic-entry time { font: 10px/1.4 var(--mono) !important; }
+.ai-diagnostic-entry strong { font: 600 10px/1.4 var(--sans) !important; }
+.ai-diagnostic-entry small { font: 10px/1.4 var(--mono) !important; }
+.ai-diagnostics-empty { font: 10px/1.45 var(--sans) !important; }
+.ai-floating-toolkit .ai-suggestion-status,
+.ai-floating-toolkit .ai-suggestion-row { font-size: 11px !important; }
+@media(max-width:760px) {
+  .ai-toolkit-brand strong { font-size: 15px !important; }
+  .ai-model-dropdown .pil-dropdown-trigger { font-size: 11px !important; }
+  .ai-prompt-modes button { font-size: 10.5px !important; }
+}
+@media(max-width:370px) {
+  .ai-model-dropdown .pil-dropdown-trigger { font-size: 10.5px !important; }
+  .ai-prompt-modes button { font-size: 10px !important; }
+}
