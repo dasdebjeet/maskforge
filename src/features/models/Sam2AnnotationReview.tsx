@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import { CircleMinus, CirclePlus, Scan, X, RotateCcw, Save, CircleHelp } from "lucide-react";
-import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { CircleMinus, CirclePlus, Scan, X, RotateCcw, CircleHelp, Check, Ban } from "lucide-react";
+import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 import { sam21InteractiveProvider, type Sam21WorkerReply } from "./sam21Adapter";
@@ -65,18 +65,11 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [score, setScore] = useState<number | null>(null);
   const [encodingMs, setEncodingMs] = useState<number | null>(null);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
-  const [candidates, setCandidates] = useState<PredictionCandidate[]>([]);
   const [busy, setBusy] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const modelInitRequested = useRef(false);
   useEffect(() => { onPreparationStateChange?.(phase === "loading" || phase === "encoding"); }, [phase, onPreparationStateChange]);
 
-  const refresh = useCallback(async () => {
-    try { setCandidates(await getPredictionCandidates(image.id, projectId)); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load saved suggestions."); }
-  }, [image.id, projectId]);
-
-  useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     if (isBatchModelSelected || isSam3Selected) { setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); return; }
     let cancelled = false;
@@ -91,7 +84,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           if (reply.type === "progress") { setProgress(reply.totalBytes ? Math.round((reply.bytes ?? 0) / reply.totalBytes * 100) : 0); setStatus(reply.message ?? "Loading model…"); }
           else if (reply.type === "ready") { setBackend(reply.backend ?? null); setPhase("ready"); setProgress(100); setError(""); setStatus("Model initialized on " + (reply.backend ?? "unknown").toUpperCase() + ". Preparing image embedding…"); }
           else if (reply.type === "encoded") { setEncodingMs(reply.encoderMs ?? null); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image encoded successfully. " + activeModel.name + " is ready for prompts."); }
-          else if (reply.type === "mask") { setMask(reply.mask ?? null); setInferenceMs(reply.inferenceMs ?? null); setScore(reply.score ?? null); setPhase("ready"); setError(""); setStatus("Mask generated successfully. Review it on the canvas, then save the suggestion."); }
+          else if (reply.type === "mask") { setMask(reply.mask ?? null); setInferenceMs(reply.inferenceMs ?? null); setScore(reply.score ?? null); setPhase("ready"); setError(""); setStatus("Mask generated successfully. Review it on the canvas, then accept or reject the mask."); }
           else if (reply.type === "error") { const isPromptError = reply.stage === "decode"; setError(reply.message ?? activeModel.name + " inference failed."); setPhase(isPromptError ? "ready" : "error"); setStatus(isPromptError ? "Prompt inference failed. Adjust the prompt and try again." : "Model setup failed. Retry initialization."); }
         },
         onError: message => { setError(message || "The model worker stopped unexpectedly."); setPhase("error"); setStatus("The model worker stopped. Retry model initialization."); setEncoded(false); },
@@ -148,23 +141,16 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     if (mode !== "box" && ((mode === "positive" && promptCapabilities.positivePoint) || (mode === "negative" && promptCapabilities.negativePoint))) decode([...points, { ...p, label: mode === "negative" || event.button === 2 ? 0 : 1 }], box);
   }
   function clearPrompts() { setPoints([]); setBox(null); setMask(null); setScore(null); setStatus("Prompts cleared."); }
-  async function saveCandidate() {
+  async function reviewCurrentMask(decision: "accepted" | "rejected") {
     if (!mask || mask.length !== size.width * size.height) return;
+    if (decision === "rejected") { setMask(null); setScore(null); setStatus("Mask rejected."); return; }
     setBusy(true); setError("");
     try {
       const prompts: ModelPrompt[] = [...points.map(p => ({ type: "point" as const, x: p.x, y: p.y, label: p.label ? "foreground" as const : "background" as const })), ...(box ? [{ type: "box" as const, x: box.x1, y: box.y1, width: box.x2 - box.x1, height: box.y2 - box.y1 }] : [])];
       const candidate: PredictionCandidate = { id: crypto.randomUUID(), projectId, imageId: image.id, modelId: activeModel.id, modelName: activeModel.name, modelVersion: activeModel.version, runtime: backend === "webgpu" ? "browser-webgpu" : "browser-wasm", prediction: { id: crypto.randomUUID(), task: "promptable-segmentation", mask: { width: size.width, height: size.height, data: mask.slice() }, score: score ?? undefined, metadata: { backend: backend ?? "unknown", inference: "onnx-runtime-web" } }, prompts, status: "pending", createdAt: Date.now() };
-      await savePredictionCandidate(candidate); await refresh(); setStatus("Saved as a pending review candidate.");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save the prediction."); }
-    finally { setBusy(false); }
-  }
-  async function review(candidate: PredictionCandidate, status: "accepted" | "rejected") {
-    setBusy(true); setError("");
-    try {
-      const annotationIds = status === "accepted" ? [await onAccept(candidate)] : [];
-      await updatePredictionCandidateReview(candidate.id, projectId, status, annotationIds);
-      await refresh();
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not update the review decision."); }
+      await onAccept(candidate);
+      setMask(null); setScore(null); setStatus("Mask accepted and added to annotations.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not accept the mask."); }
     finally { setBusy(false); }
   }
 
@@ -186,12 +172,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             <div><span className="sam2-toolkit-kicker">QUICK GUIDE</span><h2 id="sam2-help-title">Using AI Assist</h2></div>
             <button type="button" className="sam2-toolkit-close" onClick={() => setHelpOpen(false)} aria-label="Close guide"><X size={16} /></button>
           </div>
-          <p className="sam2-help-intro">Choose a model, prepare the image, generate mask suggestions, then review and refine accepted annotations.</p>
+          <p className="sam2-help-intro">Choose a model, prepare the image, generate masks, accept or reject them, then refine accepted annotations.</p>
           <p className="sam2-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The selected model prepares the image or loads its inference runtime automatically.</p>
 
-          <p className="sam2-help-step"><span>Step 02</span><strong>Generate mask suggestions</strong>{isSam3Selected ? "Enter a text description such as person, dog, or car, then run segmentation and inspect the returned instance candidates." : isBatchModelSelected ? "Choose supported object classes, adjust the confidence threshold, and run segmentation to generate instance proposals." : "Use positive points, negative points, or a bounding box to guide the model toward the object you want to segment."}</p>
+          <p className="sam2-help-step"><span>Step 02</span><strong>Generate a mask</strong>{isSam3Selected ? "Enter a text description such as person, dog, or car, then run segmentation and inspect the returned instance candidates." : isBatchModelSelected ? "Choose supported object classes, adjust the confidence threshold, and run segmentation to generate instance proposals." : "Use positive points, negative points, or a bounding box to guide the model toward the object you want to segment."}</p>
 
-          <p className="sam2-help-step"><span>Step 03</span><strong>Save and accept a suggestion</strong> When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as smoothed vector polygons. Reject discards a suggestion from review.</p>
+          <p className="sam2-help-step"><span>Step 03</span><strong>Accept or reject</strong> Review the mask preview, then accept it directly into the annotation workflow or reject it. There is no separate save step.</p>
 
           <div className="sam2-help-step">
             <span>Step 04</span>
@@ -213,7 +199,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <button style={button} onClick={loadModel} disabled={phase === "loading" || phase === "encoding"}>Load model</button>
         <button style={button} onClick={() => void encode()} disabled={phase !== "ready" || !imageUrl || !!mask}>Encode image</button>
         <button style={button} onClick={clearPrompts} disabled={phase === "decoding" || (!points.length && !box && !mask)}>Clear prompts</button>
-        <button style={{ ...button, borderColor: "#8d5b4a" }} onClick={() => void saveCandidate()} disabled={!mask || busy}>Save suggestion</button>
+        <button style={{ ...button, borderColor: "#8d5b4a" }} onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}>Accept mask</button><button style={button} onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}>Reject</button>
       </div>}
       {!embedded && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 190px", gap: 12, alignItems: "start" }}>
         <div style={{ position: "relative", background: "#111419", borderRadius: 5, overflow: "hidden", lineHeight: 0, minHeight: 120 }}>
@@ -272,22 +258,13 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             {mode === "positive" ? "Click on the object you want to segment. Add positive points to include areas in the mask." : mode === "negative" ? "Click on an unwanted area to exclude it from the mask." : "Draw a rectangle around the object you want to segment."}
           </div>
         </div>
-        <div className="sam2-toolkit-actions">
-          <button className="primary" onClick={() => void saveCandidate()} disabled={!mask || busy}><Save size={13} /> {busy ? "Saving…" : "Save suggestion"}</button>
+        <div className="sam2-toolkit-actions sam2-direct-review-actions">
+          <button className="primary" onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}><Check size={13} /> {busy ? "Accepting…" : "Accept mask"}</button>
+          <button onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}><Ban size={13} /> Reject</button>
         </div>
+        {error && <div role="alert" className="sam2-model-error">{error}</div>}
         <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The mask preview tracks canvas zoom and pan.</div>
       </>}
-      </>}
-      {!isBatchModelSelected && !isSam3Selected && <>
-      <div className="sam2-suggestions-section">
-        <div className="sam2-section-heading"><strong>SAVED SUGGESTIONS</strong><span className="sam2-section-meta">{candidates.length} saved</span></div>
-        <div className="sam2-suggestions-list">{candidates.length === 0 ? <span style={{ fontSize: 10, color: "#858c96" }}>No suggestions saved for this image yet.</span> : candidates.map(candidate => <div key={candidate.id} className="sam2-suggestion-row">
-          <div className="sam2-suggestion-info"><strong>{candidate.modelName}</strong><div>{new Date(candidate.createdAt).toLocaleString()} · {candidate.prediction.score === undefined ? "score unavailable" : "score " + candidate.prediction.score.toFixed(3)} · {candidate.status}</div></div>
-          {candidate.status === "pending" ? <div style={{ display: "flex", gap: 5 }}><button className="sam2-yolo-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}>Accept as vectors</button><button className="sam2-yolo-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button></div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
-        </div>)}</div>
-      </div>
-      <p style={{ fontSize: 10, color: "#818894", lineHeight: 1.5, margin: 0 }}>Accept creates smoothed vector polygons using the currently active class. A raster source is retained as an editing buffer for Brush/Eraser refinement, and vector contours are regenerated after each stroke. SAM 2.1 model files are fetched by the browser from the configured upstream repository.</p>
-      {!embedded && error && <div role="alert" style={{ fontSize: 10, color: "#f09b8e", background: "#2b2020", border: "1px solid #69413b", borderRadius: 5, padding: "8px 10px" }}>{error}</div>}
       </>}
     </section>}
   </>;

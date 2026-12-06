@@ -732,3 +732,37 @@
 @media(max-width:760px) {
   .sam2-floating-toolkit > .sam2-yolo-section { margin-left:10px; margin-right:10px; }
 }
+
+
+/* Direct mask decisions: no intermediate suggestion-save stage. */
+.sam2-direct-review-actions {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(88px,auto);
+  gap:7px;
+}
+.sam2-direct-review-actions > button {
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  min-height:35px; padding:7px 10px;
+  border:1px solid var(--line); border-radius:5px;
+  color:#cbd2d6; background:#29323a; font-size:9px; font-weight:650;
+  cursor:pointer;
+}
+.sam2-direct-review-actions > button.primary {
+  border-color:#8d624b; color:#f0d5c5; background:#3a2b24;
+}
+.sam2-direct-review-actions > button:disabled { opacity:.4; cursor:not-allowed; }
+.sam3-candidate-actions {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(76px,auto); gap:7px;
+}
+.sam3-candidate-actions button {
+  min-height:32px; padding:6px 9px; border:1px solid var(--line);
+  border-radius:5px; color:#cbd2d6; background:#29323a;
+  font-size:9px; font-weight:650; cursor:pointer;
+}
+.sam3-candidate-actions .sam3-candidate-accept {
+  border-color:#8d624b; color:#f0d5c5; background:#3a2b24;
+}
+.sam3-candidate-actions button:disabled { opacity:.4; cursor:not-allowed; }
+.sam3-candidate-actions button:focus-visible {
+  outline:2px solid var(--orange); outline-offset:2px;
+}

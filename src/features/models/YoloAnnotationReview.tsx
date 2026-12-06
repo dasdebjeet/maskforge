@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, Play } from "lucide-react";
-import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
+import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
 import { appConfig, getModelManifest } from "../../config/appConfig";
@@ -96,11 +96,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const unsupportedPrompts = matchedPrompts.filter(item => item.index < 0).map(item => item.term);
   const modelVersionRef = useRef("v1");
 
-  const refresh = useCallback(async () => {
-    try { setCandidates(await getPredictionCandidates(image.id, projectId)); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load saved suggestions."); }
-  }, [image.id, projectId]);
-  useEffect(() => { if (open) { void refresh(); void loadModel(); } }, [open, refresh]);
+  useEffect(() => { if (open) void loadModel(); }, [open, modelId]);
 
   const send = useCallback((type: string, payload: Record<string, unknown>, transfer: Transferable[] = []) => {
     const worker = workerRef.current;
@@ -207,41 +203,37 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       const reply = await send("predict", { bitmap, threshold, classIndices: isYoloE && promptInput.trim() ? matchedClassIndices : undefined }, [bitmap]);
       if (reply.type !== "predictions" || !reply.candidates) throw new Error(reply.message || "YOLO returned no usable predictions.");
       const runtime = backend === "webgpu" ? "browser-webgpu" : "browser-wasm";
-      const saved: PredictionCandidate[] = [];
-      for (const result of reply.candidates) {
-        const candidate: PredictionCandidate = {
-          id: crypto.randomUUID(), projectId, imageId: image.id,
-          modelId: candidateModelId, modelName: `Ultralytics ${modelLabel} (local ONNX)`,
-          modelVersion: `${modelVersionRef.current}-nms-free`, runtime,
-          prediction: {
-            id: crypto.randomUUID(), task: "instance-segmentation",
-            mask: { width: image.width, height: image.height, data: result.mask },
-            box: result.box, classId: String(result.classIndex),
-            className: isYoloE ? (modelClassNames[result.classIndex] ?? `Prompt ${result.classIndex}`) : getYoloClassName(result.classIndex), score: result.score,
-            metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isYoloE ? "yoloe-raw" : isYolo11 ? "yolo11-raw" : "yolo26-nms-free", qualityWarnings: (result.qualityWarnings ?? []).join("|") },
-          },
-          status: "pending", createdAt: Date.now(),
-        };
-        await savePredictionCandidate(candidate);
-        saved.push(candidate);
-      }
-      await refresh();
+      const proposals: PredictionCandidate[] = reply.candidates.map(result => ({
+        id: crypto.randomUUID(), projectId, imageId: image.id,
+        modelId: candidateModelId, modelName: `Ultralytics ${modelLabel} (local ONNX)`,
+        modelVersion: `${modelVersionRef.current}-nms-free`, runtime,
+        prediction: {
+          id: crypto.randomUUID(), task: "instance-segmentation",
+          mask: { width: image.width, height: image.height, data: result.mask },
+          box: result.box, classId: String(result.classIndex),
+          className: isYoloE ? (modelClassNames[result.classIndex] ?? `Prompt ${result.classIndex}`) : getYoloClassName(result.classIndex),
+          score: result.score,
+          metadata: { query: result.query, backend: backend ?? "unknown", inference: "onnx-runtime-web", outputContract: isYoloE ? "yoloe-raw" : isYolo11 ? "yolo11-raw" : "yolo26-nms-free", qualityWarnings: (result.qualityWarnings ?? []).join("|") },
+        },
+        status: "pending", createdAt: Date.now(),
+      }));
+      setCandidates(proposals);
       const promptStatus = isYoloE && promptInput.trim() ? ` Prompt filter: ${matchedPrompts.filter(item => item.index >= 0).map(item => item.term).join(", ")}.` : "";
-      setStatus(saved.length ? `Saved ${saved.length} instance proposal(s) for review.${promptStatus}` : `No objects met the confidence threshold or selected prompts.${promptStatus} Lower the threshold or try another supported class.`);
+      setStatus(proposals.length ? `Found ${proposals.length} detection(s). Accept or reject each mask.${promptStatus}` : `No objects met the confidence threshold or selected prompts.${promptStatus} Lower the threshold or try another supported class.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "YOLO inference failed.");
       setStatus("Inference did not complete.");
     } finally { setRunning(false); }
   }
 
-  async function review(candidate: PredictionCandidate, status: "accepted" | "rejected") {
+  async function review(candidate: PredictionCandidate, decision: "accepted" | "rejected") {
     setBusy(true); setError("");
     try {
-      const annotationIds = status === "accepted" ? [await onAccept(candidate)] : [];
-      await updatePredictionCandidateReview(candidate.id, projectId, status, annotationIds);
-      await refresh();
+      if (decision === "accepted") await onAccept(candidate);
+      setCandidates(current => current.filter(item => item.id !== candidate.id));
+      setStatus(decision === "accepted" ? "Mask accepted and added to annotations." : "Detection rejected.");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not update the review decision.");
+      setError(reason instanceof Error ? reason.message : "Could not accept the prediction.");
     } finally { setBusy(false); }
   }
 
@@ -339,7 +331,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
 
     <div className="sam2-yolo-review">
       <div className="sam2-yolo-review-heading">
-        <div><span className="sam2-toolkit-kicker">SAVED SUGGESTIONS</span><small>Accept or reject each generated mask</small></div>
+        <div><span className="sam2-toolkit-kicker">DETECTIONS</span><small>Accept or reject each generated mask</small></div>
         <span className="sam2-yolo-count">{modelCandidates.length}</span>
       </div>
       {modelCandidates.length ? <div className="sam2-yolo-candidate-list">
@@ -354,12 +346,12 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
               <div><strong>Check this mask before accepting</strong><ul>{getCandidateQualityWarnings(candidate).map(warning => <li key={warning}>{warning}</li>)}</ul></div>
             </div>}
             {candidate.status === "pending" ? <div className="sam2-yolo-candidate-actions">
-              <button type="button" className="sam2-yolo-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={13}/>Accept as vectors</button>
+              <button type="button" className="sam2-yolo-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={13}/>Accept mask</button>
               <button type="button" className="sam2-yolo-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button>
             </div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
           </article>
         )}
-      </div> : <div className="sam2-yolo-empty"><span className="sam2-yolo-empty-mark">—</span><span>No YOLO suggestions saved for this image yet.</span></div>}
+      </div> : <div className="sam2-yolo-empty"><span className="sam2-yolo-empty-mark">—</span><span>No detections yet. Run segmentation to find objects.</span></div>}
     </div>
 
     <p className="sam2-yolo-license">{modelLabel} · AGPL-3.0. {isYoloE ? `Static text-prompt profile: ${modelClassNames.length} baked classes; change the vocabulary by exporting a new profile.` : isYolo11 ? "Raw YOLO11 segmentation output with browser-side NMS." : "YOLO26 NMS-free segmentation output."}</p>

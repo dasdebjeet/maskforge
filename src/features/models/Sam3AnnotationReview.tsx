@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, updatePredictionCandidateReview } from "../../storage/database";
+import { useEffect, useRef, useState } from "react";
+import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
-import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
+import type { PredictionCandidate } from "./modelTypes";
 import { createSam3Adapter, type Sam3Adapter, type Sam3Candidate, type Sam3WorkerReply } from "./sam3Adapter";
 
 type CanvasRect = { x: number; y: number; scale: number };
@@ -34,15 +34,8 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const [prompt, setPrompt] = useState("person");
   const [candidates, setCandidates] = useState<Sam3Candidate[]>([]);
   const [selectedCandidate, setSelectedCandidate] = useState<number | null>(null);
-  const [saved, setSaved] = useState<PredictionCandidate[]>([]);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const refresh = useCallback(async () => {
-    try { setSaved(await getPredictionCandidates(image.id, projectId)); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not load saved suggestions."); }
-  }, [image.id, projectId]);
-  useEffect(() => { void refresh(); }, [refresh]);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,10 +117,15 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     setStatus("Searching for “" + clean + "”…");
     adapterRef.current?.segment(clean, size.width, size.height);
   }
-  async function saveCandidate(candidate: Sam3Candidate, index: number) {
+  async function reviewCandidate(candidate: Sam3Candidate, index: number, decision: "accepted" | "rejected") {
+    if (decision === "rejected") {
+      setCandidates(current => current.filter((_, candidateIndex) => candidateIndex !== index));
+      setSelectedCandidate(current => current === index ? null : current !== null && current > index ? current - 1 : current);
+      setStatus("Detection rejected.");
+      return;
+    }
     setBusy(true); setError("");
     try {
-      const prompts: ModelPrompt[] = [{ type: "text", text: prompt.trim() }];
       const record: PredictionCandidate = {
         id: crypto.randomUUID(), projectId, imageId: image.id, modelId: "sam3-text-onnx",
         modelName, modelVersion, runtime: "browser-webgpu",
@@ -137,21 +135,14 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
           box: candidate.box ?? undefined, score: candidate.score,
           metadata: { backend: backend ?? "webgpu", inference: "onnx-runtime-web-1.31.1", prompt: prompt.trim(), candidateIndex: index },
         },
-        prompts, status: "pending", createdAt: Date.now(),
+        prompts: [{ type: "text", text: prompt.trim() }],
+        status: "pending", createdAt: Date.now(),
       };
-      await savePredictionCandidate(record);
-      await refresh();
-      setStatus("Candidate " + (index + 1) + " saved for review.");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not save the SAM 3 suggestion."); }
-    finally { setBusy(false); }
-  }
-  async function review(candidate: PredictionCandidate, decision: "accepted" | "rejected") {
-    setBusy(true); setError("");
-    try {
-      const annotationIds = decision === "accepted" ? [await onAccept(candidate)] : [];
-      await updatePredictionCandidateReview(candidate.id, projectId, decision, annotationIds);
-      await refresh();
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not update the review decision."); }
+      await onAccept(record);
+      setCandidates(current => current.filter((_, candidateIndex) => candidateIndex !== index));
+      setSelectedCandidate(null);
+      setStatus("Mask accepted and added to annotations.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not accept the SAM 3 mask."); }
     finally { setBusy(false); }
   }
 
@@ -171,21 +162,18 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         <div className="sam2-toolkit-actions"><button className="primary" onClick={() => { setCandidates([]); setSelectedCandidate(null); setError(""); setStatus("Prompt results cleared."); }} disabled={!candidates.length}>Clear results</button></div>
       </div>
       {candidates.length > 0 && <div className="sam3-candidate-list">
-        <div className="sam2-section-heading"><strong>MASK CANDIDATES</strong><span className="sam2-section-meta">{candidates.length} found</span></div>
-        {candidates.map((candidate, index) => <div className={"sam3-candidate " + (selectedCandidate === index ? "active" : "")} key={index}>
-          <button type="button" className="sam3-candidate-select" onClick={() => setSelectedCandidate(index)}><span>Candidate {index + 1}</span><strong>{(candidate.score * 100).toFixed(1)}% score</strong></button>
-          <button type="button" className="sam3-candidate-save" onClick={() => void saveCandidate(candidate, index)} disabled={busy}>Save suggestion</button>
-        </div>)}
+        <div className="sam2-section-heading"><strong>DETECTIONS</strong><span className="sam2-section-meta">{candidates.length} found</span></div>
+        {candidates.map((candidate, index) => <article className={"sam3-candidate " + (selectedCandidate === index ? "active" : "")} key={index}>
+          <button type="button" className="sam3-candidate-select" onClick={() => setSelectedCandidate(index)} aria-pressed={selectedCandidate === index}><span>Detection {index + 1}</span><strong>{(candidate.score * 100).toFixed(1)}% confidence</strong></button>
+          <div className="sam3-candidate-actions">
+            <button type="button" className="sam3-candidate-accept" onClick={() => void reviewCandidate(candidate, index, "accepted")} disabled={busy}>Accept mask</button>
+            <button type="button" className="sam3-candidate-reject" onClick={() => reviewCandidate(candidate, index, "rejected")} disabled={busy}>Reject</button>
+          </div>
+        </article>)}
       </div>}
-      <div className="sam2-suggestions-section">
-        <div className="sam2-section-heading"><strong>SAVED SUGGESTIONS</strong><span className="sam2-section-meta">{saved.filter(item => item.modelId === "sam3-text-onnx").length} saved</span></div>
-        <div className="sam2-suggestions-list">{saved.filter(item => item.modelId === "sam3-text-onnx").length === 0 ? <span style={{ fontSize: 10, color: "#858c96" }}>No SAM 3 suggestions saved for this image.</span> : saved.filter(item => item.modelId === "sam3-text-onnx").map(candidate => <div key={candidate.id} className="sam2-suggestion-row">
-          <div className="sam2-suggestion-info"><strong>{candidate.modelName}</strong><div>{String(candidate.prediction.metadata?.prompt ?? "Text prompt")} · {candidate.prediction.score === undefined ? "score unavailable" : (candidate.prediction.score * 100).toFixed(1) + "%"} · {candidate.status}</div></div>
-          {candidate.status === "pending" ? <div style={{ display: "flex", gap: 5 }}><button type="button" className="sam2-yolo-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}>Accept as vectors</button><button type="button" className="sam2-yolo-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button></div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
-        </div>)}</div>
-      </div>
+      {phase === "ready" && !candidates.length && inferenceMs !== null && <p className="sam2-toolkit-hint">No detections returned for this prompt. Try another description.</p>}
       {error && <div role="alert" className="sam2-model-error"><span>{error}</span><button type="button" onClick={() => { setError(""); setBackend(null); setEncoded(false); setProgress(0); setPhase("idle"); setStatus("Retrying SAM 3 initialization…"); }}>Retry setup</button></div>}
-      <p className="sam2-toolkit-hint">SAM 3 runs locally in your browser using WebGPU. Model files are cached where browser storage permits, and initialized sessions remain in a shared worker while this page stays open. Meta’s SAM License applies to the model; review its terms before redistribution.</p>
+      <p className="sam2-toolkit-hint">Select a detection to preview its mask, then accept it directly into annotations or reject it. Confidence is a detection score, not a guarantee of mask-boundary quality. SAM 3 runs locally in your browser using WebGPU.</p>
     </div>
   </>;
 }
