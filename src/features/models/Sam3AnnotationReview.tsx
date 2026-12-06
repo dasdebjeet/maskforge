@@ -159,7 +159,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     {embedded && open && <canvas ref={canvasRef} className="sam2-shared-canvas" style={{ pointerEvents: "none" }} aria-label="SAM 3 mask preview" />}
     <div className="sam3-toolkit">
       <div className="sam2-model-status">
-        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
+        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><div className="sam3-status-actions"><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span><button type="button" className="sam2-toolkit-help" onClick={() => setHelpOpen(true)} aria-label="How to use SAM 3">?</button></div></div>
         <div className="sam2-toolkit-runtime" role="status"><span>{status}</span><span className="sam2-toolkit-runtime-meta">Inference {inferenceMs === null ? "—" : inferenceMs.toFixed(0) + " ms"} · {size.width ? size.width + " × " + size.height : "image pending"}</span></div>
         {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Loading SAM 3"><span style={{ width: (phase === "loading" ? progress : 65) + "%" }} /></div>}
       </div>
