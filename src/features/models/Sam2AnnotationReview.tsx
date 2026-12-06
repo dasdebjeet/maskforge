@@ -117,10 +117,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     ctx.setTransform(dpr * canvasRect.scale, 0, 0, dpr * canvasRect.scale, dpr * canvasRect.x, dpr * canvasRect.y);
     if (reviewHover && mask && mask.length === size.width * size.height) {
       const path = new Path2D(maskToSvgPath(mask, size.width, size.height));
-      ctx.fillStyle = classColor + "22";
+      ctx.globalAlpha = 0.12;
+      ctx.fillStyle = classColor;
       ctx.strokeStyle = classColor;
       ctx.lineWidth = Math.max(2, 2 / canvasRect.scale);
       ctx.fill(path);
+      ctx.globalAlpha = 1;
       ctx.stroke(path);
     }
     ctx.lineWidth = Math.max(2, 2 / canvasRect.scale); ctx.strokeStyle = classColor;
