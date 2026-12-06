@@ -3,6 +3,7 @@ import { CircleMinus, CirclePlus, Scan, X, RotateCcw, CircleHelp, Check, Ban } f
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
+import { maskToSvgPath } from "./maskToSvgPath";
 import { sam21InteractiveProvider, type Sam21WorkerReply } from "./sam21Adapter";
 import { YoloAnnotationReview } from "./YoloAnnotationReview";
 import { Sam3AnnotationReview } from "./Sam3AnnotationReview";
@@ -62,6 +63,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [box, setBox] = useState<PromptBox | null>(null);
   const [mode, setMode] = useState<"positive" | "negative" | "box">("positive");
   const [mask, setMask] = useState<Uint8Array | null>(null);
+  const [reviewHover, setReviewHover] = useState(false);
   const [score, setScore] = useState<number | null>(null);
   const [encodingMs, setEncodingMs] = useState<number | null>(null);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
@@ -113,17 +115,20 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     const ctx = canvas.getContext("2d"); if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, viewport.width, viewport.height);
     ctx.setTransform(dpr * canvasRect.scale, 0, 0, dpr * canvasRect.scale, dpr * canvasRect.x, dpr * canvasRect.y);
-    if (mask && mask.length === size.width * size.height) {
-      const rgba = new Uint8ClampedArray(mask.length * 4);
-      const color = classColor.match(/[\da-f]{2}/gi)?.slice(0, 3).map(value => parseInt(value, 16)) ?? [255, 112, 72];
-      for (let i = 0; i < mask.length; i++)if (mask[i]) { rgba[i * 4] = color[0]; rgba[i * 4 + 1] = color[1]; rgba[i * 4 + 2] = color[2]; rgba[i * 4 + 3] = 115; }
-      const maskCanvas = document.createElement("canvas"); maskCanvas.width = size.width; maskCanvas.height = size.height;
-      const maskContext = maskCanvas.getContext("2d"); if (maskContext) { maskContext.putImageData(new ImageData(rgba, size.width, size.height), 0, 0); ctx.drawImage(maskCanvas, 0, 0); }
+    if (reviewHover && mask && mask.length === size.width * size.height) {
+      const path = new Path2D(maskToSvgPath(mask, size.width, size.height));
+      ctx.globalAlpha = 0.12;
+      ctx.fillStyle = classColor;
+      ctx.strokeStyle = classColor;
+      ctx.lineWidth = Math.max(2, 2 / canvasRect.scale);
+      ctx.fill(path);
+      ctx.globalAlpha = 1;
+      ctx.stroke(path);
     }
     ctx.lineWidth = Math.max(2, 2 / canvasRect.scale); ctx.strokeStyle = classColor;
     if (box) ctx.strokeRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
     points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = classColor; ctx.fill(); ctx.strokeStyle = p.label ? "#17191d" : "#ffffff"; ctx.stroke(); });
-  }, [mask, points, box, size, embedded, open, canvasRect, viewport]);
+  }, [mask, points, box, size, embedded, open, canvasRect, viewport, reviewHover, classColor]);
 
   function loadModel() { modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setEncodingMs(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
   async function encode() {
@@ -199,7 +204,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <button style={button} onClick={loadModel} disabled={phase === "loading" || phase === "encoding"}>Load model</button>
         <button style={button} onClick={() => void encode()} disabled={phase !== "ready" || !imageUrl || !!mask}>Encode image</button>
         <button style={button} onClick={clearPrompts} disabled={phase === "decoding" || (!points.length && !box && !mask)}>Clear prompts</button>
-        <button style={{ ...button, borderColor: "#8d5b4a" }} onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}>Accept mask</button><button style={button} onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}>Reject</button>
+        <button style={{ ...button, borderColor: "#8d5b4a" }} onClick={() => void reviewCurrentMask("accepted")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}>Accept mask</button><button style={button} onClick={() => void reviewCurrentMask("rejected")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}>Reject</button>
       </div>}
       {!embedded && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 190px", gap: 12, alignItems: "start" }}>
         <div style={{ position: "relative", background: "#111419", borderRadius: 5, overflow: "hidden", lineHeight: 0, minHeight: 120 }}>
@@ -227,7 +232,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           </select>
           <p id="sam2-model-availability" className="sam2-model-availability">{isSam3Selected ? "SAM 3 open-vocabulary text-prompt instance segmentation. Runs in the browser with WebGPU; large model files are cached when browser storage permits, and model sessions are reused while this page remains open." : isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
         </div>
-        {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" /> : <>
+        {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded canvasRect={canvasRect} viewport={viewport} /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" canvasRect={canvasRect} viewport={viewport} /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" canvasRect={canvasRect} viewport={viewport} /> : <>
         <div className="sam2-model-status">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">MODEL STATUS</span>
@@ -259,11 +264,11 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           </div>
         </div>
         <div className="sam2-toolkit-actions sam2-direct-review-actions">
-          <button className="primary" onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}><Check size={13} /> {busy ? "Accepting…" : "Accept mask"}</button>
-          <button onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}><Ban size={13} /> Reject</button>
+          <button className="primary" onClick={() => void reviewCurrentMask("accepted")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}><Check size={13} /> {busy ? "Accepting…" : "Accept mask"}</button>
+          <button onClick={() => void reviewCurrentMask("rejected")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}><Ban size={13} /> Reject</button>
         </div>
         {error && <div role="alert" className="sam2-model-error">{error}</div>}
-        <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The mask preview tracks canvas zoom and pan.</div>
+        <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}Hover over Accept mask or Reject to preview the generated vector outline on the image.</div>
       </>}
       </>}
     </section>}
