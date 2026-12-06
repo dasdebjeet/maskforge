@@ -845,3 +845,10 @@
 .ai-diagnostic-entry small { display:block; margin-top:2px; color:#858d97; font:8px/1.4 var(--mono); overflow-wrap:anywhere; white-space:normal; }
 .ai-diagnostics-empty { margin:4px 0; color:#858d97; font-size:8px; }
 @media(max-width:760px) { .ai-diagnostics-panel { height:112px; min-height:112px; max-height:112px; } }
+.ai-toolkit-scroll > .sam2-yolo-section { border:0 !important; padding:0 !important; background:transparent !important; gap:12px !important; }
+.ai-toolkit-scroll > .sam2-yolo-section .sam2-yolo-controls,
+.ai-toolkit-scroll > .sam2-yolo-section .sam2-yolo-review,
+.ai-toolkit-scroll > .sam2-yolo-section .sam2-yolo-prompt-controls { min-width:0; }
+.ai-toolkit-scroll .sam3-candidate-list > .sam2-section-heading { margin-bottom:1px; }
+.ai-toolkit-scroll .sam3-candidate-select span { overflow-wrap:anywhere; }
+.ai-toolkit-scroll .sam2-yolo-quality-warning { grid-column:1 / -1; }
