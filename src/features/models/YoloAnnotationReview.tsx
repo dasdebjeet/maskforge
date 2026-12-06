@@ -211,12 +211,12 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       return;
     }
     logAiAssist(modelLabel, "inference-start", { threshold, promptClasses: matchedClassIndices, width: image.width, height: image.height }, "debug");
-    const inferenceStartedAt = performance.now();
     setRunning(true); setError(""); setStatus("Running instance segmentation locally…");
     try {
       const blob = await getOriginalImage(image.id);
       if (!blob) throw new Error("The original image is unavailable in local storage.");
       const bitmap = await createImageBitmap(blob);
+      const inferenceStartedAt = performance.now();
       const reply = await send("predict", { bitmap, threshold, classIndices: isYoloE && promptInput.trim() ? matchedClassIndices : undefined }, [bitmap]);
       if (reply.type !== "predictions" || !reply.candidates) throw new Error(reply.message || "YOLO returned no usable predictions.");
       const runtime = backend === "webgpu" ? "browser-webgpu" : "browser-wasm";
