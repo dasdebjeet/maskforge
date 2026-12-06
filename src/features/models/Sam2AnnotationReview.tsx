@@ -4,7 +4,8 @@ import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, upd
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 import { sam21InteractiveProvider, type Sam21WorkerReply } from "./sam21Adapter";
-import { YoloAnnotationReview } from "./YoloAnnotationReview";\nimport { Sam3AnnotationReview } from "./Sam3AnnotationReview";
+import { YoloAnnotationReview } from "./YoloAnnotationReview";
+import { Sam3AnnotationReview } from "./Sam3AnnotationReview";
 import { getInteractiveModelProvider, listInteractiveModelProviders, registerInteractiveModelProvider } from "./modelRegistry";
 
 type CanvasRect = { x: number; y: number; scale: number };
@@ -25,7 +26,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const activeModel = activeProvider.descriptor;
   const isYoloSelected = selectedModelId === "yolo-seg";
   const isYolo11Selected = selectedModelId === "yolo11n-seg";
-  const isYoloESelected = selectedModelId === "yoloe-26n-seg";\n  const isSam3Selected = selectedModelId === "sam3";
+  const isYoloESelected = selectedModelId === "yoloe-26n-seg";
+  const isSam3Selected = selectedModelId === "sam3";
   const isBatchModelSelected = isYoloSelected || isYolo11Selected || isYoloESelected;
   const promptCapabilities = activeModel.capabilities;
   const availablePromptModes = ([
