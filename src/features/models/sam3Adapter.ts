@@ -8,19 +8,26 @@ export type Sam3WorkerReply = Sam21WorkerReply & {
   candidates?: Sam3Candidate[];
   prompt?: string;
   cached?: boolean;
+  progress?: number;
 };
 type Listener = (reply: Sam3WorkerReply) => void;
 let sharedWorker: Worker | null = null;
 let nextId = 0;
-const listeners = new Set<Listener>();
+const pendingListeners = new Map<number, Listener>();
 function getWorker() {
   if (sharedWorker) return sharedWorker;
   sharedWorker = new Worker(new URL("./sam3.worker.ts", import.meta.url), { type: "module" });
   sharedWorker.onmessage = (event: MessageEvent<Sam3WorkerReply>) => {
-    for (const listener of listeners) listener(event.data);
+    const reply = event.data;
+    const listener = pendingListeners.get(reply.id);
+    if (!listener) return;
+    listener(reply);
+    if (["ready", "encoded", "candidates", "error", "disposed"].includes(reply.type)) pendingListeners.delete(reply.id);
   };
   sharedWorker.onerror = event => {
-    for (const listener of listeners) listener({ id: -1, type: "error", stage: "worker", message: event.message || "The SAM 3 worker stopped unexpectedly." });
+    const active = new Set(pendingListeners.values());
+    pendingListeners.clear();
+    for (const listener of active) listener({ id: -1, type: "error", stage: "worker", message: event.message || "The SAM 3 worker stopped unexpectedly." });
   };
   return sharedWorker;
 }
@@ -31,20 +38,32 @@ export type Sam3Adapter = {
   dispose(): void;
 };
 /** One worker owns the three large GPU sessions for the lifetime of the page.
- * UI adapters subscribe/unsubscribe without tearing down sessions, so switching
- * images or closing the toolkit does not force another multi-minute initialization.
+ * UI adapters unsubscribe without tearing down sessions, so switching images or
+ * closing the toolkit does not force another multi-minute initialization.
  */
 export function createSam3Adapter(onMessage: Listener): Sam3Adapter {
   const worker = getWorker();
   let disposed = false;
-  listeners.add(onMessage);
+  const requestIds = new Set<number>();
   const post = (type: string, payload: Record<string, unknown> = {}, transfer: Transferable[] = []) => {
-    if (!disposed) worker.postMessage({ id: ++nextId, type, ...payload }, transfer);
+    if (disposed) return;
+    const id = ++nextId;
+    requestIds.add(id);
+    pendingListeners.set(id, reply => {
+      onMessage(reply);
+      if (["ready", "encoded", "candidates", "error", "disposed"].includes(reply.type)) requestIds.delete(id);
+    });
+    worker.postMessage({ id, type, ...payload }, transfer);
   };
   return {
     initialize: () => post("init"),
     encode: bitmap => post("encode", { bitmap }, [bitmap]),
     segment: (prompt, width, height) => post("segment", { prompt, width, height }),
-    dispose: () => { if (disposed) return; disposed = true; listeners.delete(onMessage); },
+    dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      for (const id of requestIds) pendingListeners.delete(id);
+      requestIds.clear();
+    },
   };
 }
