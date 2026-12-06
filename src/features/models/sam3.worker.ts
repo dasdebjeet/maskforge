@@ -211,10 +211,14 @@ async function segment(id: number, prompt: string, width: number, height: number
     const mask = new Uint8Array(width * height);
     const offset = index * maskWidth * maskHeight;
     for (let y = 0; y < height; y++) {
-      const sy = Math.min(maskHeight - 1, Math.floor(y * maskHeight / height));
+      const fy = y * (maskHeight - 1) / Math.max(1, height - 1);
+      const y0 = Math.floor(fy); const y1 = Math.min(maskHeight - 1, y0 + 1); const wy = fy - y0;
       for (let x = 0; x < width; x++) {
-        const sx = Math.min(maskWidth - 1, Math.floor(x * maskWidth / width));
-        if (maskValues[offset + sy * maskWidth + sx] > 0.5) mask[y * width + x] = 1;
+        const fx = x * (maskWidth - 1) / Math.max(1, width - 1);
+        const x0 = Math.floor(fx); const x1 = Math.min(maskWidth - 1, x0 + 1); const wx = fx - x0;
+        const top = maskValues[offset + y0 * maskWidth + x0] * (1 - wx) + maskValues[offset + y0 * maskWidth + x1] * wx;
+        const bottom = maskValues[offset + y1 * maskWidth + x0] * (1 - wx) + maskValues[offset + y1 * maskWidth + x1] * wx;
+        if (top * (1 - wy) + bottom * wy > 0.5) mask[y * width + x] = 1;
       }
     }
     const boxOffset = index * 4;
