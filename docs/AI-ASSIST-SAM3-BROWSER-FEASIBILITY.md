@@ -1,8 +1,8 @@
 # SAM 3 browser prototype
 
-**Decision: proceed with an isolated WebGPU proof of concept; do not register SAM 3 in production AI Assist yet.**
+**Decision: proceed only to a browser-runtime smoke test; do not register SAM 3 in production AI Assist yet.**
 
-The first prototype target is text-prompted still-image segmentation using the community `wkentaro/sam3-onnx` export, pinned to the `sam3-onnx-models-v0.7.0` model release. This is a community ONNX export of Meta SAM 3, not an official Meta browser package.
+The candidate export is the community `wkentaro/sam3-onnx` project, pinned to the `sam3-onnx-models-v0.7.0` model release. This is a community ONNX export of Meta SAM 3, not an official Meta browser package.
 
 ## Why this route
 
@@ -15,9 +15,9 @@ The upstream ONNX project explicitly documents CPU, CUDA, CoreML, and WebGPU exe
 
 ## Important correction to the earlier feasibility note
 
-The official Meta repository still does not provide a supported ONNX Runtime Web package. However, a community export now explicitly documents WebGPU support. Therefore, browser execution is no longer merely hypothetical; it is a credible prototype route that still needs validation in MaskForge's actual Chrome/Vite environment.
+The official Meta repository still does not provide a supported ONNX Runtime Web package. The community export documents a WebGPU execution option, but its current runner is a Python project using the `osam[webgpu]` dependency group. That proves a WebGPU path in its Python runtime, not a browser JavaScript / ONNX Runtime Web deployment. The browser route therefore remains unproven and must be validated independently before we call SAM 3 browser-compatible.
 
-The v0.7.0 release lists approximately 1.8 GB for the image encoder, 1.6 GB for the language encoder, and 124 MB for the text decoder. It also provides FP16 variants and fused attention graphs for WebGPU. The upstream project reports 2.4 seconds for an image on an Apple M5 using WebGPU; this is not a benchmark for Windows, Chrome, or MaskForge.
+The v0.7.0 release lists approximately 1.8 GB for the image encoder, 1.6 GB for the language encoder, and 124 MB for the text decoder. It also provides FP16 variants and fused attention graphs. The upstream project reports WebGPU measurements through its Python runner (for example, 2.4 seconds on an Apple M5); these are not browser, Windows, Chrome, or MaskForge benchmarks.
 
 ## Prototype scope
 
@@ -25,8 +25,8 @@ Keep this work isolated from the production model registry, AI Assist modal, SAM
 
 ### Phase A — runtime smoke test
 
-1. Use ONNX Runtime Web with the WebGPU execution provider.
-2. Verify that the target browser exposes WebGPU and that the runtime can create a session for each required graph.
+1. Build a minimal JavaScript test harness using ONNX Runtime Web and its WebGPU execution provider.
+2. Verify that the target browser exposes WebGPU and that ONNX Runtime Web can create a session for each required graph. Do not treat the upstream Python `--device webgpu` result as browser validation.
 3. Record graph load time, model download size, peak memory where measurable, and unsupported operator/kernel errors.
 4. Confirm that the FP16/fused graph set is usable in Chrome on Windows with an NVIDIA GPU.
 5. Provide a clear fallback/error message when WebGPU or required GPU kernels are unavailable; do not silently switch to WASM for the full model.
@@ -95,7 +95,7 @@ The prototype is not considered successful merely because a WebGPU session initi
 |---|---|
 | SAM 3 concept/text segmentation | Candidate |
 | Community ONNX export | Available |
-| Documented WebGPU execution path | Available upstream; not yet validated in MaskForge |
+| Documented WebGPU execution path | Available in upstream Python runner; browser JS path unverified |
 | Windows Chrome + NVIDIA validation | Pending |
 | Browser text tokenizer/preprocessing | Pending |
 | Mask postprocessing/parity | Pending |
@@ -105,8 +105,8 @@ The prototype is not considered successful merely because a WebGPU session initi
 
 ## Sources
 
-- Community ONNX model card and WebGPU support: https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0
-- Community ONNX export implementation and WebGPU instructions: https://github.com/wkentaro/sam3-onnx
+- Community ONNX model card and documented execution backends: https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0
+- Community ONNX export implementation and Python WebGPU runner: https://github.com/wkentaro/sam3-onnx
 - Official SAM 3 repository: https://github.com/facebookresearch/sam3
 - Official SAM License: https://github.com/facebookresearch/sam3/blob/main/LICENSE
-- ONNX Runtime Web execution providers: https://onnxruntime.ai/docs/get-started/with-javascript/web.html
+- ONNX Runtime Web execution providers (the runtime required for a browser integration): https://onnxruntime.ai/docs/get-started/with-javascript/web.html
