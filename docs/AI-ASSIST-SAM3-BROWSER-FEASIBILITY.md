@@ -51,3 +51,21 @@ The v0.7.0 model card lists approximately 1.8 GB for the image encoder, 1.6 GB f
 - Export implementation: https://github.com/wkentaro/sam3-onnx
 - ONNX Runtime Web: https://onnxruntime.ai/docs/get-started/with-javascript/web.html
 - SAM License: https://github.com/facebookresearch/sam3/blob/main/LICENSE
+
+
+## Still-image text-prompt prototype (in progress)
+
+A second isolated page, `public/sam3-text-prototype.html`, now implements the proposed browser pipeline:
+- user selects a local image and enters a text concept;
+- FP16 fused image encoder, FP16 language encoder, and FP16 decoder are fetched on demand from the pinned v0.7.0 Hugging Face release;
+- CLIP BPE vocabulary is fetched from the upstream OSAM source and decoded in-browser;
+- image preprocessing resizes to 1008×1008 RGB CHW;
+- language tokens are encoded to the 32-token CLIP context;
+- image features and language features are passed into the text decoder;
+- returned mask candidates and boxes are drawn over the original image.
+
+This is an experimental first implementation, not a validated production integration. Canvas bilinear resizing is an approximation of the upstream PIL antialiased bilinear preprocessing. Output mapping, browser ORT graph compatibility, mask thresholding, confidence interpretation, tokenizer parity, and pixel-level parity still require comparison with upstream reference outputs. Model sessions are retained in memory after initialization; a failed load may require reloading the page to release GPU allocations.
+
+The three text-pipeline graphs are much larger than the memory-encoder smoke-test graph. The user must explicitly start model initialization. The page does not silently download multi-gigabyte weights on page load. No weights are bundled in MaskForge. The upstream Meta SAM License still applies to model use.
+
+Preview: `/dev/sam3-text-prototype.html`.
