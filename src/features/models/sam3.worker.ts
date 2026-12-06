@@ -127,6 +127,7 @@ async function createTokenizer(id: number) {
 }
 async function initialize(id: number) {
   if (imageSession && languageSession && decoderSession && tokenizer) { reply(id, "ready", { backend: "webgpu", cached: true }); return; }
+  if (imageSession || languageSession || decoderSession) await release();
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter: (options?: unknown) => Promise<any> } }).gpu;
   if (!gpu) throw new Error("WebGPU is unavailable. Use a recent desktop Chrome or Edge browser.");
   patchLimits(id);
