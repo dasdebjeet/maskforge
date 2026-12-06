@@ -16,7 +16,8 @@ export function clearAiAssistLogHistory(): void {
 }
 
 export function logAiAssist(model: string, event: string, details: Record<string, unknown> = {}, level: AiAssistLogLevel = "info"): void {
-  const entry: AiAssistLogEntry = { timestamp: new Date().toISOString(), model, event, details };
+  const safeDetails = Object.fromEntries(Object.entries(details).map(([key, value]) => [key, value instanceof Error ? { name: value.name, message: value.message, stack: value.stack } : value]));
+  const entry: AiAssistLogEntry = { timestamp: new Date().toISOString(), model, event, details: safeDetails };
   const prefix = `[MaskForge AI Assist][${model}]`;
   const logger = console[level] ?? console.log;
   logger(prefix, { timestamp: entry.timestamp, event, ...details });
