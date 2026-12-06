@@ -36,10 +36,8 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const [error, setError] = useState("");
   const [prompt, setPrompt] = useState("person");
   const [candidates, setCandidates] = useState<Sam3Candidate[]>([]);
-  const [selectedCandidate, setSelectedCandidate] = useState<number | null>(null);
   const [hoveredCandidate, setHoveredCandidate] = useState<number | null>(null);
   const candidatePaths = useMemo(() => candidates.map(candidate => maskToSvgPath(candidate.mask, size.width, size.height)), [candidates, size.width, size.height]);
-  const emphasizedCandidate = hoveredCandidate ?? selectedCandidate;
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -64,7 +62,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         else if (reply.type === "log") setStatus(reply.message ?? "Preparing SAM 3…");
         else if (reply.type === "ready") { setBackend(reply.backend ?? "webgpu"); setPhase("ready"); setProgress(100); setError(""); setStatus(reply.cached ? "SAM 3 sessions reused. Preparing this image…" : "SAM 3 initialized. Preparing this image…"); }
         else if (reply.type === "encoded") { setEncoded(true); setPhase("ready"); setError(""); setStatus("Image prepared. Enter a text prompt to find objects."); }
-        else if (reply.type === "candidates") { setCandidates(reply.candidates ?? []); setSelectedCandidate(reply.candidates?.length ? 0 : null); setInferenceMs(reply.inferenceMs ?? null); setPhase("ready"); setError(""); setStatus((reply.candidates?.length ?? 0) + " candidate masks returned for “" + (reply.prompt ?? prompt) + "”."); }
+        else if (reply.type === "candidates") { setCandidates(reply.candidates ?? []); setHoveredCandidate(null); setInferenceMs(reply.inferenceMs ?? null); setPhase("ready"); setError(""); setStatus((reply.candidates?.length ?? 0) + " candidate masks returned for “" + (reply.prompt ?? prompt) + "”."); }
         else if (reply.type === "error") { setPhase("error"); setError(reply.message ?? "SAM 3 inference failed."); setStatus("SAM 3 could not complete this step."); }
       });
       adapterRef.current = adapter;
@@ -75,7 +73,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       adapterRef.current?.dispose();
       adapterRef.current = null;
       if (url) URL.revokeObjectURL(url);
-      setImageUrl(""); setPhase("idle"); setEncoded(false); setCandidates([]); setSelectedCandidate(null);
+      setImageUrl(""); setPhase("idle"); setEncoded(false); setCandidates([]); setHoveredCandidate(null);
     };
   }, [image.id]);
 
@@ -108,7 +106,6 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   async function reviewCandidate(candidate: Sam3Candidate, index: number, decision: "accepted" | "rejected") {
     if (decision === "rejected") {
       setCandidates(current => current.filter((_, candidateIndex) => candidateIndex !== index));
-      setSelectedCandidate(current => current === index ? null : current !== null && current > index ? current - 1 : current);
       setStatus("Detection rejected.");
       return;
     }
@@ -128,7 +125,6 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       };
       await onAccept(record);
       setCandidates(current => current.filter((_, candidateIndex) => candidateIndex !== index));
-      setSelectedCandidate(null);
       setStatus("Mask accepted and added to annotations.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not accept the SAM 3 mask."); }
     finally { setBusy(false); }
@@ -139,10 +135,9 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     {embedded && open && canvasHost && createPortal(
       <svg className="sam2-shared-canvas sam3-vector-overlay" viewBox={`0 0 ${viewport?.width ?? 0} ${viewport?.height ?? 0}`} aria-label="SAM 3 vector candidate outlines" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 3, overflow: "visible" }}>
         <g transform={`translate(${canvasRect?.x ?? 0} ${canvasRect?.y ?? 0}) scale(${canvasRect?.scale ?? 1})`}>
-          {candidates.map((candidate, index) => <g key={index} opacity={emphasizedCandidate === index ? 1 : 0.3}>
-            <path d={candidatePaths[index] ?? ""} fill={classColor} fillOpacity={emphasizedCandidate === index ? 0.12 : 0.015} stroke={classColor} strokeWidth={emphasizedCandidate === index ? 3 : 1} vectorEffect="non-scaling-stroke" />
-            {candidate.box && <rect x={candidate.box.x} y={candidate.box.y} width={candidate.box.width} height={candidate.box.height} fill="none" stroke={classColor} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
-          </g>)}
+          {candidates.map((candidate, index) => {hoveredCandidate === index && <g key={index}>
+            <path d={candidatePaths[index] ?? ""} fill={classColor} fillOpacity={0.12} stroke={classColor} strokeWidth={3} vectorEffect="non-scaling-stroke" />
+          </g>})}
         </g>
       </svg>, canvasHost)}
     <div className="sam3-toolkit">
@@ -155,21 +150,21 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         <div className="sam2-section-heading"><label className="sam2-toolkit-kicker" htmlFor="sam3-text-prompt">TEXT PROMPT</label><span className="sam2-section-meta">OPEN-VOCABULARY</span></div>
         <div className="sam3-prompt-row"><input id="sam3-text-prompt" value={prompt} maxLength={120} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter") void segment(); }} placeholder="e.g. person, dog, red car" /><button className="primary" onClick={() => void segment()} disabled={phase !== "ready" || !prompt.trim()}>Segment</button></div>
         <p className="sam2-prompt-guidance">Describe the object or concept to find. SAM 3 can return multiple instance candidates from one prompt.</p>
-        <div className="sam2-toolkit-actions"><button className="primary" onClick={() => { setCandidates([]); setSelectedCandidate(null); setError(""); setStatus("Prompt results cleared."); }} disabled={!candidates.length}>Clear results</button></div>
+        <div className="sam2-toolkit-actions"><button className="primary" onClick={() => { setCandidates([]); setHoveredCandidate(null); setError(""); setStatus("Prompt results cleared."); }} disabled={!candidates.length}>Clear results</button></div>
       </div>
       {candidates.length > 0 && <div className="sam3-candidate-list">
         <div className="sam2-section-heading"><strong>DETECTIONS</strong><span className="sam2-section-meta">{candidates.length} found</span></div>
-        {candidates.map((candidate, index) => <article className={"sam3-candidate " + (selectedCandidate === index ? "active" : "")} key={index} onMouseEnter={() => setHoveredCandidate(index)} onMouseLeave={() => setHoveredCandidate(null)}>
-          <button type="button" className="sam3-candidate-select" onClick={() => setSelectedCandidate(index)} aria-pressed={selectedCandidate === index}><span>Detection {index + 1}</span><strong>{(candidate.score * 100).toFixed(1)}% confidence</strong></button>
+        {candidates.map((candidate, index) => <article className="sam3-candidate" key={index}>
+          <div className="sam3-candidate-select"><span>Detection {index + 1}</span><strong>{(candidate.score * 100).toFixed(1)}% confidence</strong></div>
           <div className="sam3-candidate-actions">
-            <button type="button" className="sam3-candidate-accept" onClick={() => void reviewCandidate(candidate, index, "accepted")} disabled={busy}>Accept mask</button>
-            <button type="button" className="sam3-candidate-reject" onClick={() => reviewCandidate(candidate, index, "rejected")} disabled={busy}>Reject</button>
+            <button type="button" className="sam3-candidate-accept" onMouseEnter={() => setHoveredCandidate(index)} onMouseLeave={() => setHoveredCandidate(null)} onFocus={() => setHoveredCandidate(index)} onBlur={() => setHoveredCandidate(null)} onClick={() => void reviewCandidate(candidate, index, "accepted")} disabled={busy}>Accept mask</button>
+            <button type="button" className="sam3-candidate-reject" onMouseEnter={() => setHoveredCandidate(index)} onMouseLeave={() => setHoveredCandidate(null)} onFocus={() => setHoveredCandidate(index)} onBlur={() => setHoveredCandidate(null)} onClick={() => reviewCandidate(candidate, index, "rejected")} disabled={busy}>Reject</button>
           </div>
         </article>)}
       </div>}
       {phase === "ready" && !candidates.length && inferenceMs !== null && <p className="sam2-toolkit-hint">No detections returned for this prompt. Try another description.</p>}
       {error && <div role="alert" className="sam2-model-error"><span>{error}</span><button type="button" onClick={() => { setError(""); setBackend(null); setEncoded(false); setProgress(0); setPhase("idle"); setStatus("Retrying SAM 3 initialization…"); }}>Retry setup</button></div>}
-      <p className="sam2-toolkit-hint">Hover over a detection to highlight its vector outline on the image. Select a detection to keep it highlighted, then accept it or reject it. Confidence is a detection score, not a guarantee of mask-boundary quality. SAM 3 runs locally in your browser using WebGPU.</p>
+      <p className="sam2-toolkit-hint">Hover or focus an Accept/Reject control to temporarily preview only that detection’s vector outline. Confidence is a detection score, not a guarantee of mask-boundary quality. SAM 3 runs locally in your browser using WebGPU.</p>
     </div>
   </>;
 }
