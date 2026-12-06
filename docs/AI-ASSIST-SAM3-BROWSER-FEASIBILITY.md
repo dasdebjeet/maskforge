@@ -1,54 +1,112 @@
-# SAM 3 / SAM 3.1 browser-runtime feasibility
+# SAM 3 browser prototype
 
-**Decision: do not enable SAM 3 in the browser-only AI Assist yet.** Keep SAM 2.1 Tiny as the only active interactive provider. SAM 3 is a strong functional candidate, but its official distribution is not currently a drop-in replacement for the existing ONNX Runtime Web worker.
+**Decision: proceed with an isolated WebGPU proof of concept; do not register SAM 3 in production AI Assist yet.**
 
-## Why SAM 3 is attractive
+The first prototype target is text-prompted still-image segmentation using the community `wkentaro/sam3-onnx` export, pinned to the `sam3-onnx-models-v0.7.0` model release. This is a community ONNX export of Meta SAM 3, not an official Meta browser package.
 
-SAM 3 adds promptable concept segmentation: short text prompts and image exemplars can find all matching instances, while retaining visual prompts such as positive/negative points, boxes, and masks. That would add a genuinely different workflow to MaskForge rather than merely duplicating SAM 2. Meta's current release notes identify SAM 3.1 as an updated checkpoint line focused on more efficient multi-object video tracking.
+## Why this route
 
-For MaskForge's single-image workflow, the useful first target is the image detector/segmenter and its text + visual refinement path. Video tracking is out of scope for this integration.
+The upstream ONNX project explicitly documents CPU, CUDA, CoreML, and WebGPU execution. Its model release contains separate image encoder, language encoder, and text decoder graphs, plus point-prompt and video components. The export repository's code is MIT-licensed; the model weights remain under Meta's SAM License.
 
-## Browser feasibility findings
+- Model release: https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0
+- Export implementation: https://github.com/wkentaro/sam3-onnx
+- Upstream SAM 3: https://github.com/facebookresearch/sam3
+- SAM License: https://github.com/facebookresearch/sam3/blob/main/LICENSE
 
-- The official repository documents a Python/PyTorch implementation. Its current setup instructions require PyTorch 2.7+, a CUDA-capable GPU with CUDA 12.6+, and authenticated access to the gated Hugging Face checkpoints.
-- The official model is 848M parameters and combines a DETR-style concept detector with a tracker/interactive refinement architecture.
-- The official examples return masks, boxes, and scores, so the output can conceptually map to MaskForge's raster prediction candidate format.
-- The official repository and model card do not provide a supported ONNX export or ONNX Runtime Web deployment path. A browser build therefore requires a separate export/porting effort; it cannot safely reuse the SAM 2.1 worker or assume that the current ONNX Runtime WebGPU path will execute it.
-- A custom export must preserve the detector, text/image-exemplar conditioning, visual refinement, preprocessing, and postprocessing. Dynamic shapes, tokenizer/text encoder dependencies, model operators, memory use, and WebGPU kernel coverage all need explicit validation. Exporting only one subgraph would not constitute a complete SAM 3 integration.
-- The Hugging Face checkpoint is gated and requires accepting Meta's model access conditions before download.
+## Important correction to the earlier feasibility note
+
+The official Meta repository still does not provide a supported ONNX Runtime Web package. However, a community export now explicitly documents WebGPU support. Therefore, browser execution is no longer merely hypothetical; it is a credible prototype route that still needs validation in MaskForge's actual Chrome/Vite environment.
+
+The v0.7.0 release lists approximately 1.8 GB for the image encoder, 1.6 GB for the language encoder, and 124 MB for the text decoder. It also provides FP16 variants and fused attention graphs for WebGPU. The upstream project reports 2.4 seconds for an image on an Apple M5 using WebGPU; this is not a benchmark for Windows, Chrome, or MaskForge.
+
+## Prototype scope
+
+Keep this work isolated from the production model registry, AI Assist modal, SAM 2.1 worker, and YOLOE implementation.
+
+### Phase A — runtime smoke test
+
+1. Use ONNX Runtime Web with the WebGPU execution provider.
+2. Verify that the target browser exposes WebGPU and that the runtime can create a session for each required graph.
+3. Record graph load time, model download size, peak memory where measurable, and unsupported operator/kernel errors.
+4. Confirm that the FP16/fused graph set is usable in Chrome on Windows with an NVIDIA GPU.
+5. Provide a clear fallback/error message when WebGPU or required GPU kernels are unavailable; do not silently switch to WASM for the full model.
+
+### Phase B — text-prompt inference
+
+1. Preprocess one image to the model's fixed 1008 × 1008 input.
+2. Tokenize a short text prompt using the exact CLIP tokenizer expected by the export.
+3. Run the image encoder once and reuse its features for multiple text prompts.
+4. Run the language encoder and text decoder.
+5. Apply the model's score calculation and thresholding, then unpack and resize the returned masks to original image dimensions.
+6. Compare browser outputs against the upstream Python ONNX reference on the same image/prompt pairs.
+
+### Phase C — MaskForge adapter
+
+Only after A and B pass:
+- Add a separate SAM 3 worker and adapter.
+- Map each returned instance to MaskForge's existing prediction candidate format.
+- Preserve original-resolution binary masks and prompt/model metadata.
+- Keep the existing review/accept/reject lifecycle.
+- Expose text prompting as a distinct capability; do not imply that SAM 3's full visual refinement path is implemented until it is separately tested.
+
+## Candidate model files
+
+The v0.7.0 release describes these components:
+
+| Graph | Purpose | Approximate FP32 size |
+|---|---|---:|
+| `sam3_image_encoder.onnx` | Image features | 1.8 GB |
+| `sam3_language_encoder.onnx` | Text features | 1.6 GB |
+| `sam3_decoder.onnx` | Text-conditioned masks | 124 MB |
+| `sam3_point_decoder.onnx` | Point prompts | 18 MB |
+| `sam3_memory_attention.onnx` | Video tracking | 35 MB |
+| `sam3_memory_encoder.onnx` | Video tracking | 5 MB |
+
+The first image-only prototype needs only the image encoder, language encoder, and text decoder. Do not download video tracking graphs or point-prompt graphs for Phase A/B. Prefer the release's FP16 and fused variants for WebGPU, subject to runtime validation.
+
+A separate community INT8 export exists, but its documented validation targets ONNX Runtime CPU and Vulkan. It is not the first choice for a WebGPU browser prototype until its operators and accuracy are independently checked in Chrome.
 
 ## License and distribution gate
 
-SAM 3 is distributed under Meta's custom **SAM License**, not Apache-2.0 or MIT. The license grants limited rights and includes redistribution conditions, use restrictions, and other obligations. The model card labels the license as `other`. Treat the code and weights as SAM-Licensed; do not mark them permissively licensed or bundle/redistribute the checkpoints until the exact terms have been reviewed for MaskForge's intended distribution.
+- Export implementation code: MIT, according to the upstream export repository.
+- Model weights: Meta SAM License, not MIT or Apache-2.0.
+- Checkpoint access: the official `facebook/sam3` checkpoint is gated and requires accepting Meta's access conditions.
+- Training-data provenance and the complete dependency/runtime license inventory remain separate review items.
 
-Training-data provenance and the complete runtime dependency/license picture are not sufficiently established for a permissive-license claim. The catalog therefore records these fields as unresolved.
+Do not bundle or redistribute model weights in MaskForge releases until the exact SAM License obligations, model access conditions, and export provenance have been reviewed. For the prototype, download weights separately and require the user to obtain them under Meta's terms.
 
-## Recommended integration route
+## Acceptance criteria
 
-1. Keep SAM 3 / SAM 3.1 in the model catalog as a **candidate only**, with no browser runtime declared and no provider registered.
-2. Prototype export in an isolated branch/workspace, starting with a minimal image-only inference graph and one fixed-size input. Do not change the production SAM 2.1 worker.
-3. Prove end-to-end parity against official PyTorch outputs on a small representative image set: text prompts, positive/negative visual refinement, multiple returned instances, original-resolution binary masks, boxes, and scores.
-4. Test the exported graph in ONNX Runtime Web with WebGPU and WASM separately. Record model download size, peak browser memory, first-run load time, warm inference latency, and failure behavior on unsupported browsers.
-5. Only add an interactive provider after the complete pipeline passes those tests and license/access/distribution review is complete. The provider should expose text and visual capabilities separately; the current point/box-only SAM 2 UI must not be assumed to represent SAM 3's full workflow.
-6. If a reliable browser export is not practical, keep SAM 3 out of the browser-only product rather than silently introducing a hosted inference dependency.
+The prototype is not considered successful merely because a WebGPU session initializes.
+
+- [ ] Chrome on Windows reports WebGPU available.
+- [ ] All three text-path graphs load with the selected WebGPU provider.
+- [ ] A text prompt such as `person` produces masks, boxes, and scores.
+- [ ] Multiple instances of the same concept are returned where present.
+- [ ] Masks are resized to the source image dimensions without coordinate drift.
+- [ ] Repeated prompts reuse the image features instead of re-encoding the image.
+- [ ] Output quality is compared against upstream ONNX/PyTorch reference outputs.
+- [ ] Load time, inference time, memory pressure, and failure modes are recorded.
+- [ ] Existing SAM 2.1 and YOLOE workflows remain unchanged.
 
 ## Current status
 
-| Area | Finding |
+| Area | Status |
 |---|---|
-| Segmentation capability | Strong fit; text + visual prompts and multi-instance concept masks |
-| Official inference path | PyTorch / CUDA |
-| Official ONNX Runtime Web path | Not documented / not provided |
-| Browser WebGPU/WASM | Unverified; custom export required |
-| Checkpoint access | Gated Hugging Face access |
-| License | Custom SAM License; review required |
-| MaskForge adapter | Not implemented |
-| AI Assist availability | Disabled; SAM 2.1 remains the only active provider |
+| SAM 3 concept/text segmentation | Candidate |
+| Community ONNX export | Available |
+| Documented WebGPU execution path | Available upstream; not yet validated in MaskForge |
+| Windows Chrome + NVIDIA validation | Pending |
+| Browser text tokenizer/preprocessing | Pending |
+| Mask postprocessing/parity | Pending |
+| MaskForge adapter/provider | Not implemented |
+| Production AI Assist availability | Disabled |
+| Model weight redistribution approval | Pending |
 
 ## Sources
 
-- Meta SAM 3 repository and installation/model details: https://github.com/facebookresearch/sam3
+- Community ONNX model card and WebGPU support: https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0
+- Community ONNX export implementation and WebGPU instructions: https://github.com/wkentaro/sam3-onnx
+- Official SAM 3 repository: https://github.com/facebookresearch/sam3
 - Official SAM License: https://github.com/facebookresearch/sam3/blob/main/LICENSE
-- Official gated model card and Transformers usage: https://huggingface.co/facebook/sam3
-- Meta SAM 3 overview: https://ai.meta.com/sam3/
-- ONNX Runtime Web execution-provider/browser support matrix: https://onnxruntime.ai/docs/get-started/with-javascript/web.html
+- ONNX Runtime Web execution providers: https://onnxruntime.ai/docs/get-started/with-javascript/web.html
