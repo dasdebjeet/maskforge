@@ -4,6 +4,7 @@ import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
 import { maskToSvgPath } from "./maskToSvgPath";
+import { logAiAssist } from "./aiAssistLogger";
 import { createSam3Adapter, type Sam3Adapter, type Sam3Candidate, type Sam3WorkerReply } from "./sam3Adapter";
 
 type CanvasRect = { x: number; y: number; scale: number };
@@ -59,11 +60,11 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       setImageUrl(url);
       const adapter = createSam3Adapter((reply: Sam3WorkerReply) => {
         if (reply.type === "progress") { setProgress(reply.progress ?? 0); setStatus(reply.message ?? "Loading SAM 3…"); }
-        else if (reply.type === "log") setStatus(reply.message ?? "Preparing SAM 3…");
-        else if (reply.type === "ready") { setBackend(reply.backend ?? "webgpu"); setPhase("ready"); setProgress(100); setError(""); setStatus(reply.cached ? "SAM 3 sessions reused. Preparing this image…" : "SAM 3 initialized. Preparing this image…"); }
-        else if (reply.type === "encoded") { setEncoded(true); setPhase("ready"); setError(""); setStatus("Image prepared. Enter a text prompt to find objects."); }
-        else if (reply.type === "candidates") { setCandidates(reply.candidates ?? []); setHoveredCandidate(null); setInferenceMs(reply.inferenceMs ?? null); setPhase("ready"); setError(""); setStatus((reply.candidates?.length ?? 0) + " candidate masks returned for “" + (reply.prompt ?? prompt) + "”."); }
-        else if (reply.type === "error") { setPhase("error"); setError(reply.message ?? "SAM 3 inference failed."); setStatus("SAM 3 could not complete this step."); }
+        else if (reply.type === "log") { logAiAssist(modelName, "runtime-diagnostic", { message: reply.message }, "debug"); setStatus(reply.message ?? "Preparing SAM 3…"); }
+        else if (reply.type === "ready") { logAiAssist(modelName, "runtime-ready", { backend: reply.backend ?? "webgpu", cached: Boolean(reply.cached) }); setBackend(reply.backend ?? "webgpu"); setPhase("ready"); setProgress(100); setError(""); setStatus(reply.cached ? "SAM 3 sessions reused. Preparing this image…" : "SAM 3 initialized. Preparing this image…"); }
+        else if (reply.type === "encoded") { logAiAssist(modelName, "image-encoded", { width: size.width, height: size.height }); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image prepared. Enter a text prompt to find objects."); }
+        else if (reply.type === "candidates") { logAiAssist(modelName, "segmentation-complete", { prompt: reply.prompt ?? prompt, candidateCount: reply.candidates?.length ?? 0, inferenceMs: reply.inferenceMs ?? null, scores: (reply.candidates ?? []).map(candidate => candidate.score) }); setCandidates(reply.candidates ?? []); setHoveredCandidate(null); setInferenceMs(reply.inferenceMs ?? null); setPhase("ready"); setError(""); setStatus((reply.candidates?.length ?? 0) + " candidate masks returned for “" + (reply.prompt ?? prompt) + "”."); }
+        else if (reply.type === "error") { logAiAssist(modelName, "worker-error", { message: reply.message }, "error"); setPhase("error"); setError(reply.message ?? "SAM 3 inference failed."); setStatus("SAM 3 could not complete this step."); }
       });
       adapterRef.current = adapter;
       setPhase("idle"); setError(""); setStatus("Image ready. SAM 3 will initialize when AI Assist is opened.");
@@ -79,7 +80,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
 
   useEffect(() => {
     if (!open || !imageUrl || !adapterRef.current || phase !== "idle") return;
-    setPhase("loading"); setProgress(0); setError(""); setStatus("Loading SAM 3 models…");
+    logAiAssist(modelName, "initialize-start", { imageId: image.id }); setPhase("loading"); setProgress(0); setError(""); setStatus("Loading SAM 3 models…");
     adapterRef.current.initialize();
   }, [open, imageUrl, phase]);
 
@@ -88,7 +89,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     let cancelled = false;
     void createImageBitmap(imageRef.current).then(bitmap => {
       if (cancelled) { bitmap.close(); return; }
-      setPhase("encoding"); setStatus("Computing image features…");
+      logAiAssist(modelName, "image-encoding-start", { width: size.width, height: size.height }, "debug"); setPhase("encoding"); setStatus("Computing image features…");
       adapterRef.current?.encode(bitmap);
     }).catch(reason => { setPhase("error"); setError(reason instanceof Error ? reason.message : "Could not prepare image."); });
     return () => { cancelled = true; };
@@ -99,7 +100,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   async function segment() {
     const clean = prompt.trim();
     if (!clean || phase !== "ready" || !size.width) return;
-    setPhase("decoding"); setCandidates([]); setHoveredCandidate(null); setInferenceMs(null); setError("");
+    logAiAssist(modelName, "text-segmentation-start", { prompt: clean, width: size.width, height: size.height }, "debug"); setPhase("decoding"); setCandidates([]); setHoveredCandidate(null); setInferenceMs(null); setError("");
     setStatus("Searching for “" + clean + "”…");
     adapterRef.current?.segment(clean, size.width, size.height);
   }
@@ -107,7 +108,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     setHoveredCandidate(null);
     if (decision === "rejected") {
       setCandidates(current => current.filter((_, candidateIndex) => candidateIndex !== index));
-      setStatus("Detection rejected.");
+      logAiAssist(modelName, "detection-rejected", { candidateIndex: index, score: candidate.score }); setStatus("Detection rejected.");
       return;
     }
     setBusy(true); setError("");
@@ -125,9 +126,10 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         status: "pending", createdAt: Date.now(),
       };
       await onAccept(record);
+      logAiAssist(modelName, "detection-accepted", { candidateIndex: index, score: candidate.score, backend });
       setCandidates(current => current.filter((_, candidateIndex) => candidateIndex !== index));
       setStatus("Mask accepted and added to annotations.");
-    } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not accept the SAM 3 mask."); }
+    } catch (reason) { logAiAssist(modelName, "detection-accept-failed", { candidateIndex: index, error: reason instanceof Error ? reason.message : String(reason) }, "error"); setError(reason instanceof Error ? reason.message : "Could not accept the SAM 3 mask."); }
     finally { setBusy(false); }
   }
 
