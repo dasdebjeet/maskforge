@@ -327,16 +327,23 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       </button>
     </div>
 
-    <div className={`sam2-yolo-status ${error ? "has-error" : modelReady ? "is-ready" : ""}`} role="status">
-      <span className="sam2-yolo-status-indicator" aria-hidden="true"/>
-      <span>{status}</span>
+    <div className="sam2-model-status">
+      <div className="sam2-section-heading">
+        <span className="sam2-toolkit-kicker">MODEL STATUS</span>
+        <span className={`sam2-section-meta ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`}>{error ? "ERROR" : running ? "RUNNING" : modelReady ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
+      </div>
+      <div className="sam2-toolkit-runtime" role="status">
+        <span>{status}</span>
+        <span className="sam2-toolkit-runtime-meta">{modelReady ? "Model loaded" : "Model not initialized"} · {modelLabel}</span>
+        {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
+      </div>
+      {running && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
+      {error && <div className="sam2-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
     </div>
-    {backend && modelReady && <div className="sam2-yolo-runtime"><span>RUNTIME</span><strong>{backend.toUpperCase()}</strong></div>}
-    {error && <div className="sam2-yolo-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
 
     <div className="sam2-yolo-review">
       <div className="sam2-yolo-review-heading">
-        <div><span className="sam2-toolkit-kicker">PROPOSAL REVIEW</span><small>Accept or reject each detected instance</small></div>
+        <div><span className="sam2-toolkit-kicker">SAVED SUGGESTIONS</span><small>Accept or reject each generated mask</small></div>
         <span className="sam2-yolo-count">{pendingCandidates.length}</span>
       </div>
       {pendingCandidates.length ? <div className="sam2-yolo-candidate-list">
