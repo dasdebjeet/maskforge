@@ -203,7 +203,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <button style={button} onClick={loadModel} disabled={phase === "loading" || phase === "encoding"}>Load model</button>
         <button style={button} onClick={() => void encode()} disabled={phase !== "ready" || !imageUrl || !!mask}>Encode image</button>
         <button style={button} onClick={clearPrompts} disabled={phase === "decoding" || (!points.length && !box && !mask)}>Clear prompts</button>
-        <button style={{ ...button, borderColor: "#8d5b4a" }} onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}>Accept mask</button><button style={button} onClick={() => void reviewCurrentMask("rejected")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}>Reject</button>
+        <button style={{ ...button, borderColor: "#8d5b4a" }} onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}>Accept mask</button><button style={button} onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}>Reject</button>
       </div>}
       {!embedded && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 190px", gap: 12, alignItems: "start" }}>
         <div style={{ position: "relative", background: "#111419", borderRadius: 5, overflow: "hidden", lineHeight: 0, minHeight: 120 }}>
@@ -263,8 +263,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           </div>
         </div>
         <div className="sam2-toolkit-actions sam2-direct-review-actions">
-          <button className="primary" onClick={() => void reviewCurrentMask("accepted")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}><Check size={13} /> {busy ? "Accepting…" : "Accept mask"}</button>
-          <button onClick={() => void reviewCurrentMask("rejected")} onMouseEnter={() => setReviewHover(true)} onMouseLeave={() => setReviewHover(false)} disabled={!mask || busy}><Ban size={13} /> Reject</button>
+          <button className="primary" onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}><Check size={13} /> {busy ? "Accepting…" : "Accept mask"}</button>
+          <button onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}><Ban size={13} /> Reject</button>
         </div>
         {error && <div role="alert" className="sam2-model-error">{error}</div>}
         <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The generated mask appears on the image as soon as each prompt finishes. Add positive or negative points, or draw a box, to refine it before accepting or rejecting.</div>
