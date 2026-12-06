@@ -184,7 +184,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
           <div className="sam2-suggestion-info"><strong>{candidate.modelName}</strong><div>{String(candidate.prediction.metadata?.prompt ?? "Text prompt")} · {candidate.prediction.score === undefined ? "score unavailable" : (candidate.prediction.score * 100).toFixed(1) + "%"} · {candidate.status}</div></div>
           {candidate.status === "pending" ? <div style={{ display: "flex", gap: 5 }}><button type="button" style={{ border: "1px solid #3b414a", borderRadius: 5, padding: "7px 9px", background: "#252a31", color: "#d5d1c9", fontSize: 10 }} disabled={busy} onClick={() => void review(candidate, "accepted")}>Accept</button><button type="button" style={{ border: "1px solid #3b414a", borderRadius: 5, padding: "7px 9px", background: "#252a31", color: "#d5d1c9", fontSize: 10 }} disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button></div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
         </div>)}</div>
-      </div>}
+      </div>
       {error && <div role="alert" className="sam2-model-error"><span>{error}</span><button type="button" onClick={() => { setError(""); setBackend(null); setEncoded(false); setProgress(0); setPhase("idle"); setStatus("Retrying SAM 3 initialization…"); }}>Retry setup</button></div>}
       <p className="sam2-toolkit-hint">SAM 3 runs locally in your browser using WebGPU. Model files are cached where browser storage permits, and initialized sessions remain in a shared worker while this page stays open. Meta’s SAM License applies to the model; review its terms before redistribution.</p>
     </div>
