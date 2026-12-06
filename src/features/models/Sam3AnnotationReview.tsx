@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
@@ -17,13 +17,67 @@ type Props = {
   viewport?: { width: number; height: number };
 };
 type Phase = "idle" | "loading" | "encoding" | "ready" | "decoding" | "error";
+
+function maskToSvgPath(mask: Uint8Array, width: number, height: number): string {
+  if (mask.length !== width * height) return "";
+  const stride = width + 1;
+  const edges = new Map<number, number[]>();
+  const addEdge = (from: number, to: number) => {
+    const outgoing = edges.get(from);
+    if (outgoing) outgoing.push(to);
+    else edges.set(from, [to]);
+  };
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      if (!mask[row + x]) continue;
+      if (y === 0 || !mask[row - width + x]) addEdge(y * stride + x, y * stride + x + 1);
+      if (x === width - 1 || !mask[row + x + 1]) addEdge(y * stride + x + 1, (y + 1) * stride + x + 1);
+      if (y === height - 1 || !mask[row + width + x]) addEdge((y + 1) * stride + x + 1, (y + 1) * stride + x);
+      if (x === 0 || !mask[row + x - 1]) addEdge((y + 1) * stride + x, y * stride + x);
+    }
+  }
+  const coordinate = (id: number) => ({ x: id % stride, y: Math.floor(id / stride) });
+  const commands: string[] = [];
+  while (edges.size) {
+    const first = edges.entries().next().value as [number, number[]] | undefined;
+    if (!first) break;
+    const start = first[0];
+    let current = start;
+    const points: number[] = [start];
+    let guard = 0;
+    do {
+      const outgoing = edges.get(current);
+      if (!outgoing?.length) break;
+      const next = outgoing.pop()!;
+      if (!outgoing.length) edges.delete(current);
+      current = next;
+      points.push(current);
+      guard++;
+    } while (current !== start && guard <= mask.length * 4);
+    if (current !== start || points.length < 5) continue;
+    const corners: number[] = [points[0]];
+    for (let i = 1; i < points.length - 1; i++) {
+      const a = coordinate(points[i - 1]);
+      const b = coordinate(points[i]);
+      const d = coordinate(points[i + 1]);
+      if ((b.x - a.x) * (d.y - b.y) !== (b.y - a.y) * (d.x - b.x)) corners.push(points[i]);
+    }
+    const startPoint = coordinate(corners[0]);
+    commands.push("M" + startPoint.x + " " + startPoint.y + corners.slice(1).map(id => {
+      const point = coordinate(id);
+      return "L" + point.x + " " + point.y;
+    }).join("") + "Z");
+  }
+  return commands.join("");
+}
+
 const modelName = "SAM 3";
 const modelVersion = "sam3-onnx-models-v0.7.0";
 
 export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, open, embedded = true, canvasRect, viewport }: Props) {
   const adapterRef = useRef<Sam3Adapter | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [imageUrl, setImageUrl] = useState("");
   const [canvasHost, setCanvasHost] = useState<HTMLElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -36,6 +90,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const [prompt, setPrompt] = useState("person");
   const [candidates, setCandidates] = useState<Sam3Candidate[]>([]);
   const [selectedCandidate, setSelectedCandidate] = useState<number | null>(null);
+  const candidatePaths = useMemo(() => candidates.map(candidate => maskToSvgPath(candidate.mask, size.width, size.height)), [candidates, size.width, size.height]);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -92,30 +147,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     return () => { cancelled = true; };
   }, [phase, encoded, backend, imageUrl, size.width]);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !embedded || !open || !viewport?.width || !viewport.height || !canvasRect || !size.width || !size.height) return;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.round(viewport.width * dpr));
-    canvas.height = Math.max(1, Math.round(viewport.height * dpr));
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, viewport.width, viewport.height);
-    ctx.setTransform(dpr * canvasRect.scale, 0, 0, dpr * canvasRect.scale, dpr * canvasRect.x, dpr * canvasRect.y);
-    const candidate = selectedCandidate === null ? null : candidates[selectedCandidate];
-    if (!candidate) return;
-    const rgba = new Uint8ClampedArray(candidate.mask.length * 4);
-    const rgb = classColor.match(/[0-9a-f]{2}/gi)?.slice(0, 3).map(value => parseInt(value, 16)) ?? [255, 112, 72];
-    for (let i = 0; i < candidate.mask.length; i++) if (candidate.mask[i]) {
-      rgba[i * 4] = rgb[0]; rgba[i * 4 + 1] = rgb[1]; rgba[i * 4 + 2] = rgb[2]; rgba[i * 4 + 3] = 115;
-    }
-    const maskCanvas = document.createElement("canvas");
-    maskCanvas.width = size.width; maskCanvas.height = size.height;
-    const maskContext = maskCanvas.getContext("2d");
-    if (maskContext) { maskContext.putImageData(new ImageData(rgba, size.width, size.height), 0, 0); ctx.drawImage(maskCanvas, 0, 0); }
-    if (candidate.box) { ctx.strokeStyle = classColor; ctx.lineWidth = Math.max(2, 2 / canvasRect.scale); ctx.strokeRect(candidate.box.x, candidate.box.y, candidate.box.width, candidate.box.height); }
-  }, [candidates, selectedCandidate, classColor, size, embedded, open, canvasRect, viewport]);
+
 
   async function segment() {
     const clean = prompt.trim();
@@ -155,7 +187,15 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
 
   return <>
     {embedded && open && imageUrl && <img ref={imageRef} src={imageUrl} alt="" onLoad={event => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} style={{ display: "none" }} />}
-    {embedded && open && canvasHost && createPortal(<canvas ref={canvasRef} className="sam2-shared-canvas" style={{ pointerEvents: "none" }} aria-label="SAM 3 mask preview" />, canvasHost)}
+    {embedded && open && canvasHost && createPortal(
+      <svg className="sam2-shared-canvas sam3-vector-overlay" viewBox={`0 0 ${viewport?.width ?? 0} ${viewport?.height ?? 0}`} aria-label="SAM 3 vector candidate outlines" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 3, overflow: "visible" }}>
+        <g transform={`translate(${canvasRect?.x ?? 0} ${canvasRect?.y ?? 0}) scale(${canvasRect?.scale ?? 1})`}>
+          {candidates.map((candidate, index) => <g key={index} opacity={selectedCandidate === index ? 1 : 0.42}>
+            <path d={candidatePaths[index] ?? ""} fill={classColor} fillOpacity={selectedCandidate === index ? 0.08 : 0.025} stroke={classColor} strokeWidth={selectedCandidate === index ? 2.5 : 1.5} vectorEffect="non-scaling-stroke" />
+            {candidate.box && <rect x={candidate.box.x} y={candidate.box.y} width={candidate.box.width} height={candidate.box.height} fill="none" stroke={classColor} strokeWidth={1.5} strokeDasharray="5 4" vectorEffect="non-scaling-stroke" />}
+          </g>)}
+        </g>
+      </svg>, canvasHost)}
     <div className="sam3-toolkit">
       <div className="sam2-model-status">
         <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
@@ -180,7 +220,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       </div>}
       {phase === "ready" && !candidates.length && inferenceMs !== null && <p className="sam2-toolkit-hint">No detections returned for this prompt. Try another description.</p>}
       {error && <div role="alert" className="sam2-model-error"><span>{error}</span><button type="button" onClick={() => { setError(""); setBackend(null); setEncoded(false); setProgress(0); setPhase("idle"); setStatus("Retrying SAM 3 initialization…"); }}>Retry setup</button></div>}
-      <p className="sam2-toolkit-hint">Select a detection to preview its mask, then accept it directly into annotations or reject it. Confidence is a detection score, not a guarantee of mask-boundary quality. SAM 3 runs locally in your browser using WebGPU.</p>
+      <p className="sam2-toolkit-hint">Candidate boundaries are shown as vector outlines on the image. Select a detection to highlight it, then accept it directly into annotations or reject it. Confidence is a detection score, not a guarantee of mask-boundary quality. SAM 3 runs locally in your browser using WebGPU.</p>
     </div>
   </>;
 }
