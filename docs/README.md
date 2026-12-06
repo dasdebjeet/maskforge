@@ -108,6 +108,10 @@ Each page README uses these labels:
 - **Planned** — product direction only; do not present it as available UI.
 - **Needs QA** — implementation exists, but manual browser/device verification is still required.
 
+## Engineering references
+
+- [AI Assist UI Engineering Guidelines](./ai-assist-ui-engineering-guidelines.md) — implementation principles, behavior-preservation rules, layout guidance, and verification checklist for AI Assist UI changes.
+
 ## Page references
 
 - [Overview — README](./pages/overview/README.md)
