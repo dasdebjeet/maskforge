@@ -249,15 +249,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const pendingCandidates = candidates.filter(item => item.modelId === candidateModelId && item.status === "pending");
   return <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
     <div className="sam2-yolo-intro">
-      <div className="sam2-yolo-heading">
-        <span className="sam2-toolkit-kicker">INSTANCE SEGMENTATION</span>
-        <span className="sam2-yolo-experimental">EXPERIMENTAL</span>
-      </div>
-      <p>Generate object proposals locally with the hosted {modelLabel} model. Review each instance before accepting it into MaskForge's vector annotation workflow. Automatic checks flag unusual masks, but cannot confirm that a detection matches your intended prompt.</p>
-      <div className="sam2-yolo-model-line">
-        <span className="sam2-yolo-model-mark">YOLO</span>
-        <span><strong>{modelLabel}</strong><small>ONNX checkpoint · Browser inference · Local processing</small></span>
-      </div>
+      <p>Generate object proposals locally with the selected model. Review each instance before accepting it into MaskForge's vector annotation workflow. Automatic checks flag unusual masks, but cannot confirm that a detection matches your intended prompt.</p>
     </div>
 
     {isYoloE && <div className="sam2-yolo-prompt-controls">
@@ -315,18 +307,6 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       </div>}
     </div>}
 
-    <div className="sam2-yolo-controls">
-      <div className="sam2-yolo-control-heading">
-        <label htmlFor="sam2-yolo-threshold">CONFIDENCE THRESHOLD</label>
-        <output htmlFor="sam2-yolo-threshold">{threshold.toFixed(2)}</output>
-      </div>
-      <input id="sam2-yolo-threshold" className="sam2-yolo-range" type="range" min="0.05" max="0.95" step="0.05" value={threshold} onChange={event => setThreshold(Number(event.target.value))}/>
-      <div className="sam2-yolo-range-labels"><span>More proposals</span><span>Higher confidence</span></div>
-      <button type="button" className="sam2-yolo-run" disabled={!modelReady || running} onClick={() => void runInference()}>
-        <Play size={14}/><span>{running ? "Running segmentation…" : "Run segmentation"}</span>
-      </button>
-    </div>
-
     <div className="sam2-model-status">
       <div className="sam2-section-heading">
         <span className="sam2-toolkit-kicker">MODEL STATUS</span>
@@ -340,6 +320,20 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       {running && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
       {error && <div className="sam2-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
     </div>
+
+    <div className="sam2-yolo-controls">
+      <div className="sam2-yolo-control-heading">
+        <label htmlFor="sam2-yolo-threshold">CONFIDENCE THRESHOLD</label>
+        <output htmlFor="sam2-yolo-threshold">{threshold.toFixed(2)}</output>
+      </div>
+      <input id="sam2-yolo-threshold" className="sam2-yolo-range" type="range" min="0.05" max="0.95" step="0.05" value={threshold} onChange={event => setThreshold(Number(event.target.value))}/>
+      <div className="sam2-yolo-range-labels"><span>More proposals</span><span>Higher confidence</span></div>
+      <button type="button" className="sam2-yolo-run" disabled={!modelReady || running} onClick={() => void runInference()}>
+        <Play size={14}/><span>{running ? "Running segmentation…" : "Run segmentation"}</span>
+      </button>
+    </div>
+
+
 
     <div className="sam2-yolo-review">
       <div className="sam2-yolo-review-heading">
