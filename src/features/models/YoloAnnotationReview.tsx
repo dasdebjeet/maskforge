@@ -197,7 +197,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       setModelReady(true);
       setStatus(`Hosted ${modelLabel} ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
     } catch (reason) {
-      logAiAssist(modelLabel, "initialize-failed", { error: reason instanceof Error ? reason.message : String(reason) }, "error");
+      logAiAssist(modelLabel, "initialize-failed", { error: reason }, "error");
       setError(reason instanceof Error ? reason.message : "Could not load the hosted YOLO model.");
       setStatus("Hosted model unavailable. Check the Pages model asset deployment.");
     }
