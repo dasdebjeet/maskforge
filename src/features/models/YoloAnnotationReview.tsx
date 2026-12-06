@@ -83,7 +83,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const [candidates, setCandidates] = useState<PredictionCandidate[]>([]);
   const [canvasHost, setCanvasHost] = useState<HTMLElement | null>(null);
   const [hoveredCandidateId, setHoveredCandidateId] = useState<string | null>(null);
-  const candidatePaths = useMemo(() => candidates.map(candidate => candidate.prediction.mask ? maskToSvgPath(candidate.prediction.mask.data, candidate.prediction.mask.width, candidate.prediction.mask.height) : ""), [candidates]);
+  const hoveredCandidate = candidates.find(candidate => candidate.id === hoveredCandidateId) ?? null;
+  const hoveredCandidatePath = useMemo(() => hoveredCandidate?.prediction.mask ? maskToSvgPath(hoveredCandidate.prediction.mask.data, hoveredCandidate.prediction.mask.width, hoveredCandidate.prediction.mask.height) : "", [hoveredCandidate]);
   const [modelClassNames, setModelClassNames] = useState<string[]>([]);
   const [promptInput, setPromptInput] = useState("");
   const [classSearch, setClassSearch] = useState("");
@@ -251,7 +252,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     {canvasHost && viewport && canvasRect && createPortal(
       <svg className="sam2-shared-canvas sam3-vector-overlay" viewBox={"0 0 " + viewport.width + " " + viewport.height} aria-label="YOLO vector candidate hover preview" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 3, overflow: "visible" }}>
         <g transform={"translate(" + canvasRect.x + " " + canvasRect.y + ") scale(" + canvasRect.scale + ")"}>
-          {candidates.map((candidate, index) => <path key={candidate.id} d={candidatePaths[index] ?? ""} fill="none" stroke={candidate.id === hoveredCandidateId ? "#ff7048" : "transparent"} strokeWidth={candidate.id === hoveredCandidateId ? 3 : 0} vectorEffect="non-scaling-stroke" />)}
+          {hoveredCandidate && <path d={hoveredCandidatePath} fill="#ff7048" fillOpacity={0.08} stroke="#ff7048" strokeWidth={3} vectorEffect="non-scaling-stroke" />}
         </g>
       </svg>, canvasHost)}
     <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
