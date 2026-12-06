@@ -48,6 +48,9 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   useEffect(() => {
     let cancelled = false;
     let url = "";
+    setSize({ width: 0, height: 0 });
+    setBackend(null);
+    setEncoded(false);
     void getOriginalImage(image.id).then(blob => {
       if (!blob) throw new Error("The original image is unavailable in local storage.");
       if (cancelled) return;
