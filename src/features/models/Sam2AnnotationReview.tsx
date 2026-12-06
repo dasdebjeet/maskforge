@@ -4,7 +4,7 @@ import { getOriginalImage, getPredictionCandidates, savePredictionCandidate, upd
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
 import { sam21InteractiveProvider, type Sam21WorkerReply } from "./sam21Adapter";
-import { YoloAnnotationReview } from "./YoloAnnotationReview";
+import { YoloAnnotationReview } from "./YoloAnnotationReview";\nimport { Sam3AnnotationReview } from "./Sam3AnnotationReview";
 import { getInteractiveModelProvider, listInteractiveModelProviders, registerInteractiveModelProvider } from "./modelRegistry";
 
 type CanvasRect = { x: number; y: number; scale: number };
@@ -25,7 +25,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const activeModel = activeProvider.descriptor;
   const isYoloSelected = selectedModelId === "yolo-seg";
   const isYolo11Selected = selectedModelId === "yolo11n-seg";
-  const isYoloESelected = selectedModelId === "yoloe-26n-seg";
+  const isYoloESelected = selectedModelId === "yoloe-26n-seg";\n  const isSam3Selected = selectedModelId === "sam3";
   const isBatchModelSelected = isYoloSelected || isYolo11Selected || isYoloESelected;
   const promptCapabilities = activeModel.capabilities;
   const availablePromptModes = ([
@@ -76,7 +76,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
-    if (isBatchModelSelected) { setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); return; }
+    if (isBatchModelSelected || isSam3Selected) { setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); return; }
     let cancelled = false;
     let url = "";
     let adapter: ReturnType<typeof sam21InteractiveProvider.createAdapter> | undefined;
@@ -98,12 +98,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       setPhase("idle"); setEncoded(false); setError(""); setStatus("Image ready. AI Assist will prepare " + activeModel.name + " when opened.");
     }).catch(reason => setError(reason instanceof Error ? reason.message : "Could not load the original image."));
     return () => { cancelled = true; adapter?.dispose(); adapterRef.current = null; modelInitRequested.current = false; if (url) URL.revokeObjectURL(url); setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); };
-  }, [image.id, selectedModelId, isBatchModelSelected]);
+  }, [image.id, selectedModelId, isBatchModelSelected, isSam3Selected]);
 
   useEffect(() => {
-    if (isBatchModelSelected || !open || !imageUrl || !adapterRef.current || modelInitRequested.current || phase !== "idle") return;
+    if (isBatchModelSelected || isSam3Selected || !open || !imageUrl || !adapterRef.current || modelInitRequested.current || phase !== "idle") return;
     modelInitRequested.current = true; setError(""); setPhase("loading"); setProgress(0); setStatus("Loading " + activeModel.name + " in the background…"); adapterRef.current?.initialize();
-  }, [open, imageUrl, phase, activeModel.name, isBatchModelSelected]);
+  }, [open, imageUrl, phase, activeModel.name, isBatchModelSelected, isSam3Selected]);
 
   useEffect(() => {
     if (phase !== "ready" || encoded || !imageUrl || !size.width) return;
@@ -172,7 +172,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     {!embedded && <div className="sam2-review-entry"><button className="studio-tool-button" onClick={() => setOpen(v => !v)} aria-expanded={open}>✦ {open ? "Close AI assist" : "AI assist · SAM 2.1"}</button></div>}
     {open && <section ref={panelRef} role={embedded ? "region" : "dialog"} aria-label={`${isYolo11Selected ? "YOLO11 Seg" : isYoloSelected ? "YOLO26 Seg" : activeModel.name} assisted annotation`} className={embedded ? "sam2-floating-toolkit" : undefined} style={{ ...panel, margin: embedded ? 0 : "10px 0", display: "grid", gap: 12, minWidth: 0, overflowY: embedded ? "hidden" : "auto", ...(embedded ? { transform: `translate(${panelOffset.x}px, ${panelOffset.y}px)` } : {}) }}>
       <header className={embedded ? "sam2-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <div className="sam2-toolkit-brand"><div><strong>AI ASSIST <span>· {isYoloSelected ? "YOLO26 Seg" : activeModel.name}</span></strong><small>Single-image segmentation workspace</small></div></div>
+        <div className="sam2-toolkit-brand"><div><strong>AI ASSIST <span>· {isSam3Selected ? "SAM 3" : isYoloSelected ? "YOLO26 Seg" : activeModel.name}</span></strong><small>Single-image segmentation workspace</small></div></div>
         <div className="sam2-toolkit-head-actions">
           {embedded && <button className="sam2-toolkit-help" type="button" onClick={() => setHelpOpen(true)} aria-label="How to use AI Assist" title="How to use AI Assist"><CircleHelp size={16} /></button>}
           <button className="sam2-toolkit-close" onClick={() => setOpen(false)} aria-label="Close AI Assist"><X size={16} /></button>
@@ -240,14 +240,14 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           </div>
           <select id="sam2-model-select" className="sam2-model-select" value={selectedModelId} onChange={event => { const nextProvider = getInteractiveModelProvider(event.target.value); const capabilities = nextProvider?.descriptor.capabilities; setSelectedModelId(event.target.value); setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box"); setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false; }} aria-describedby="sam2-model-availability">
             {registeredInteractiveModels.map(model => <option key={model.descriptor.id} value={model.descriptor.id}>{model.descriptor.name} · Active</option>)}
-            <option value="sam3" disabled>SAM 3 · Browser integration pending</option>
+            <option value="sam3">SAM 3 · Text prompt · Experimental</option>
             <option value="yolo-seg">YOLO26 Seg · AGPL-3.0 · Experimental</option>
             <option value="yoloe-26n-seg">YOLOE-26n-seg · AGPL-3.0 · Static text profile</option>
             <option value="yolo11n-seg">YOLO11n-seg · AGPL-3.0 · Experimental</option>
           </select>
-          <p id="sam2-model-availability" className="sam2-model-availability">{isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
+          <p id="sam2-model-availability" className="sam2-model-availability">{isSam3Selected ? "SAM 3 open-vocabulary text-prompt instance segmentation. Runs in the browser with WebGPU; large model files are cached when browser storage permits, and model sessions are reused while this page remains open." : isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
         </div>
-        {isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" /> : <>
+        {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" /> : <>
         <div className="sam2-model-status">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">MODEL STATUS</span>
