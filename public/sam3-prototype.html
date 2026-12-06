@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>SAM 3 Browser Runtime Check · MaskForge</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#e8edf5;background:#0b1018;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 12% 0%,#15243a 0,transparent 42%),#0b1018}
+    main{width:min(920px,calc(100% - 32px));margin:0 auto;padding:42px 0 64px}
+    .brand{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#91a4bd;font-weight:700}
+    h1{font-size:clamp(28px,5vw,42px);letter-spacing:-.04em;margin:14px 0 8px}
+    .intro{color:#9eacbf;line-height:1.65;max-width:720px;margin:0 0 28px}
+    .panel{background:#111a27;border:1px solid #26364b;border-radius:14px;padding:22px;margin:16px 0}
+    .panel h2{font-size:17px;margin:0 0 8px}.muted{color:#94a5bb;font-size:13px;line-height:1.55}
+    .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}
+    button{border:1px solid #405574;background:#1a2a40;color:#edf4ff;border-radius:8px;padding:10px 14px;font:600 13px inherit;cursor:pointer}
+    button.primary{background:#315f9d;border-color:#4779b8}button:disabled{opacity:.5;cursor:wait}
+    .status{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:#c5d1df}
+    .dot{width:8px;height:8px;border-radius:50%;background:#8291a5}.dot.ok{background:#49c28b}.dot.bad{background:#ef7777}.dot.warn{background:#e5b85e}
+    .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:16px}
+    .check{background:#0d1520;border:1px solid #26364b;border-radius:9px;padding:12px}
+    .check strong{display:block;font-size:13px;margin-bottom:5px}.check span{font-size:12px;color:#9eacbf;overflow-wrap:anywhere}
+    label{font-size:13px;font-weight:600;display:block;margin:18px 0 8px}
+    input[type=file]{display:block;width:100%;padding:12px;border:1px dashed #405574;border-radius:9px;background:#0d1520;color:#c9d5e4}
+    .log{background:#080d14;border:1px solid #253247;border-radius:9px;padding:12px;max-height:220px;overflow:auto;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:#b9c8da;white-space:pre-wrap}
+    .warning{border-left:3px solid #d6a84f;padding:10px 12px;background:#241e12;color:#d8c69e;border-radius:0 8px 8px 0;font-size:12px;line-height:1.55;margin-top:14px}
+    a{color:#8dbbff}footer{margin-top:26px;color:#72839a;font-size:12px}
+    @media(max-width:560px){main{padding-top:26px}.panel{padding:16px}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand">MASKFORGE / MODEL LAB</div>
+  <h1>SAM 3 browser runtime check</h1>
+  <p class="intro">An isolated diagnostic page for testing whether this browser can expose WebGPU and initialize ONNX Runtime Web. It does not change AI Assist, download model weights, or run SAM 3 segmentation yet.</p>
+
+  <section class="panel">
+    <h2>1. Browser and GPU capability</h2>
+    <p class="muted">Check WebGPU availability, adapter details, and basic device limits on this browser.</p>
+    <div class="row"><button class="primary" id="checkGpu">Check WebGPU</button><span class="status" id="gpuStatus"><i class="dot"></i> Not checked</span></div>
+    <div class="checks" id="gpuDetails">
+      <div class="check"><strong>WebGPU API</strong><span>Not checked</span></div>
+      <div class="check"><strong>GPU adapter</strong><span>Not checked</span></div>
+      <div class="check"><strong>Device limits</strong><span>Not checked</span></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>2. ONNX Runtime WebGPU initialization</h2>
+    <p class="muted">Loads a pinned ONNX Runtime Web package from jsDelivr. This tests the browser runtime bundle, not SAM 3 graph compatibility.</p>
+    <div class="row"><button class="primary" id="loadOrt">Initialize ONNX Runtime WebGPU</button><span class="status" id="ortStatus"><i class="dot"></i> Not loaded</span></div>
+    <div class="checks" id="ortDetails">
+      <div class="check"><strong>Runtime package</strong><span>Not loaded</span></div>
+      <div class="check"><strong>Execution provider</strong><span>Not checked</span></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>3. Optional ONNX graph session test</h2>
+    <p class="muted">After runtime initialization, select a locally downloaded ONNX graph to test session creation with WebGPU. Start with a smaller graph such as the text decoder; do not begin with the 1.8 GB image encoder.</p>
+    <label for="modelFile">Local ONNX model file</label>
+    <input id="modelFile" type="file" accept=".onnx">
+    <div class="row"><button id="loadModel" disabled>Test WebGPU session</button><span class="status" id="modelStatus"><i class="dot"></i> Waiting for runtime and file</span></div>
+    <div class="warning">This only checks whether ONNX Runtime WebGPU can create a session for the selected graph. It does not prove the full SAM 3 pipeline works. Large model files can consume substantial browser memory. The page never uploads the selected file.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Diagnostic log</h2>
+    <div class="log" id="log" role="log" aria-live="polite">Ready. Run the WebGPU check to begin.</div>
+  </section>
+  <footer>Experimental prototype · No model weights are bundled · SAM 3 weights remain subject to Meta's SAM License</footer>
+</main>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const logEl = $("log");
+  let ort = null;
+  let selectedFile = null;
+  let activeSession = null;
+  const log = (message) => {
+    const time = new Date().toLocaleTimeString();
+    logEl.textContent += "\n[" + time + "] " + message;
+    logEl.scrollTop = logEl.scrollHeight;
+  };
+  const status = (id, text, kind = "") => {
+    $(id).innerHTML = '<i class="dot ' + kind + '"></i> ' + text;
+  };
+  const cards = (id, items) => {
+    $(id).innerHTML = items.map(([title, value]) =>
+      '<div class="check"><strong>' + title + '</strong><span>' + String(value).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])) + '</span></div>'
+    ).join("");
+  };
+
+  $("checkGpu").addEventListener("click", async () => {
+    const button = $("checkGpu"); button.disabled = true;
+    try {
+      if (!("gpu" in navigator)) {
+        status("gpuStatus", "WebGPU unavailable", "bad");
+        cards("gpuDetails", [["WebGPU API","Not exposed by this browser"],["GPU adapter","Unavailable"],["Device limits","Unavailable"]]);
+        log("navigator.gpu is not available. Use a recent Chrome or Edge browser with WebGPU enabled.");
+        return;
+      }
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) throw new Error("The browser did not return a WebGPU adapter.");
+      const info = adapter.info || {};
+      const device = await adapter.requestDevice();
+      const limits = device.limits;
+      cards("gpuDetails", [
+        ["WebGPU API","Available"],
+        ["GPU adapter",[info.vendor,info.architecture,info.device].filter(Boolean).join(" · ") || "Adapter available; details hidden by browser"],
+        ["Maximum buffer size", (limits.maxBufferSize / (1024*1024)).toFixed(0) + " MiB"],
+        ["Maximum storage buffer", (limits.maxStorageBufferBindingSize / (1024*1024)).toFixed(0) + " MiB"],
+        ["Compute workgroups", limits.maxComputeWorkgroupsPerDimension]
+      ]);
+      status("gpuStatus", "WebGPU available", "ok");
+      log("WebGPU adapter acquired. Device limits collected.");
+      device.destroy();
+    } catch (error) {
+      status("gpuStatus", "WebGPU check failed", "bad");
+      log("WebGPU error: " + (error instanceof Error ? error.message : String(error)));
+      cards("gpuDetails", [["WebGPU API","Check failed"],["GPU adapter","Unavailable or blocked"],["Device limits","Not available"]]);
+    } finally { button.disabled = false; }
+  });
+
+  $("loadOrt").addEventListener("click", async () => {
+    const button = $("loadOrt"); button.disabled = true;
+    status("ortStatus", "Loading runtime…", "warn");
+    try {
+      ort = await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/+esm");
+      ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/";
+      if (!ort.InferenceSession || !ort.Tensor) throw new Error("Runtime module loaded but expected APIs were not found.");
+      cards("ortDetails", [["Runtime package","onnxruntime-web 1.23.2 loaded"],["Execution provider","WebGPU requested explicitly for graph sessions"]]);
+      status("ortStatus", "Runtime loaded", "ok");
+      $("loadModel").disabled = !selectedFile;
+      log("ONNX Runtime Web 1.23.2 imported successfully. No model has been loaded.");
+    } catch (error) {
+      ort = null;
+      status("ortStatus", "Runtime load failed", "bad");
+      cards("ortDetails", [["Runtime package","Failed to load"],["Execution provider","Not available"]]);
+      log("Runtime import error: " + (error instanceof Error ? error.message : String(error)));
+      log("Check network access to jsDelivr and browser module-import restrictions.");
+    } finally { button.disabled = false; }
+  });
+
+  $("modelFile").addEventListener("change", (event) => {
+    selectedFile = event.target.files?.[0] || null;
+    $("loadModel").disabled = !ort || !selectedFile;
+    if (selectedFile) {
+      status("modelStatus", selectedFile.name + " · " + (selectedFile.size / (1024*1024)).toFixed(1) + " MiB selected", "warn");
+      log("Selected local graph: " + selectedFile.name + " (" + selectedFile.size + " bytes). File remains in this browser.");
+    } else status("modelStatus", "Waiting for runtime and file");
+  });
+
+  $("loadModel").addEventListener("click", async () => {
+    if (!ort || !selectedFile) return;
+    const button = $("loadModel"); button.disabled = true;
+    status("modelStatus", "Creating WebGPU session…", "warn");
+    const objectUrl = URL.createObjectURL(selectedFile);
+    const started = performance.now();
+    try {
+      if (activeSession) { await activeSession.release(); activeSession = null; }
+      activeSession = await ort.InferenceSession.create(objectUrl, {
+        executionProviders: ["webgpu"],
+        graphOptimizationLevel: "all"
+      });
+      const elapsed = ((performance.now() - started) / 1000).toFixed(2);
+      const inputs = activeSession.inputNames.join(", ");
+      const outputs = activeSession.outputNames.join(", ");
+      status("modelStatus", "WebGPU session created in " + elapsed + " s", "ok");
+      log("Session created successfully in " + elapsed + " s.");
+      log("Inputs: " + inputs);
+      log("Outputs: " + outputs);
+      log("This is session-creation validation only; inference and graph parity are not yet tested.");
+    } catch (error) {
+      status("modelStatus", "Session creation failed", "bad");
+      log("Session error: " + (error instanceof Error ? error.message : String(error)));
+      log("This can indicate unsupported operators, graph format issues, GPU limits, or memory pressure.");
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+      button.disabled = !ort || !selectedFile;
+    }
+  });
+  window.addEventListener("beforeunload", () => { if (activeSession) void activeSession.release(); });
+</script>
+</body>
+</html>
