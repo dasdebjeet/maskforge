@@ -29,14 +29,14 @@ function patchLimits(id: number) {
     const adapter = await original(options);
     if (!adapter) return adapter;
     const requestDevice = adapter.requestDevice.bind(adapter);
-    adapter.requestDevice = async descriptor => {
+    adapter.requestDevice = async (descriptor?: { requiredLimits?: Record<string, number> }) => {
       const requiredLimits = { ...(descriptor?.requiredLimits ?? {}) };
       for (const key of ["maxBufferSize", "maxStorageBufferBindingSize"] as const) {
         const supported = adapter.limits[key];
         if (supported > 0) requiredLimits[key] = supported;
       }
       const device = await requestDevice({ ...descriptor, requiredLimits });
-      device.lost.then(info => log(id, "WebGPU device lost: " + info.reason + " " + info.message));
+      device.lost.then((info: { reason: string; message: string }) => log(id, "WebGPU device lost: " + info.reason + " " + info.message));
       return device;
     };
     return adapter;
