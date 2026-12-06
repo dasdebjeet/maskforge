@@ -151,6 +151,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         <div className="sam2-toolkit-runtime" role="status"><span>{status}</span><span className="sam2-toolkit-runtime-meta">Inference {inferenceMs === null ? "—" : inferenceMs.toFixed(0) + " ms"} · {size.width ? size.width + " × " + size.height : "image pending"}</span></div>
         {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Loading SAM 3"><span style={{ width: (phase === "loading" ? progress : 65) + "%" }} /></div>}
       </div>
+      <AiAssistDiagnostics />
       <div className="sam2-toolkit-section sam2-prompt-section">
         <div className="sam2-section-heading"><label className="sam2-toolkit-kicker" htmlFor="sam3-text-prompt">TEXT PROMPT</label><span className="sam2-section-meta">OPEN-VOCABULARY</span></div>
         <div className="sam3-prompt-row"><input id="sam3-text-prompt" value={prompt} maxLength={120} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter") void segment(); }} placeholder="e.g. person, dog, red car" /><button className="primary" onClick={() => void segment()} disabled={phase !== "ready" || !prompt.trim()}>Segment</button></div>
