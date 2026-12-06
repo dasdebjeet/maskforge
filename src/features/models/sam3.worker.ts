@@ -1,6 +1,6 @@
 type Tensor = { data: Float32Array | Uint8Array | BigInt64Array; dims: number[] };
 type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<string, Tensor>, fetches?: string[]): Promise<Record<string, Tensor>>; release(): Promise<void> };
-type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: GPUAdapter; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
+type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
 type Message = { id: number; type: "init" } | { id: number; type: "encode"; bitmap: ImageBitmap } | { id: number; type: "segment"; prompt: string; width: number; height: number } | { id: number; type: "dispose" };
 const BASE = "https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0/resolve/main/";
 const IMAGE_URL = BASE + "sam3_image_encoder_fused_fp16.onnx";
@@ -22,7 +22,7 @@ function log(id: number, message: string) { reply(id, "log", { message }); }
 function progress(id: number, message: string, percent?: number) { reply(id, "progress", { message, progress: percent }); }
 function patchLimits(id: number) {
   if (limitsPatched) return;
-  const gpu = navigator.gpu;
+  const gpu = (navigator as Navigator & { gpu?: { requestAdapter: (options?: unknown) => Promise<any> } }).gpu;\n  if (!gpu) throw new Error("WebGPU is unavailable.");
   const original = gpu.requestAdapter.bind(gpu);
   gpu.requestAdapter = async options => {
     const adapter = await original(options);
@@ -53,7 +53,7 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   const reader = response.body?.getReader();
   if (!reader) {
     const bytes = await response.arrayBuffer();
-    await cache.put(url, new Response(bytes.slice(0), { headers: response.headers }));
+    try { await cache.put(url, new Response(bytes.slice(0), { headers: response.headers })); } catch { log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."); }
     return bytes;
   }
   const chunks: Uint8Array[] = [];
@@ -70,12 +70,12 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   const bytes = new Uint8Array(received);
   let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  await cache.put(url, new Response(bytes.slice().buffer, { headers: response.headers }));
+  try { await cache.put(url, new Response(bytes.slice().buffer, { headers: response.headers })); } catch { log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."); }
   log(id, label + " downloaded (" + (received / 1048576).toFixed(1) + " MiB) and cached.");
   return bytes.buffer;
 }
 function byteEncoder() {
-  const bytes = [...Array(94)].map((_, i) => i + 33).concat([...Array(12)].map((_, i) => i + 161), [174, 175, 176]);
+  const bytes = [...Array(94)].map((_, i) => i + 33).concat([...Array(12)].map((_, i) => i + 161), [...Array(82)].map((_, i) => i + 174));
   const base = [...bytes];
   let extra = 0;
   for (let b = 0; b < 256; b++) if (!base.includes(b)) { bytes.push(b); extra++; }
@@ -89,7 +89,7 @@ async function createTokenizer(id: number) {
   const text = await new Response(stream).text();
   const lines = text.split("\n").slice(1, 49152 - 256 - 2 + 1);
   const merges = lines.map(line => line.trim().split(" ")).filter(pair => pair.length === 2);
-  const initial: number[] = [...Array(94)].map((_, i) => i + 33).concat([...Array(12)].map((_, i) => i + 161), [174, 175, 176], [...Array(30)].map((_, i) => i + 198));
+  const initial: number[] = [...Array(94)].map((_, i) => i + 33).concat([...Array(12)].map((_, i) => i + 161), [...Array(82)].map((_, i) => i + 174));
   const byteValues = [...initial];
   const codepoints = [...initial];
   let n = 0;
