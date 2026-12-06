@@ -186,18 +186,10 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             <div><span className="sam2-toolkit-kicker">QUICK GUIDE</span><h2 id="sam2-help-title">Using AI Assist</h2></div>
             <button type="button" className="sam2-toolkit-close" onClick={() => setHelpOpen(false)} aria-label="Close guide"><X size={16} /></button>
           </div>
-          <p className="sam2-help-intro">Guide SAM 2.1 with prompts, then refine the accepted mask with the canvas tools.</p>
-          <p className="sam2-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The image is encoded automatically before prompts can be used.</p>
+          <p className="sam2-help-intro">Choose a model, prepare the image, generate mask suggestions, then review and refine accepted annotations.</p>
+          <p className="sam2-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The selected model prepares the image or loads its inference runtime automatically.</p>
 
-          <div className="sam2-help-step"><span>Step 02</span>
-            <strong>Guide the model with prompts</strong>
-            <ul>
-                <li><b>Positive Point:</b> choose it, then click inside the object to include that region. Add points on separate parts if needed.</li>
-                <li><b>Negative Point:</b> choose it, then click on background or unwanted areas to exclude them.</li>
-                <li><b>Bounding Box:</b> choose it, then click and drag a rectangle around the object.</li>
-              </ul>
-              Combine positive and negative points to clarify the object boundary. Use Clear Prompts to start over.
-          </div>
+          <p className="sam2-help-step"><span>Step 02</span><strong>Generate mask suggestions</strong>{isSam3Selected ? "Enter a text description such as person, dog, or car, then run segmentation and inspect the returned instance candidates." : isBatchModelSelected ? "Choose supported object classes, adjust the confidence threshold, and run segmentation to generate instance proposals." : "Use positive points, negative points, or a bounding box to guide the model toward the object you want to segment."}</p>
 
           <p className="sam2-help-step"><span>Step 03</span><strong>Save and accept a suggestion</strong> When the mask preview looks right, select Save Suggestion. In Saved Suggestions, choose Accept to add it to the image as smoothed vector polygons. Reject discards a suggestion from review.</p>
 
