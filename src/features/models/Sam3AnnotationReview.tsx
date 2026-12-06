@@ -183,7 +183,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         </div>)}</div>
       </div>}
       {error && <div role="alert" className="sam2-model-error"><span>{error}</span><button type="button" onClick={() => { setError(""); setBackend(null); setEncoded(false); setProgress(0); setPhase("idle"); setStatus("Retrying SAM 3 initialization…"); }}>Retry setup</button></div>}
-      <p className="sam2-toolkit-hint">SAM 3 runs locally in your browser using WebGPU. Model files are cached in browser storage where supported; the initialized model sessions remain in a shared worker while this page stays open.</p>
+      <p className="sam2-toolkit-hint">SAM 3 runs locally in your browser using WebGPU. Model files are cached where browser storage permits, and initialized sessions remain in a shared worker while this page stays open. Meta’s SAM License applies to the model; review its terms before redistribution.</p>
     </div>
     {embedded && helpOpen && <div className="sam2-help-overlay" role="dialog" aria-modal="true"><div className="sam2-help-panel"><div className="sam2-help-heading"><div><span className="sam2-toolkit-kicker">QUICK GUIDE</span><h2>Using SAM 3</h2></div><button type="button" className="sam2-toolkit-close" onClick={() => setHelpOpen(false)}>×</button></div><p>Enter a text description, run segmentation, inspect each candidate on the canvas, save useful masks, then accept them from Saved Suggestions. Accepted masks enter the normal raster-editing and vectorization workflow.</p><button type="button" className="sam2-help-done" onClick={() => setHelpOpen(false)}>Got it</button></div></div>}
   </>;
