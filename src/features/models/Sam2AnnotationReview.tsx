@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { CircleMinus, CirclePlus, Scan, X, RotateCcw, CircleHelp, Check, Ban } from "lucide-react";
+import { CircleMinus, CirclePlus, Scan, X, RotateCcw, CircleHelp, Check } from "lucide-react";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
@@ -165,30 +165,50 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
   return <>
     {embedded && open && imageUrl && <img ref={imageRef} src={imageUrl} alt="" onLoad={e => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} style={{ display: "none" }} />}
-    {embedded && open && !isSam3Selected && <canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e => e.preventDefault()} className="sam2-shared-canvas" style={{ pointerEvents: phase === "ready" && encoded && promptEnabled ? "auto" : "none" }} aria-label={`${activeModel.name} prompt layer`} />}
-    {!embedded && <div className="sam2-review-entry"><button className="studio-tool-button" onClick={() => setOpen(v => !v)} aria-expanded={open}>✦ {open ? "Close AI assist" : "AI assist · SAM 2.1"}</button></div>}
+    {embedded && open && !isSam3Selected && <canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e => e.preventDefault()} className="ai-shared-canvas" style={{ pointerEvents: phase === "ready" && encoded && promptEnabled ? "auto" : "none" }} aria-label={`${activeModel.name} prompt layer`} />}
+    {!embedded && <div className="ai-review-entry"><button className="studio-tool-button" onClick={() => setOpen(v => !v)} aria-expanded={open}>✦ {open ? "Close AI assist" : "AI assist · SAM 2.1"}</button></div>}
     {open && <section ref={panelRef} role={embedded ? "region" : "dialog"} aria-label={`${isYolo11Selected ? "YOLO11 Seg" : isYoloSelected ? "YOLO26 Seg" : activeModel.name} assisted annotation`} className={embedded ? "ai-floating-toolkit" : undefined} style={{ ...panel, margin: embedded ? 0 : "10px 0", display: "grid", gap: 12, minWidth: 0, overflowY: "auto", ...(embedded ? { transform: `translate(${panelOffset.x}px, ${panelOffset.y}px)` } : {}) }}>
-      <div className={embedded ? "ai-toolkit-fixed" : undefined}><header className={embedded ? "ai-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <div className="sam2-toolkit-brand"><div><strong>AI ASSIST <span>· {isSam3Selected ? "SAM 3" : isYoloSelected ? "YOLO26 Seg" : isYolo11Selected ? "YOLO11n-seg" : isYoloESelected ? "YOLOE-26n-seg" : activeModel.name}</span></strong><small>Single-image segmentation workspace · Local inference</small></div></div>
-        <div className="sam2-toolkit-head-actions">
-          {embedded && <button className="sam2-toolkit-help" type="button" onClick={() => setHelpOpen(true)} aria-label="How to use AI Assist" title="How to use AI Assist"><CircleHelp size={16} /></button>}
-          <button className="sam2-toolkit-close" onClick={() => setOpen(false)} aria-label="Close AI Assist"><X size={16} /></button>
+      <div className={embedded ? "ai-toolkit-fixed" : undefined}><header className={embedded ? "ai-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", alignItems: "center", gap: 8 }}>
+        <div className="ai-toolkit-brand"><div><strong>AI ASSIST</strong><small>Single-image segmentation · Local inference</small></div></div>
+        <div className="ai-toolkit-head-actions">
+          {embedded && <button className="ai-toolkit-help" type="button" onClick={() => setHelpOpen(true)} aria-label="How to use AI Assist" title="How to use AI Assist"><CircleHelp size={16} /></button>}
+          <button className="ai-toolkit-close" onClick={() => setOpen(false)} aria-label="Close AI Assist"><X size={16} /></button>
         </div>
+              {embedded && <div className="ai-model-selector" aria-label="AI Assist model selection">
+          <span className="ai-model-selector-label">MODEL</span>
+          <CustomDropdown className="ai-model-dropdown" ariaLabel="Segmentation model" value={selectedModelId}
+            options={[
+              ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: model.descriptor.name + " · Point / Box Prompt · Instance Segmentation" })),
+              { value: "sam3", label: "SAM 3 · Text Prompt · Instance Seg." },
+              { value: "yolo-seg", label: "YOLO26n-seg · Object Prompt · Instance Seg." },
+              { value: "yoloe-26n-seg", label: "YOLOE-26n-seg · Text Prompt · Instance Seg." },
+              { value: "yolo11n-seg", label: "YOLO11n-seg · Object Prompt · Instance Seg." },
+            ]}
+            onChange={value => {
+              const nextProvider = getInteractiveModelProvider(value);
+              const capabilities = nextProvider?.descriptor.capabilities;
+              logAiAssist(nextProvider?.descriptor.name ?? value, "model-selected", { previousModelId: selectedModelId, modelId: value });
+              setSelectedModelId(value);
+              setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box");
+              setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false;
+            }}
+          />
+        </div>}
       </header>
-      {embedded && helpOpen && <div className="sam2-help-overlay" role="dialog" aria-modal="true" aria-labelledby="sam2-help-title">
-        <div className="sam2-help-panel">
-          <div className="sam2-help-heading">
-            <div><span className="sam2-toolkit-kicker">QUICK GUIDE</span><h2 id="sam2-help-title">Using AI Assist</h2></div>
-            <button type="button" className="sam2-toolkit-close" onClick={() => setHelpOpen(false)} aria-label="Close guide"><X size={16} /></button>
+      {embedded && helpOpen && <div className="ai-help-overlay" role="dialog" aria-modal="true" aria-labelledby="ai-help-title">
+        <div className="ai-help-panel">
+          <div className="ai-help-heading">
+            <div><span className="ai-toolkit-kicker">QUICK GUIDE</span><h2 id="ai-help-title">Using AI Assist</h2></div>
+            <button type="button" className="ai-toolkit-close" onClick={() => setHelpOpen(false)} aria-label="Close guide"><X size={16} /></button>
           </div>
-          <p className="sam2-help-intro">Choose a model, prepare the image, generate masks, accept or reject them, then refine accepted annotations.</p>
-          <p className="sam2-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The selected model prepares the image or loads its inference runtime automatically.</p>
+          <p className="ai-help-intro">Choose a model, prepare the image, generate masks, accept or reject them, then refine accepted annotations.</p>
+          <p className="ai-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The selected model prepares the image or loads its inference runtime automatically.</p>
 
-          <p className="sam2-help-step"><span>Step 02</span><strong>Generate a mask</strong>{isSam3Selected ? "Enter a text description such as person, dog, or car, then run segmentation and inspect the returned instance candidates." : isBatchModelSelected ? "Choose supported object classes, adjust the confidence threshold, and run segmentation to generate instance proposals." : "Use positive points, negative points, or a bounding box to guide the model toward the object you want to segment."}</p>
+          <p className="ai-help-step"><span>Step 02</span><strong>Generate a mask</strong>{isSam3Selected ? "Enter a text description such as person, dog, or car, then run segmentation and inspect the returned instance candidates." : isBatchModelSelected ? "Choose supported object classes, adjust the confidence threshold, and run segmentation to generate instance proposals." : "Use positive points, negative points, or a bounding box to guide the model toward the object you want to segment."}</p>
 
-          <p className="sam2-help-step"><span>Step 03</span><strong>Accept or reject</strong> Review the mask preview, then accept it directly into the annotation workflow or reject it. There is no separate save step.</p>
+          <p className="ai-help-step"><span>Step 03</span><strong>Accept or reject</strong> Review the mask preview, then accept it directly into the annotation workflow or reject it. There is no separate save step.</p>
 
-          <div className="sam2-help-step">
+          <div className="ai-help-step">
             <span>Step 04</span>
             <strong>Refine it with the outside toolbar</strong>
             <ul>
@@ -200,8 +220,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             Switch back to Select when you are finished refining the mask.            
           </div>
 
-          <div className="sam2-help-note">Tip: start with one clear positive point, add a negative point only where the mask spills into the background, and use a bounding box when the object is difficult to isolate.</div>
-          <button type="button" className="sam2-help-done" onClick={() => setHelpOpen(false)}>Got it</button>
+          <div className="ai-help-note">Tip: start with one clear positive point, add a negative point only where the mask spills into the background, and use a bounding box when the object is difficult to isolate.</div>
+          <button type="button" className="ai-help-done" onClick={() => setHelpOpen(false)}>Got it</button>
         </div>
       </div>}
       {!embedded && <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
@@ -221,70 +241,54 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           <div style={{ fontSize: 10, color: "#9299a3" }}>Backend: {backend?.toUpperCase() ?? "not loaded"}<br />Mask score: {score === null ? "—" : score.toFixed(3)}<br />Image: {size.width ? size.width + " × " + size.height : "loading"}</div>
         </aside>
       </div>}
-      {embedded && <div className="sam2-model-picker" aria-label="AI Assist model selection">
-        <div className="sam2-section-heading">
-          <span className="sam2-toolkit-kicker">SEGMENTATION MODEL</span>
-          <span className="sam2-section-meta">{registeredInteractiveModels.length + 4} AVAILABLE</span>
-        </div>
-        <CustomDropdown className="ai-model-dropdown" ariaLabel="Segmentation model" value={selectedModelId}
-          options={[
-            ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: model.descriptor.name })),
-            { value: "sam3", label: "SAM 3 · Text prompt · Experimental" },
-            { value: "yolo-seg", label: "YOLO26 Seg · AGPL-3.0" },
-            { value: "yoloe-26n-seg", label: "YOLOE-26n-seg · AGPL-3.0 · Static text profile" },
-            { value: "yolo11n-seg", label: "YOLO11n-seg · AGPL-3.0" },
-          ]}
-          onChange={value => {
-            const nextProvider = getInteractiveModelProvider(value);
-            const capabilities = nextProvider?.descriptor.capabilities;
-            logAiAssist(nextProvider?.descriptor.name ?? value, "model-selected", { previousModelId: selectedModelId, modelId: value });
-            setSelectedModelId(value);
-            setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box");
-            setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false;
-          }}
-        />
-        <p className="sam2-model-availability">{isSam3Selected ? "SAM 3 open-vocabulary text-prompt instance segmentation. Runs in the browser with WebGPU; large model files are cached when browser storage permits, and model sessions are reused while this page remains open." : isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
-      </div>}
+      
       </div>
       {embedded && <div className="ai-toolkit-scroll">
         {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded canvasRect={canvasRect} viewport={viewport} /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" canvasRect={canvasRect} viewport={viewport} /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" canvasRect={canvasRect} viewport={viewport} /> : <>
-        <div className="sam2-model-status">
-          <div className="sam2-section-heading">
-            <span className="sam2-toolkit-kicker">MODEL STATUS</span>
-            <span className={`sam2-section-meta sam2-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
+        <div className="ai-model-status">
+          <div className="ai-section-heading">
+            <span className="ai-toolkit-kicker">MODEL STATUS</span>
+            <span className={`ai-section-meta ai-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
           </div>
-          <div className="sam2-toolkit-runtime" role="status">
+          <div className="ai-toolkit-runtime" role="status">
             <span>{status}</span>
-            <span className="sam2-toolkit-runtime-meta">Encoding {encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`} · Inference {inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`} · Score {score === null ? "—" : score.toFixed(3)}</span>
+            <span className="ai-toolkit-runtime-meta">Encoding {encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`} · Inference {inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`} · Score {score === null ? "—" : score.toFixed(3)}</span>
             {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
           </div>
-          {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
+          {(phase === "loading" || phase === "encoding") && <div className="ai-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
         </div>
         <AiAssistDiagnostics />
-        <div className="sam2-toolkit-section sam2-prompt-section">
-          <div className="sam2-section-heading">
-            <span className="sam2-toolkit-kicker">PROMPT</span>
-            <span className="sam2-section-meta">{points.length} point{points.length === 1 ? "" : "s"}{box ? " · box set" : ""}</span>
+        <div className="ai-toolkit-section ai-prompt-section">
+          <div className="ai-section-heading">
+            <span className="ai-toolkit-kicker">PROMPT</span>
+            <span className="ai-section-meta">{points.length} point{points.length === 1 ? "" : "s"}{box ? " · box set" : ""}</span>
           </div>
-          <div className="sam2-prompt-modes">
-            {availablePromptModes.map(item => <button key={item} className={`sam2-prompt-control ${item === "box" ? "sam2-prompt-control-box " : ""}${mode === item ? "active" : ""}`} onClick={() => setMode(item)} disabled={phase === "decoding"}>
+          <div className="ai-prompt-modes">
+            {availablePromptModes.map(item => <button key={item} className={`ai-prompt-control ${item === "box" ? "ai-prompt-control-box " : ""}${mode === item ? "active" : ""}`} onClick={() => setMode(item)} disabled={phase === "decoding"}>
               {item === "positive" ? <CirclePlus size={14} /> : item === "negative" ? <CircleMinus size={14} /> : <Scan size={14} />}
               {item === "negative" ? <strong>Negative Point</strong> : <span>{item === "positive" ? "Positive Point" : "Bounding Box"}</span>}
             </button>)}
           </div>
-          <button className="sam2-prompt-control sam2-clear-prompts" onClick={clearPrompts} disabled={!points.length && !box && !mask}>
+          <button className="ai-prompt-control ai-clear-prompts" onClick={clearPrompts} disabled={!points.length && !box && !mask}>
             <RotateCcw size={14} /><span>Clear Prompts</span>
           </button>
-          <div className="sam2-prompt-guidance" role="status">
+          <div className="ai-prompt-guidance" role="status">
             {mode === "positive" ? "Click on the object you want to segment. Add positive points to include areas in the mask." : mode === "negative" ? "Click on an unwanted area to exclude it from the mask." : "Draw a rectangle around the object you want to segment."}
           </div>
         </div>
-        <div className="sam2-toolkit-actions sam2-direct-review-actions">
-          <button className="primary" onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}><Check size={13} /> {busy ? "Accepting…" : "Accept mask"}</button>
-          <button onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}><Ban size={13} /> Reject</button>
-        </div>
-        {error && <div role="alert" className="sam2-model-error">{error}</div>}
-        <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The generated mask appears on the image as soon as each prompt finishes. Add positive or negative points, or draw a box, to refine it before accepting or rejecting.</div>
+        <section className="ai-review-panel" aria-label="Confidence and detection review">
+          <div className="ai-review-heading"><span>CONFIDENCE &amp; DETECTIONS</span><strong>{mask ? "1" : "0"}</strong></div>
+          <div className="ai-review-summary"><span>Mask confidence</span><strong>{score === null ? "—" : (score * 100).toFixed(1) + "%"}</strong></div>
+          {mask ? <article className="ai-review-candidate">
+            <div className="ai-review-candidate-info"><strong>Prompted mask</strong><span>{inferenceMs === null ? "Ready for review" : inferenceMs.toFixed(0) + " ms inference"}</span></div>
+            <div className="ai-review-actions">
+              <button type="button" className="ai-review-accept" aria-label="Accept mask" title="Accept mask" onClick={() => void reviewCurrentMask("accepted")} disabled={busy}><Check size={15}/></button>
+              <button type="button" className="ai-review-reject" aria-label="Reject mask" title="Reject mask" onClick={() => void reviewCurrentMask("rejected")} disabled={busy}><X size={15}/></button>
+            </div>
+          </article> : <p className="ai-review-empty">No mask to review yet. Add a prompt on the image to generate one.</p>}
+        </section>
+        {error && <div role="alert" className="ai-model-error">{error}</div>}
+        <div className="ai-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The generated mask appears on the image as soon as each prompt finishes. Add positive or negative points, or draw a box, to refine it before accepting or rejecting.</div>
       </>}
       </div>}
     </section>}

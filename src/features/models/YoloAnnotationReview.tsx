@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Check, Play } from "lucide-react";
+import { AlertCircle, Check, Play, X } from "lucide-react";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
@@ -262,78 +262,78 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const modelCandidates = candidates.filter(item => item.modelId === candidateModelId);
   return <>
     {canvasHost && viewport && canvasRect && createPortal(
-      <svg className="sam2-shared-canvas sam3-vector-overlay" viewBox={"0 0 " + viewport.width + " " + viewport.height} aria-label="YOLO vector candidate hover preview" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 3, overflow: "visible" }}>
+      <svg className="ai-shared-canvas ai-vector-overlay" viewBox={"0 0 " + viewport.width + " " + viewport.height} aria-label="YOLO vector candidate hover preview" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 3, overflow: "visible" }}>
         <g transform={"translate(" + canvasRect.x + " " + canvasRect.y + ") scale(" + canvasRect.scale + ")"}>
           {hoveredCandidate && <path d={hoveredCandidatePath} fill="#ff7048" fillOpacity={0.08} stroke="#ff7048" strokeWidth={3} vectorEffect="non-scaling-stroke" />}
         </g>
       </svg>, canvasHost)}
-    <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
+    <section className="ai-toolkit-section ai-yolo-section" aria-label="YOLO segmentation controls">
 
-    <div className="sam2-model-status">
-      <div className="sam2-section-heading">
-        <span className="sam2-toolkit-kicker">MODEL STATUS</span>
-        <span className={`sam2-section-meta ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`}>{error ? "ERROR" : running ? "RUNNING" : modelReady ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
+    <div className="ai-model-status">
+      <div className="ai-section-heading">
+        <span className="ai-toolkit-kicker">MODEL STATUS</span>
+        <span className={`ai-section-meta ${error ? "ai-phase-error" : modelReady ? "ai-phase-ready" : running ? "ai-phase-decoding" : "ai-phase-idle"}`}>{error ? "ERROR" : running ? "RUNNING" : modelReady ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
       </div>
-      <div className="sam2-toolkit-runtime" role="status">
+      <div className="ai-toolkit-runtime" role="status">
         <span>{status}</span>
-        <span className="sam2-toolkit-runtime-meta">{modelReady ? "Model loaded" : "Model not initialized"} · {modelLabel}</span>
+        <span className="ai-toolkit-runtime-meta">{modelReady ? "Model loaded" : "Model not initialized"} · {modelLabel}</span>
         {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
       </div>
-      {running && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
-      {error && <div className="sam2-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
+      {running && <div className="ai-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
+      {error && <div className="ai-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
     </div>
     <AiAssistDiagnostics />
 
-    {isYoloE && <div className="sam2-yolo-prompt-controls">
-      <div className="sam2-yolo-prompt-title-row">
-        <label htmlFor="sam2-yolo-prompt">TEXT PROMPTS</label>
+    {isYoloE && <div className="ai-yolo-prompt-controls">
+      <div className="ai-yolo-prompt-title-row">
+        <label htmlFor="ai-yolo-prompt">TEXT PROMPTS</label>
         <span>{modelClassNames.length} SUPPORTED CLASSES</span>
       </div>
       <input
-        id="sam2-yolo-prompt"
-        className="sam2-yolo-prompt-input"
+        id="ai-yolo-prompt"
+        className="ai-yolo-prompt-input"
         type="text"
         value={promptInput}
         onChange={event => setPromptInput(event.target.value)}
         placeholder="Choose classes below or type: orange, banana"
-        aria-describedby="sam2-yolo-prompt-help"
+        aria-describedby="ai-yolo-prompt-help"
         disabled={running}
       />
-      <p id="sam2-yolo-prompt-help">Choose from the model's built-in classes below. You can also type comma-separated names. Arbitrary text descriptions are not supported by this profile.</p>
-      <div className="sam2-yolo-class-browser">
-        <div className="sam2-yolo-class-browser-head">
-          <label htmlFor="sam2-yolo-class-search">BROWSE MODEL CLASSES</label>
+      <p id="ai-yolo-prompt-help">Choose from the model's built-in classes below. You can also type comma-separated names. Arbitrary text descriptions are not supported by this profile.</p>
+      <div className="ai-yolo-class-browser">
+        <div className="ai-yolo-class-browser-head">
+          <label htmlFor="ai-yolo-class-search">BROWSE MODEL CLASSES</label>
           <span>{matchedClassIndices.length} selected</span>
         </div>
         <input
-          id="sam2-yolo-class-search"
-          className="sam2-yolo-class-search"
+          id="ai-yolo-class-search"
+          className="ai-yolo-class-search"
           type="search"
           value={classSearch}
           onChange={event => setClassSearch(event.target.value)}
           placeholder="Search the 80 classes…"
           disabled={running}
         />
-        <div className="sam2-yolo-class-list" role="group" aria-label="YOLOE supported classes">
+        <div className="ai-yolo-class-list" role="group" aria-label="YOLOE supported classes">
           {filteredClassNames.map(item => {
             const selected = promptTerms.some(term => term.toLocaleLowerCase() === item.name.toLocaleLowerCase());
             return <button
               type="button"
               key={item.index}
-              className={`sam2-yolo-class-option ${selected ? "is-selected" : ""}`}
+              className={`ai-yolo-class-option ${selected ? "is-selected" : ""}`}
               aria-pressed={selected}
               disabled={running}
               onClick={() => togglePromptClass(item.name)}
-            ><span>{item.name}</span><span className="sam2-yolo-class-check">{selected ? "✓" : "+"}</span></button>;
+            ><span>{item.name}</span><span className="ai-yolo-class-check">{selected ? "✓" : "+"}</span></button>;
           })}
-          {filteredClassNames.length === 0 && <span className="sam2-yolo-class-empty">No matching class names.</span>}
+          {filteredClassNames.length === 0 && <span className="ai-yolo-class-empty">No matching class names.</span>}
         </div>
-        <div className="sam2-yolo-class-browser-foot">
+        <div className="ai-yolo-class-browser-foot">
           <span>Click a class to add or remove it from the prompt.</span>
           <button type="button" onClick={() => setPromptInput("")} disabled={running || !promptInput.trim()}>Clear selection</button>
         </div>
       </div>
-      {promptTerms.length > 0 && <div className="sam2-yolo-prompt-results" aria-live="polite">
+      {promptTerms.length > 0 && <div className="ai-yolo-prompt-results" aria-live="polite">
         {matchedPrompts.filter(item => item.index >= 0).length > 0 && <span className="is-supported">Supported: {matchedPrompts.filter(item => item.index >= 0).map(item => modelClassNames[item.index]).join(", ")}</span>}
         {unsupportedPrompts.length > 0 && <span className="is-unsupported">Not supported: {unsupportedPrompts.join(", ")}</span>}
       </div>}
@@ -341,44 +341,42 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
 
 
 
-    <div className="sam2-yolo-controls">
-      <div className="sam2-yolo-control-heading">
-        <label htmlFor="sam2-yolo-threshold">CONFIDENCE THRESHOLD</label>
-        <output htmlFor="sam2-yolo-threshold">{threshold.toFixed(2)}</output>
+    <div className="ai-yolo-controls">
+      <div className="ai-yolo-control-heading">
+        <label htmlFor="ai-yolo-threshold">CONFIDENCE THRESHOLD</label>
+        <output htmlFor="ai-yolo-threshold">{threshold.toFixed(2)}</output>
       </div>
-      <input id="sam2-yolo-threshold" className="sam2-yolo-range" type="range" min="0.05" max="0.95" step="0.05" value={threshold} onChange={event => setThreshold(Number(event.target.value))}/>
-      <div className="sam2-yolo-range-labels"><span>More proposals</span><span>Higher confidence</span></div>
-      <button type="button" className="sam2-yolo-run" disabled={!modelReady || running} onClick={() => void runInference()}>
+      <input id="ai-yolo-threshold" className="ai-yolo-range" type="range" min="0.05" max="0.95" step="0.05" value={threshold} onChange={event => setThreshold(Number(event.target.value))}/>
+      <div className="ai-yolo-range-labels"><span>More proposals</span><span>Higher confidence</span></div>
+      <button type="button" className="ai-yolo-run" disabled={!modelReady || running} onClick={() => void runInference()}>
         <Play size={14}/><span>{running ? "Running segmentation…" : "Run segmentation"}</span>
       </button>
     </div>
 
 
 
-    <div className="sam2-yolo-review">
-      <div className="sam2-yolo-review-heading">
-        <div><span className="sam2-toolkit-kicker">DETECTIONS</span><small>Accept or reject each generated mask</small></div>
-        <span className="sam2-yolo-count">{modelCandidates.length}</span>
-      </div>
-      {modelCandidates.length ? <div className="sam3-candidate-list">
+    <div className="ai-yolo-review ai-review-panel">
+      <div className="ai-review-heading"><span>CONFIDENCE &amp; DETECTIONS</span><strong>{modelCandidates.length}</strong></div>
+      <div className="ai-review-summary"><span>Average confidence</span><strong>{modelCandidates.length ? (modelCandidates.reduce((sum, item) => sum + (item.prediction.score ?? 0), 0) / modelCandidates.length * 100).toFixed(1) + "%" : "—"}</strong></div>
+      {modelCandidates.length ? <div className="ai-review-list">
         {modelCandidates.map(candidate =>
-          <article className="sam3-candidate" key={candidate.id} onMouseEnter={() => setHoveredCandidateId(candidate.id)} onMouseLeave={() => setHoveredCandidateId(null)}>
-            <div className="sam3-candidate-select"><span>{getCandidateClassName(candidate)} · Detection {String(candidate.prediction.metadata?.query ?? "—")}</span><strong>{Math.round((candidate.prediction.score ?? 0) * 100)}% confidence</strong></div>
+          <article className="ai-review-candidate" key={candidate.id} onMouseEnter={() => setHoveredCandidateId(candidate.id)} onMouseLeave={() => setHoveredCandidateId(null)}>
+            <div className="ai-review-candidate-info"><strong>{getCandidateClassName(candidate)}</strong><span>Detection {String(candidate.prediction.metadata?.query ?? "—")} · {Math.round((candidate.prediction.score ?? 0) * 100)}% confidence</span></div>
 
-            {getCandidateQualityWarnings(candidate).length > 0 && <div className="sam2-yolo-quality-warning" role="note">
+            {getCandidateQualityWarnings(candidate).length > 0 && <div className="ai-yolo-quality-warning" role="note">
               <AlertCircle size={13}/>
               <div><strong>Check this mask before accepting</strong><ul>{getCandidateQualityWarnings(candidate).map(warning => <li key={warning}>{warning}</li>)}</ul></div>
             </div>}
-            {candidate.status === "pending" ? <div className="sam3-candidate-actions">
-              <button type="button" className="sam3-candidate-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={13}/>Accept mask</button>
-              <button type="button" className="sam3-candidate-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button>
-            </div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
+            {candidate.status === "pending" ? <div className="ai-review-actions">
+              <button type="button" className="ai-review-accept" aria-label="Accept detection" title="Accept detection" disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={15}/></button>
+              <button type="button" className="ai-review-reject" aria-label="Reject detection" title="Reject detection" disabled={busy} onClick={() => void review(candidate, "rejected")}><X size={15}/></button>
+            </div> : <span className={"ai-suggestion-status " + candidate.status}>{candidate.status}</span>}
           </article>
         )}
-      </div> : <div className="sam2-yolo-empty"><span className="sam2-yolo-empty-mark">—</span><span>No detections yet. Run segmentation to find objects.</span></div>}
+      </div> : <p className="ai-review-empty">No detections yet. Run segmentation to find objects.</p>}
     </div>
 
-    <p className="sam2-yolo-license">{modelLabel} · AGPL-3.0. {isYoloE ? `Static text-prompt profile: ${modelClassNames.length} baked classes; change the vocabulary by exporting a new profile.` : isYolo11 ? "Raw YOLO11 segmentation output with browser-side NMS." : "YOLO26 NMS-free segmentation output."}</p>
+    <p className="ai-yolo-license">{modelLabel} · AGPL-3.0. {isYoloE ? `Static text-prompt profile: ${modelClassNames.length} baked classes; change the vocabulary by exporting a new profile.` : isYolo11 ? "Raw YOLO11 segmentation output with browser-side NMS." : "YOLO26 NMS-free segmentation output."}</p>
     </section>
   </>;
 }

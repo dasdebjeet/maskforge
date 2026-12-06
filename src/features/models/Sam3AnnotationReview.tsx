@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Check, X } from "lucide-react";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
@@ -138,39 +139,42 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   return <>
     {embedded && open && imageUrl && <img ref={imageRef} src={imageUrl} alt="" onLoad={event => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} style={{ display: "none" }} />}
     {embedded && open && canvasHost && createPortal(
-      <svg className="sam2-shared-canvas sam3-vector-overlay" viewBox={`0 0 ${viewport?.width ?? 0} ${viewport?.height ?? 0}`} aria-label="SAM 3 vector candidate outlines" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 3, overflow: "visible" }}>
+      <svg className="ai-shared-canvas ai-vector-overlay" viewBox={`0 0 ${viewport?.width ?? 0} ${viewport?.height ?? 0}`} aria-label="SAM 3 vector candidate outlines" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 3, overflow: "visible" }}>
         <g transform={`translate(${canvasRect?.x ?? 0} ${canvasRect?.y ?? 0}) scale(${canvasRect?.scale ?? 1})`}>
           {candidates.map((_, index) => hoveredCandidate === index ? <g key={index}>
             <path d={candidatePaths[index] ?? ""} fill={classColor} fillOpacity={0.12} stroke={classColor} strokeWidth={3} vectorEffect="non-scaling-stroke" />
           </g> : null)}
         </g>
       </svg>, canvasHost)}
-    <div className="sam3-toolkit">
-      <div className="sam2-model-status">
-        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
-        <div className="sam2-toolkit-runtime" role="status"><span>{status}</span><span className="sam2-toolkit-runtime-meta">Inference {inferenceMs === null ? "—" : inferenceMs.toFixed(0) + " ms"} · {size.width ? size.width + " × " + size.height : "image pending"}</span></div>
-        {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Loading SAM 3"><span style={{ width: (phase === "loading" ? progress : 65) + "%" }} /></div>}
+    <div className="ai-toolkit">
+      <div className="ai-model-status">
+        <div className="ai-section-heading"><span className="ai-toolkit-kicker">MODEL STATUS</span><span className={"ai-section-meta ai-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
+        <div className="ai-toolkit-runtime" role="status"><span>{status}</span><span className="ai-toolkit-runtime-meta">Inference {inferenceMs === null ? "—" : inferenceMs.toFixed(0) + " ms"} · {size.width ? size.width + " × " + size.height : "image pending"}</span></div>
+        {(phase === "loading" || phase === "encoding") && <div className="ai-toolkit-progress" role="progressbar" aria-label="Loading SAM 3"><span style={{ width: (phase === "loading" ? progress : 65) + "%" }} /></div>}
       </div>
       <AiAssistDiagnostics />
-      <div className="sam2-toolkit-section sam2-prompt-section">
-        <div className="sam2-section-heading"><label className="sam2-toolkit-kicker" htmlFor="sam3-text-prompt">TEXT PROMPT</label><span className="sam2-section-meta">OPEN-VOCABULARY</span></div>
-        <div className="sam3-prompt-row"><input id="sam3-text-prompt" value={prompt} maxLength={120} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter") void segment(); }} placeholder="e.g. person, dog, red car" /><button className="primary" onClick={() => void segment()} disabled={phase !== "ready" || !prompt.trim()}>Segment</button></div>
-        <p className="sam2-prompt-guidance">Describe the object or concept to find. SAM 3 can return multiple instance candidates from one prompt.</p>
-        <div className="sam2-toolkit-actions"><button className="primary" onClick={() => { setCandidates([]); setHoveredCandidate(null); setError(""); setStatus("Prompt results cleared."); }} disabled={!candidates.length}>Clear results</button></div>
+      <div className="ai-toolkit-section ai-prompt-section">
+        <div className="ai-section-heading"><label className="ai-toolkit-kicker" htmlFor="ai-text-prompt">TEXT PROMPT</label><span className="ai-section-meta">OPEN-VOCABULARY</span></div>
+        <div className="ai-prompt-row"><input id="ai-text-prompt" value={prompt} maxLength={120} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === "Enter") void segment(); }} placeholder="e.g. person, dog, red car" /><button className="primary" onClick={() => void segment()} disabled={phase !== "ready" || !prompt.trim()}>Segment</button></div>
+        <p className="ai-prompt-guidance">Describe the object or concept to find. SAM 3 can return multiple instance candidates from one prompt.</p>
+        <div className="ai-toolkit-actions"><button className="primary" onClick={() => { setCandidates([]); setHoveredCandidate(null); setError(""); setStatus("Prompt results cleared."); }} disabled={!candidates.length}>Clear results</button></div>
       </div>
-      {candidates.length > 0 && <div className="sam3-candidate-list">
-        <div className="sam2-section-heading"><strong>DETECTIONS</strong><span className="sam2-section-meta">{candidates.length} found</span></div>
-        {candidates.map((candidate, index) => <article className="sam3-candidate" key={index}>
-          <div className="sam3-candidate-select"><span>Detection {index + 1}</span><strong>{(candidate.score * 100).toFixed(1)}% confidence</strong></div>
-          <div className="sam3-candidate-actions">
-            <button type="button" className="sam3-candidate-accept" onMouseEnter={() => setHoveredCandidate(index)} onMouseLeave={() => setHoveredCandidate(null)} onFocus={() => setHoveredCandidate(index)} onBlur={() => setHoveredCandidate(null)} onClick={() => void reviewCandidate(candidate, index, "accepted")} disabled={busy}>Accept mask</button>
-            <button type="button" className="sam3-candidate-reject" onMouseEnter={() => setHoveredCandidate(index)} onMouseLeave={() => setHoveredCandidate(null)} onFocus={() => setHoveredCandidate(index)} onBlur={() => setHoveredCandidate(null)} onClick={() => reviewCandidate(candidate, index, "rejected")} disabled={busy}>Reject</button>
-          </div>
-        </article>)}
-      </div>}
-      {phase === "ready" && !candidates.length && inferenceMs !== null && <p className="sam2-toolkit-hint">No detections returned for this prompt. Try another description.</p>}
-      {error && <div role="alert" className="sam2-model-error"><span>{error}</span><button type="button" onClick={() => { setError(""); setBackend(null); setEncoded(false); setProgress(0); setPhase("idle"); setStatus("Retrying SAM 3 initialization…"); }}>Retry setup</button></div>}
-      <p className="sam2-toolkit-hint">Hover or focus an Accept/Reject control to temporarily preview only that detection’s vector outline. Confidence is a detection score, not a guarantee of mask-boundary quality. SAM 3 runs locally in your browser using WebGPU.</p>
+      <section className="ai-review-panel" aria-label="Confidence and detection review">
+        <div className="ai-review-heading"><span>CONFIDENCE &amp; DETECTIONS</span><strong>{candidates.length}</strong></div>
+        <div className="ai-review-summary"><span>Average confidence</span><strong>{candidates.length ? (candidates.reduce((sum, item) => sum + item.score, 0) / candidates.length * 100).toFixed(1) + "%" : "—"}</strong></div>
+        {candidates.length ? <div className="ai-review-list">
+          {candidates.map((candidate, index) => <article className="ai-review-candidate" key={index}>
+            <div className="ai-review-candidate-info"><strong>Detection {index + 1}</strong><span>{(candidate.score * 100).toFixed(1)}% confidence</span></div>
+            <div className="ai-review-actions">
+              <button type="button" className="ai-review-accept" aria-label="Accept detection" title="Accept detection" onMouseEnter={() => setHoveredCandidate(index)} onMouseLeave={() => setHoveredCandidate(null)} onFocus={() => setHoveredCandidate(index)} onBlur={() => setHoveredCandidate(null)} onClick={() => void reviewCandidate(candidate, index, "accepted")} disabled={busy}><Check size={15}/></button>
+              <button type="button" className="ai-review-reject" aria-label="Reject detection" title="Reject detection" onMouseEnter={() => setHoveredCandidate(index)} onMouseLeave={() => setHoveredCandidate(null)} onFocus={() => setHoveredCandidate(index)} onBlur={() => setHoveredCandidate(null)} onClick={() => reviewCandidate(candidate, index, "rejected")} disabled={busy}><X size={15}/></button>
+            </div>
+          </article>)}
+        </div> : <p className="ai-review-empty">{inferenceMs !== null ? "No detections returned for this prompt. Try another description." : "No detections yet. Enter a text prompt to find instances."}</p>}
+      </section>
+      {phase === "ready" && !candidates.length && inferenceMs !== null && <p className="ai-toolkit-hint">No detections returned for this prompt. Try another description.</p>}
+      {error && <div role="alert" className="ai-model-error"><span>{error}</span><button type="button" onClick={() => { setError(""); setBackend(null); setEncoded(false); setProgress(0); setPhase("idle"); setStatus("Retrying SAM 3 initialization…"); }}>Retry setup</button></div>}
+      <p className="ai-toolkit-hint">Hover or focus an Accept/Reject control to temporarily preview only that detection’s vector outline. Confidence is a detection score, not a guarantee of mask-boundary quality. SAM 3 runs locally in your browser using WebGPU.</p>
     </div>
   </>;
 }
