@@ -1,9 +1,11 @@
 /// <reference types="vite/client" />
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AlertCircle, Check, Play } from "lucide-react";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
+import { maskToSvgPath } from "./maskToSvgPath";
 import { appConfig, getModelManifest } from "../../config/appConfig";
 
 type WorkerCandidate = {
@@ -60,8 +62,10 @@ type Props = {
   open: boolean;
   embedded?: boolean;
   modelId?: "yolo26n-seg" | "yolo11n-seg" | "yoloe-26n-seg";
+  canvasRect?: { x: number; y: number; scale: number };
+  viewport?: { width: number; height: number };
 };
-export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId = "yolo26n-seg" }: Props) {
+export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId = "yolo26n-seg", canvasRect, viewport }: Props) {
   const isYolo11 = modelId === "yolo11n-seg";
   const isYoloE = modelId === "yoloe-26n-seg";
   const candidateModelId = isYoloE ? "yoloe-26n-seg-local" : isYolo11 ? "yolo11n-seg-local" : "yolo-seg-local";
@@ -77,6 +81,9 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const [running, setRunning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [candidates, setCandidates] = useState<PredictionCandidate[]>([]);
+  const [canvasHost, setCanvasHost] = useState<HTMLElement | null>(null);
+  const [hoveredCandidateId, setHoveredCandidateId] = useState<string | null>(null);
+  const candidatePaths = useMemo(() => candidates.map(candidate => candidate.prediction.mask ? maskToSvgPath(candidate.prediction.mask.data, candidate.prediction.mask.width, candidate.prediction.mask.height) : ""), [candidates]);
   const [modelClassNames, setModelClassNames] = useState<string[]>([]);
   const [promptInput, setPromptInput] = useState("");
   const [classSearch, setClassSearch] = useState("");
@@ -97,6 +104,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const modelVersionRef = useRef("v1");
 
   useEffect(() => { if (open) void loadModel(); }, [open, modelId]);
+  useEffect(() => { setCanvasHost(open ? document.querySelector<HTMLElement>(".studio-viewport") : null); }, [open]);
 
   const send = useCallback((type: string, payload: Record<string, unknown>, transfer: Transferable[] = []) => {
     const worker = workerRef.current;
@@ -239,7 +247,14 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
 
   if (!open) return null;
   const modelCandidates = candidates.filter(item => item.modelId === candidateModelId);
-  return <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
+  return <>
+    {canvasHost && viewport && canvasRect && createPortal(
+      <svg className="sam2-shared-canvas sam3-vector-overlay" viewBox={"0 0 " + viewport.width + " " + viewport.height} aria-label="YOLO vector candidate hover preview" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 3, overflow: "visible" }}>
+        <g transform={"translate(" + canvasRect.x + " " + canvasRect.y + ") scale(" + canvasRect.scale + ")"}>
+          {candidates.map((candidate, index) => <path key={candidate.id} d={candidatePaths[index] ?? ""} fill="none" stroke={candidate.id === hoveredCandidateId ? "#ff7048" : "transparent"} strokeWidth={candidate.id === hoveredCandidateId ? 3 : 0} vectorEffect="non-scaling-stroke" />)}
+        </g>
+      </svg>, canvasHost)}
+    <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
     <div className="sam2-yolo-intro">
       <p>Generate object proposals locally with the selected model. Review each instance before accepting it into MaskForge's vector annotation workflow. Automatic checks flag unusual masks, but cannot confirm that a detection matches your intended prompt.</p>
     </div>
@@ -336,7 +351,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       </div>
       {modelCandidates.length ? <div className="sam2-yolo-candidate-list">
         {modelCandidates.map(candidate =>
-          <article className="sam2-yolo-candidate" key={candidate.id}>
+          <article className="sam2-yolo-candidate" key={candidate.id} onMouseEnter={() => setHoveredCandidateId(candidate.id)} onMouseLeave={() => setHoveredCandidateId(null)}>
             <div className="sam2-yolo-candidate-top">
               <div><strong>{getCandidateClassName(candidate)}</strong><span>Detection {String(candidate.prediction.metadata?.query ?? "—")}</span></div>
               <span className="sam2-yolo-confidence">{Math.round((candidate.prediction.score ?? 0) * 100)}<small>%</small></span>
@@ -355,5 +370,6 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     </div>
 
     <p className="sam2-yolo-license">{modelLabel} · AGPL-3.0. {isYoloE ? `Static text-prompt profile: ${modelClassNames.length} baked classes; change the vocabulary by exporting a new profile.` : isYolo11 ? "Raw YOLO11 segmentation output with browser-side NMS." : "YOLO26 NMS-free segmentation output."}</p>
-  </section>;
+    </section>
+  </>;
 }
