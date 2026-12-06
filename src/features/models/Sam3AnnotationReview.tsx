@@ -42,6 +42,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const candidatePaths = useMemo(() => candidates.map(candidate => maskToSvgPath(candidate.mask, size.width, size.height)), [candidates, size.width, size.height]);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const lastLoggedProgress = useRef(0);
 
   useEffect(() => {
     if (!embedded || !open) { setCanvasHost(null); return; }
@@ -60,7 +61,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       url = URL.createObjectURL(blob);
       setImageUrl(url);
       const adapter = createSam3Adapter((reply: Sam3WorkerReply) => {
-        if (reply.type === "progress") { setProgress(reply.progress ?? 0); setStatus(reply.message ?? "Loading SAM 3…"); }
+        if (reply.type === "progress") { const nextProgress = reply.progress ?? 0; if (nextProgress >= lastLoggedProgress.current + 25 || nextProgress === 100) { lastLoggedProgress.current = nextProgress; logAiAssist(modelName, "model-load-progress", { progressPercent: nextProgress, message: reply.message }, "debug"); } setProgress(nextProgress); setStatus(reply.message ?? "Loading SAM 3…"); }
         else if (reply.type === "log") { logAiAssist(modelName, "runtime-diagnostic", { message: reply.message }, "debug"); setStatus(reply.message ?? "Preparing SAM 3…"); }
         else if (reply.type === "ready") { logAiAssist(modelName, "runtime-ready", { backend: reply.backend ?? "webgpu", cached: Boolean(reply.cached) }); setBackend(reply.backend ?? "webgpu"); setPhase("ready"); setProgress(100); setError(""); setStatus(reply.cached ? "SAM 3 sessions reused. Preparing this image…" : "SAM 3 initialized. Preparing this image…"); }
         else if (reply.type === "encoded") { logAiAssist(modelName, "image-encoded"); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image prepared. Enter a text prompt to find objects."); }
@@ -81,7 +82,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
 
   useEffect(() => {
     if (!open || !imageUrl || !adapterRef.current || phase !== "idle") return;
-    logAiAssist(modelName, "initialize-start", { imageId: image.id }); setPhase("loading"); setProgress(0); setError(""); setStatus("Loading SAM 3 models…");
+    lastLoggedProgress.current = 0; logAiAssist(modelName, "initialize-start", { imageId: image.id }); setPhase("loading"); setProgress(0); setError(""); setStatus("Loading SAM 3 models…");
     adapterRef.current.initialize();
   }, [open, imageUrl, phase]);
 
