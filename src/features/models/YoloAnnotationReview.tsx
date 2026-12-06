@@ -355,7 +355,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
 
 
 
-    <div className="ai-yolo-review">
+    <div className="ai-yolo-review ai-review-panel">
       <div className="ai-review-heading"><span>CONFIDENCE &amp; DETECTIONS</span><strong>{modelCandidates.length}</strong></div>
       <div className="ai-review-summary"><span>Average confidence</span><strong>{modelCandidates.length ? (modelCandidates.reduce((sum, item) => sum + (item.prediction.score ?? 0), 0) / modelCandidates.length * 100).toFixed(1) + "%" : "—"}</strong></div>
       {modelCandidates.length ? <div className="ai-review-list">
