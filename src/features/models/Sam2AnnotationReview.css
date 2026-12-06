@@ -705,3 +705,18 @@
   .sam3-toolkit { margin-left:10px; margin-right:10px; }
   .sam2-yolo-candidate-actions { grid-template-columns:minmax(0,1fr) minmax(70px,auto); }
 }
+
+.sam2-suggestion-row .sam2-yolo-accept,
+.sam2-suggestion-row .sam2-yolo-reject {
+  min-height:30px; padding:5px 9px; border:1px solid var(--line);
+  border-radius:5px; color:#cbd2d6; background:#29323a;
+  font-size:9px; font-weight:600; cursor:pointer;
+}
+.sam2-suggestion-row .sam2-yolo-accept {
+  border-color:#8d624b; color:#f0d5c5; background:#3a2b24;
+}
+.sam2-suggestion-row .sam2-yolo-reject:hover:not(:disabled) {
+  border-color:#8b5550; color:#f0c1b8; background:#352625;
+}
+.sam2-suggestion-row .sam2-yolo-accept:disabled,
+.sam2-suggestion-row .sam2-yolo-reject:disabled { opacity:.4; cursor:not-allowed; }
