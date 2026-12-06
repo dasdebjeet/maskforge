@@ -44,8 +44,9 @@ function patchLimits(id: number) {
   limitsPatched = true;
 }
 async function cachedBytes(url: string, label: string, id: number): Promise<ArrayBuffer> {
-  const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(url);
+  let cache: Cache | null = null;
+  try { cache = await caches.open(CACHE_NAME); } catch { log(id, "Persistent browser cache is unavailable; using the normal HTTP cache."); }
+  const cached = cache ? await cache.match(url).catch(() => undefined) : undefined;
   if (cached) { log(id, label + " loaded from browser model cache."); return cached.arrayBuffer(); }
   progress(id, "Downloading " + label + "…");
   const response = await fetch(url, { mode: "cors", cache: "force-cache" });
@@ -53,9 +54,9 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   const total = Number(response.headers.get("content-length")) || 0;
   // Cache the response stream in parallel instead of copying the 771 MiB model
   // buffer a second time just to persist it.
-  const cacheWrite = cache.put(url, response.clone()).catch(() => {
+  const cacheWrite = cache ? cache.put(url, response.clone()).catch(() => {
     log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy.");
-  });
+  }) : Promise.resolve();
   const reader = response.body?.getReader();
   if (!reader) {
     const bytes = await response.arrayBuffer();
