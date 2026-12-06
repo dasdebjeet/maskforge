@@ -99,7 +99,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   async function segment() {
     const clean = prompt.trim();
     if (!clean || phase !== "ready" || !size.width) return;
-    setPhase("decoding"); setCandidates([]); setSelectedCandidate(null); setInferenceMs(null); setError("");
+    setPhase("decoding"); setCandidates([]); setHoveredCandidate(null); setInferenceMs(null); setError("");
     setStatus("Searching for “" + clean + "”…");
     adapterRef.current?.segment(clean, size.width, size.height);
   }
@@ -136,7 +136,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     {embedded && open && canvasHost && createPortal(
       <svg className="sam2-shared-canvas sam3-vector-overlay" viewBox={`0 0 ${viewport?.width ?? 0} ${viewport?.height ?? 0}`} aria-label="SAM 3 vector candidate outlines" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 3, overflow: "visible" }}>
         <g transform={`translate(${canvasRect?.x ?? 0} ${canvasRect?.y ?? 0}) scale(${canvasRect?.scale ?? 1})`}>
-          {candidates.map((candidate, index) => hoveredCandidate === index ? <g key={index}>
+          {candidates.map((_, index) => hoveredCandidate === index ? <g key={index}>
             <path d={candidatePaths[index] ?? ""} fill={classColor} fillOpacity={0.12} stroke={classColor} strokeWidth={3} vectorEffect="non-scaling-stroke" />
           </g> : null)}
         </g>
