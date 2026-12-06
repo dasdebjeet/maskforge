@@ -8,11 +8,11 @@
 </style></head>
 <body><main>
 <div class="brand">MASKFORGE / MODEL LAB</div><h1>SAM 3 text-prompt segmentation</h1>
-<p class="intro">Experimental still-image pipeline: upload an image, enter a text concept, then run the upstream SAM 3 ONNX image encoder, CLIP language encoder, and mask decoder in WebGPU. Models are downloaded on demand from the pinned Hugging Face release and remain in browser memory.</p>
+<p class="intro">Experimental still-image pipeline: upload an image, enter a text concept, then run the upstream SAM 3 ONNX image encoder, CLIP language encoder, and mask decoder in WebGPU. Models are loaded on demand from the pinned Hugging Face release. The large image graph is handed to ONNX Runtime by URL to avoid an extra full-size page ArrayBuffer.</p>
 <section class="panel"><h2>1. Prepare an image and prompt</h2>
 <div class="row"><input id="imageFile" type="file" accept="image/*"><input id="prompt" type="text" value="person" maxlength="120" placeholder="e.g. person, dog, red car"></div>
 <div class="row"><button id="loadModels" class="primary">Download and initialize SAM 3 models</button><span id="modelStatus" class="status">Models not loaded</span></div>
-<div class="warning">The FP16 image encoder, language encoder, and decoder are large GPU models. Downloading and initializing them can take several minutes and substantial RAM/VRAM. Run this on a desktop browser with WebGPU. We do not bundle or mirror the weights; Meta's SAM License still applies.</div>
+<div class="warning">The FP16 image encoder, language encoder, and decoder are large GPU models. Loading and initializing them can take several minutes and substantial RAM/VRAM. The image encoder uses direct URL loading and disabled graph optimization to reduce peak session-load memory. Run this on a desktop browser with WebGPU. We do not bundle or mirror the weights; Meta's SAM License still applies.</div>
 </section>
 <section class="panel"><h2>2. Run text-prompt segmentation</h2>
 <p class="muted">The image is resized to 1008×1008 for the encoder. The original image dimensions are used to scale returned boxes and masks back for display.</p>
@@ -76,9 +76,19 @@ log("WebGPU adapter acquired; adapter maxBufferSize "+(adapter.limits.maxBufferS
 initStage="configuring ONNX Runtime WebGPU adapter";if(ort.env.webgpu){ort.env.webgpu.adapter=adapter;ort.env.webgpu.powerPreference="high-performance";log("Pinned ONNX Runtime WebGPU to the inspected high-performance adapter.");}else{log("WARNING: this ONNX Runtime build does not expose env.webgpu; adapter cannot be pinned explicitly.");}
 initStage="loading CLIP tokenizer";tokenizer=await makeTokenizer();
 for(const [key,label] of [["image","SAM 3 FP16 fused image encoder"],["language","SAM 3 FP16 language encoder"],["decoder","SAM 3 FP16 decoder"]]){
-initStage="downloading "+key+" model";const bytes=await fetchBytes(URLS[key],label);
-initStage="creating "+key+" WebGPU session ("+(bytes.byteLength/1048576).toFixed(1)+" MiB)";log("Creating "+key+" WebGPU session; model bytes "+bytes.byteLength+".");
-try{sessions[key]=await ort.InferenceSession.create(bytes,{executionProviders:["webgpu"],graphOptimizationLevel:"all"});}catch(sessionError){log("SESSION CREATE FAILED ["+key+"]: "+describeError(sessionError));throw sessionError;}
+let modelSource,sessionOptions={executionProviders:["webgpu"],graphOptimizationLevel:"all"};
+if(key==="image"){
+// Let ORT fetch the large graph directly instead of first materializing a second 886 MiB ArrayBuffer in page JS.
+initStage="creating image WebGPU session from remote model URL";
+modelSource=URLS.image;
+sessionOptions.graphOptimizationLevel="disabled";
+log("Creating image WebGPU session from remote URL; bypassing the extra page-level model ArrayBuffer. Graph optimization disabled to reduce session-load peak memory.");
+}else{
+initStage="downloading "+key+" model";modelSource=await fetchBytes(URLS[key],label);
+initStage="creating "+key+" WebGPU session ("+(modelSource.byteLength/1048576).toFixed(1)+" MiB)";
+log("Creating "+key+" WebGPU session; model bytes "+modelSource.byteLength+".");
+}
+try{sessions[key]=await ort.InferenceSession.create(modelSource,sessionOptions);}catch(sessionError){log("SESSION CREATE FAILED ["+key+"]: "+describeError(sessionError));throw sessionError;}
 log(label+" session created. Inputs: "+sessions[key].inputNames.join(", ")+" · Outputs: "+sessions[key].outputNames.join(", "));
 card();
 }
