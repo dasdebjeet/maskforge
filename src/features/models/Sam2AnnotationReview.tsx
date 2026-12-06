@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { CircleMinus, CirclePlus, Scan, X, RotateCcw, CircleHelp, Check, Ban } from "lucide-react";
+import { CircleMinus, CirclePlus, Scan, X, RotateCcw, CircleHelp, Check } from "lucide-react";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
@@ -168,7 +168,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     {embedded && open && !isSam3Selected && <canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e => e.preventDefault()} className="ai-shared-canvas" style={{ pointerEvents: phase === "ready" && encoded && promptEnabled ? "auto" : "none" }} aria-label={`${activeModel.name} prompt layer`} />}
     {!embedded && <div className="ai-review-entry"><button className="studio-tool-button" onClick={() => setOpen(v => !v)} aria-expanded={open}>✦ {open ? "Close AI assist" : "AI assist · SAM 2.1"}</button></div>}
     {open && <section ref={panelRef} role={embedded ? "region" : "dialog"} aria-label={`${isYolo11Selected ? "YOLO11 Seg" : isYoloSelected ? "YOLO26 Seg" : activeModel.name} assisted annotation`} className={embedded ? "ai-floating-toolkit" : undefined} style={{ ...panel, margin: embedded ? 0 : "10px 0", display: "grid", gap: 12, minWidth: 0, overflowY: "auto", ...(embedded ? { transform: `translate(${panelOffset.x}px, ${panelOffset.y}px)` } : {}) }}>
-      <div className={embedded ? "ai-toolkit-fixed" : undefined}><header className={embedded ? "ai-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+      <div className={embedded ? "ai-toolkit-fixed" : undefined}><header className={embedded ? "ai-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", alignItems: "center", gap: 8 }}>
         <div className="ai-toolkit-brand"><div><strong>AI ASSIST</strong><small>Single-image segmentation · Local inference</small></div></div>
         <div className="ai-toolkit-head-actions">
           {embedded && <button className="ai-toolkit-help" type="button" onClick={() => setHelpOpen(true)} aria-label="How to use AI Assist" title="How to use AI Assist"><CircleHelp size={16} /></button>}
@@ -179,10 +179,10 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           <CustomDropdown className="ai-model-dropdown" ariaLabel="Segmentation model" value={selectedModelId}
             options={[
               ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: model.descriptor.name + " · Point / Box Prompt · Instance Segmentation" })),
-              { value: "sam3", label: "SAM 3 · Text Prompt · Instance Segmentation" },
-              { value: "yolo-seg", label: "YOLO26n-seg · Object Prompt · Instance Segmentation" },
-              { value: "yoloe-26n-seg", label: "YOLOE-26n-seg · Text Prompt · Instance Segmentation" },
-              { value: "yolo11n-seg", label: "YOLO11n-seg · Object Prompt · Instance Segmentation" },
+              { value: "sam3", label: "SAM 3 · Text Prompt · Instance Seg." },
+              { value: "yolo-seg", label: "YOLO26n-seg · Object Prompt · Instance Seg." },
+              { value: "yoloe-26n-seg", label: "YOLOE-26n-seg · Text Prompt · Instance Seg." },
+              { value: "yolo11n-seg", label: "YOLO11n-seg · Object Prompt · Instance Seg." },
             ]}
             onChange={value => {
               const nextProvider = getInteractiveModelProvider(value);
