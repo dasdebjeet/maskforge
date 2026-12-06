@@ -220,7 +220,7 @@ async function segment(id: number, prompt: string, width: number, height: number
     const boxOffset = index * 4;
     const raw = Array.from(boxes.slice(boxOffset, boxOffset + 4)).map(Number);
     const box = raw.length === 4 && raw.every(Number.isFinite)
-      ? { x: Math.max(0, (raw[0] - raw[2] / 2) * width), y: Math.max(0, (raw[1] - raw[3] / 2) * height), width: raw[2] * width, height: raw[3] * height }
+      ? { x: Math.max(0, raw[0] * width), y: Math.max(0, raw[1] * height), width: raw[2] * width, height: raw[3] * height }
       : null;
     candidates.push({ mask, score, box });
   }
