@@ -5827,3 +5827,95 @@ body {
 }
 .sam2-yolo-prompt-results .is-supported { color: #8fcea7; }
 .sam2-yolo-prompt-results .is-unsupported { color: #e5a36f; }
+
+
+/* YOLOE supported-class browser */
+.sam2-yolo-prompt-title-row,.sam2-yolo-class-browser-head,.sam2-yolo-class-browser-foot {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.sam2-yolo-prompt-title-row > span,.sam2-yolo-class-browser-head > span {
+  color:#a9b5bd;
+  font:8px var(--mono);
+  letter-spacing:.5px;
+}
+.sam2-yolo-class-browser {
+  display:grid;
+  gap:8px;
+  padding:9px;
+  border:1px solid #35434d;
+  border-radius:7px;
+  background:#131b22;
+}
+.sam2-yolo-class-browser-head > label {
+  color:#aebbc3;
+  font:8px var(--mono);
+  letter-spacing:.8px;
+}
+.sam2-yolo-class-search {
+  width:100%;
+  min-width:0;
+  min-height:34px;
+  padding:7px 9px;
+  border:1px solid #3c4a55;
+  border-radius:6px;
+  color:#e6edf1;
+  background:#1a252e;
+  font:10px var(--mono);
+}
+.sam2-yolo-class-search::placeholder { color:#778792; }
+.sam2-yolo-class-list {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
+  max-height:190px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding-right:2px;
+  scrollbar-width:thin;
+  scrollbar-color:#53616b transparent;
+}
+.sam2-yolo-class-option {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:5px;
+  min-width:0;
+  min-height:30px;
+  padding:6px 7px;
+  border:1px solid #34434d;
+  border-radius:5px;
+  color:#c4cfd6;
+  background:#202c35;
+  text-align:left;
+  font-size:9px;
+}
+.sam2-yolo-class-option > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sam2-yolo-class-option:hover:not(:disabled) { border-color:#8b6855; background:#2b353d; }
+.sam2-yolo-class-option.is-selected {
+  border-color:#a9785d;
+  color:#fff0e8;
+  background:#49352c;
+}
+.sam2-yolo-class-check { flex:0 0 auto; color:#d9a181; font:11px var(--mono); }
+.sam2-yolo-class-empty { grid-column:1/-1; padding:12px 5px; color:#8998a2; font-size:9px; text-align:center; }
+.sam2-yolo-class-browser-foot { align-items:flex-start; }
+.sam2-yolo-class-browser-foot > span { color:#82919b; font-size:8px; line-height:1.45; }
+.sam2-yolo-class-browser-foot > button {
+  flex:0 0 auto;
+  padding:3px 0;
+  border:0;
+  color:#d49b7b;
+  background:transparent;
+  font-size:8px;
+}
+.sam2-yolo-class-browser-foot > button:disabled { opacity:.4; cursor:not-allowed; }
+.sam2-yolo-class-option:focus-visible,.sam2-yolo-class-search:focus-visible {
+  outline:2px solid #d49b7b;
+  outline-offset:2px;
+}
+@media(max-width:380px) {
+  .sam2-yolo-class-list { grid-template-columns:1fr; max-height:170px; }
+}
