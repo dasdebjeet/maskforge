@@ -104,6 +104,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     adapterRef.current?.segment(clean, size.width, size.height);
   }
   async function reviewCandidate(candidate: Sam3Candidate, index: number, decision: "accepted" | "rejected") {
+    setHoveredCandidate(null);
     if (decision === "rejected") {
       setCandidates(current => current.filter((_, candidateIndex) => candidateIndex !== index));
       setStatus("Detection rejected.");
