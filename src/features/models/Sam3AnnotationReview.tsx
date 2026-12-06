@@ -26,7 +26,8 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const [imageUrl, setImageUrl] = useState("");
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [phase, setPhase] = useState<Phase>("idle");
-  const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);\n  const [encoded, setEncoded] = useState(false);
+  const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
+  const [encoded, setEncoded] = useState(false);
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState("Open AI Assist to initialize SAM 3.");
   const [error, setError] = useState("");
