@@ -1281,3 +1281,26 @@
   .ai-floating-toolkit *::before,
   .ai-floating-toolkit *::after { scroll-behavior:auto !important; transition:none !important; }
 }
+
+
+/* AI Assist model picker: full-width, edge-aligned section with a compact summary. */
+.ai-floating-toolkit .sam2-model-picker {
+  width: 100%;
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  box-sizing: border-box;
+}
+
+.ai-floating-toolkit .sam2-model-availability {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.5;
+}
