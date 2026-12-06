@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
@@ -24,6 +25,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const imageRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [imageUrl, setImageUrl] = useState("");
+  const [canvasHost, setCanvasHost] = useState<HTMLElement | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [phase, setPhase] = useState<Phase>("idle");
   const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
@@ -36,6 +38,11 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const [selectedCandidate, setSelectedCandidate] = useState<number | null>(null);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!embedded || !open) { setCanvasHost(null); return; }
+    setCanvasHost(document.querySelector<HTMLElement>(".studio-viewport"));
+  }, [embedded, open]);
 
   useEffect(() => {
     let cancelled = false;
@@ -148,7 +155,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
 
   return <>
     {embedded && open && imageUrl && <img ref={imageRef} src={imageUrl} alt="" onLoad={event => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} style={{ display: "none" }} />}
-    {embedded && open && <canvas ref={canvasRef} className="sam2-shared-canvas" style={{ pointerEvents: "none" }} aria-label="SAM 3 mask preview" />}
+    {embedded && open && canvasHost && createPortal(<canvas ref={canvasRef} className="sam2-shared-canvas" style={{ pointerEvents: "none" }} aria-label="SAM 3 mask preview" />, canvasHost)}
     <div className="sam3-toolkit">
       <div className="sam2-model-status">
         <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
