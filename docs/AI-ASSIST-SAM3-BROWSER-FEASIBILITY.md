@@ -89,6 +89,19 @@ The prototype is not considered successful merely because a WebGPU session initi
 - [ ] Load time, inference time, memory pressure, and failure modes are recorded.
 - [ ] Existing SAM 2.1 and YOLOE workflows remain unchanged.
 
+## Browser diagnostic page
+
+An isolated, dependency-free diagnostic page is available at `/sam3-prototype.html` (under the configured GitHub Pages base path).
+
+It:
+- checks `navigator.gpu`, requests an adapter/device, and reports selected GPU limits;
+- imports a pinned ONNX Runtime Web package from jsDelivr;
+- optionally lets the user select a locally downloaded ONNX graph and attempts session creation with the WebGPU execution provider;
+- logs graph input/output names and session initialization time;
+- does not upload selected files, bundle model weights, or modify AI Assist.
+
+This is deliberately a runtime/session smoke test only. It does not execute SAM 3 inference, verify SAM 3 graph compatibility, or validate preprocessing/tokenization/postprocessing. The external CDN import requires network access. The page is experimental and must not be treated as a production model feature.
+
 ## Current status
 
 | Area | Status |
@@ -96,7 +109,7 @@ The prototype is not considered successful merely because a WebGPU session initi
 | SAM 3 concept/text segmentation | Candidate |
 | Community ONNX export | Available |
 | Documented WebGPU execution path | Available in upstream Python runner; browser JS path unverified |
-| Windows Chrome + NVIDIA validation | Pending |
+| Diagnostic page implementation | Added at `/sam3-prototype.html`; browser test pending |\n| Windows Chrome + NVIDIA validation | Pending |
 | Browser text tokenizer/preprocessing | Pending |
 | Mask postprocessing/parity | Pending |
 | MaskForge adapter/provider | Not implemented |
