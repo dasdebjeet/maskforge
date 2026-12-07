@@ -313,16 +313,16 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       </svg>, canvasHost)}
     <section className={`sam2-toolkit-section sam2-yolo-section ${isYoloE ? "is-yoloe" : ""}`} aria-label="YOLO segmentation controls">
 
-    <div className="sam2-model-status">
+    <div className="ai-model-status">
       <div className="sam2-section-heading">
         <span className="sam2-toolkit-kicker">MODEL STATUS</span>
-        <span className={`sam2-status-indicator ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`} aria-hidden="true" />
+        <span className={`ai-model-status-indicator ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`} aria-hidden="true" />
         <span className={`sam2-section-meta ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`}>{error ? "ERROR" : running ? "RUNNING" : modelReady ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
       </div>
-      <div className={`sam2-status-card ${error ? "sam2-phase-error" : running ? "sam2-phase-decoding" : modelReady ? "sam2-phase-ready" : "sam2-phase-idle"}`} role="status">
-        <div className="sam2-status-content">
-          <div className="sam2-status-message">{status}</div>
-          <div className="sam2-status-metrics">
+      <div className={`ai-model-status-card ${error ? "sam2-phase-error" : running ? "sam2-phase-decoding" : modelReady ? "sam2-phase-ready" : "sam2-phase-idle"}`} role="status">
+        <div className="ai-model-status-content">
+          <div className="ai-model-status-message">{status}</div>
+          <div className="ai-model-status-metrics">
             <span><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></span>
             <span><small>IMAGE INPUT</small><strong>{modelInputSize ? `${modelInputSize.width} × ${modelInputSize.height}` : "—"}</strong></span>
             <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
@@ -331,8 +331,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
           {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
         </div>
       </div>
-      {running && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
-      {error && <div className="sam2-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
+      {running && <div className="ai-toolkit-loading-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
+      {error && <div className="ai-model-status-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
       <AiAssistDiagnostics />
     </div>
 
