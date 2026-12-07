@@ -64,8 +64,12 @@
     },
     "sam3": {
       "version": "v0.7.0",
-      "source": "github-release",
+      "source": "huggingface-cors",
       "runtime": "onnx-webgpu",
+      "assetMirror": {
+        "tag": "sam3-onnx-v0.7.0",
+        "url": "https://github.com/dasdebjeet/maskforge/releases/tag/sam3-onnx-v0.7.0"
+      },
       "release": {
         "tag": "sam3-onnx-v0.7.0",
         "url": "https://github.com/dasdebjeet/maskforge/releases/tag/sam3-onnx-v0.7.0"
