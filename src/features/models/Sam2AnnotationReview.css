@@ -1306,9 +1306,10 @@
 }
 
 
-/* Keep the interactive model loading status directly beneath the toolkit heading. */
-.ai-toolkit-fixed > .sam2-model-status {
+/* Model status sits at the start of the scrollable main workspace, above model selection. */
+.ai-toolkit-scroll > .sam2-model-status {
   width: 100%;
   min-width: 0;
-  margin: 10px 0 0;
+  margin: 0 !important;
+  padding: 0 !important;
 }
