@@ -107,10 +107,7 @@ export function StandaloneAnnotate() {
       height: item.height, createdAt: item.createdAt, workflowStatus: item.workflowStatus,
       workflowUpdatedAt: item.workflowUpdatedAt, thumbnailUrl: URL.createObjectURL(item.thumbnail),
     }));
-    setImages(current => {
-      current.forEach(image => URL.revokeObjectURL(image.thumbnailUrl));
-      return nextImages;
-    });
+    setImages(nextImages);
   }, []);
 
   useEffect(() => {
@@ -166,7 +163,7 @@ export function StandaloneAnnotate() {
 
   useEffect(() => {
     const syncRoute = () => {
-      const imageId = readImageRoute();
+      const imageId = new URLSearchParams(window.location.search).get("image") ?? "";
       if (!imageId) { setActiveImage(null); return; }
       const image = images.find(item => item.id === imageId);
       if (image) setActiveImage(image);
