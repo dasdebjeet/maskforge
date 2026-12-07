@@ -175,6 +175,20 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           <button className="sam2-toolkit-close" onClick={() => setOpen(false)} aria-label="Close AI Assist"><X size={16} /></button>
         </div>
       </header>
+      {embedded && !isSam3Selected && !isBatchModelSelected && (
+        <div className="sam2-model-status">
+          <div className="sam2-section-heading">
+            <span className="sam2-toolkit-kicker">MODEL STATUS</span>
+            <span className={`sam2-section-meta sam2-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
+          </div>
+          <div className="sam2-toolkit-runtime" role="status">
+            <span>{status}</span>
+            <span className="sam2-toolkit-runtime-meta">Encoding {encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`} · Inference {inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`} · Score {score === null ? "—" : score.toFixed(3)}</span>
+            {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
+          </div>
+          {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
+        </div>
+      )}
       {embedded && helpOpen && <div className="sam2-help-overlay" role="dialog" aria-modal="true" aria-labelledby="sam2-help-title">
         <div className="sam2-help-panel">
           <div className="sam2-help-heading">
@@ -248,18 +262,6 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       </div>
       {embedded && <div className="ai-toolkit-scroll">
         {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded canvasRect={canvasRect} viewport={viewport} /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" canvasRect={canvasRect} viewport={viewport} /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" canvasRect={canvasRect} viewport={viewport} /> : <>
-        <div className="sam2-model-status">
-          <div className="sam2-section-heading">
-            <span className="sam2-toolkit-kicker">MODEL STATUS</span>
-            <span className={`sam2-section-meta sam2-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
-          </div>
-          <div className="sam2-toolkit-runtime" role="status">
-            <span>{status}</span>
-            <span className="sam2-toolkit-runtime-meta">Encoding {encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`} · Inference {inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`} · Score {score === null ? "—" : score.toFixed(3)}</span>
-            {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
-          </div>
-          {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
-        </div>
         <AiAssistDiagnostics />
         <div className="sam2-toolkit-section sam2-prompt-section">
           <div className="sam2-section-heading">
