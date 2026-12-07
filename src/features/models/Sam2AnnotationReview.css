@@ -1388,3 +1388,209 @@
 @media(prefers-reduced-motion:reduce) {
   .ai-toolkit-scroll > .ai-toolkit-loading-progress.is-indeterminate > span { animation:none; }
 }
+
+
+
+/* YOLOE text prompt browser: dedicated, compact class-selection interface. */
+.ai-floating-toolkit .sam2-yolo-section.is-yoloe .sam2-yolo-prompt-controls {
+  display:grid;
+  gap:10px;
+  min-width:0;
+  padding:12px;
+  border:1px solid #3b4651;
+  border-radius:8px;
+  background:#1a2027;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-prompt-title-row,
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  min-width:0;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-prompt-title-row label,
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser-head label {
+  color:#c2c9cf;
+  font:600 9px/1.3 var(--ai-font-mono);
+  letter-spacing:.75px;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-prompt-title-row > span,
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser-head > span {
+  flex:0 0 auto;
+  padding:4px 7px;
+  border:1px solid #414b56;
+  border-radius:4px;
+  color:#b8c1c9;
+  background:#242c34;
+  font:8px/1.2 var(--ai-font-mono);
+  white-space:nowrap;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-prompt-input {
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:42px;
+  padding:10px 11px;
+  border:1px solid #46515d;
+  border-radius:6px;
+  outline:none;
+  color:#f0eee8;
+  background:#12181e;
+  font:11px/1.4 var(--ai-font-sans);
+  transition:border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-prompt-input::placeholder,
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-search::placeholder { color:#7f8993; }
+.ai-floating-toolkit .is-yoloe .sam2-yolo-prompt-input:focus,
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-search:focus {
+  border-color:#bd7956;
+  background:#171e25;
+  box-shadow:0 0 0 2px #ff70481a;
+}
+.ai-floating-toolkit .is-yoloe #sam2-yolo-prompt-help {
+  margin:-4px 0 0;
+  color:#929da7;
+  font:9px/1.5 var(--ai-font-sans);
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser {
+  display:grid;
+  gap:9px;
+  min-width:0;
+  padding:10px;
+  border:1px solid #343e48;
+  border-radius:6px;
+  background:#151b21;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-search {
+  display:block;
+  width:100%;
+  min-width:0;
+  min-height:35px;
+  padding:7px 9px;
+  border:1px solid #3c4651;
+  border-radius:5px;
+  outline:none;
+  color:#e6e8e8;
+  background:#1c232b;
+  font:10px var(--ai-font-sans);
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-list {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:5px;
+  max-height:178px;
+  min-width:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+  padding:1px 4px 1px 1px;
+  scrollbar-width:thin;
+  scrollbar-color:#56616c #202830;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-list::-webkit-scrollbar { width:6px; }
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-list::-webkit-scrollbar-track { background:#202830; }
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-list::-webkit-scrollbar-thumb { border-radius:6px; background:#56616c; }
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-option {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:5px;
+  min-width:0;
+  min-height:30px;
+  padding:5px 7px;
+  border:1px solid #343e48;
+  border-radius:5px;
+  color:#c3cbd1;
+  background:#202730;
+  text-align:left;
+  font:9px/1.25 var(--ai-font-sans);
+  cursor:pointer;
+  transition:border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-option > span:first-child {
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-option:hover:not(:disabled) {
+  border-color:#80634f;
+  color:#f0eee8;
+  background:#292c2d;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-option.is-selected {
+  border-color:#a86e50;
+  color:#fff0e8;
+  background:#382b25;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-check {
+  flex:0 0 auto;
+  color:#9da8b0;
+  font:11px/1 var(--ai-font-mono);
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-option.is-selected .sam2-yolo-class-check { color:#ff9a78; }
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-option:disabled { opacity:.45; cursor:not-allowed; }
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-empty {
+  grid-column:1 / -1;
+  padding:12px 6px;
+  color:#929da7;
+  text-align:center;
+  font:9px var(--ai-font-sans);
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser-foot {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  min-width:0;
+  padding-top:8px;
+  border-top:1px solid #303943;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser-foot > span {
+  min-width:0;
+  color:#8f9aa4;
+  font:8px/1.4 var(--ai-font-sans);
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser-foot button {
+  flex:0 0 auto;
+  min-height:26px;
+  padding:4px 7px;
+  border:1px solid #414b56;
+  border-radius:4px;
+  color:#c5cbd0;
+  background:#252d35;
+  font:9px var(--ai-font-sans);
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser-foot button:hover:not(:disabled) {
+  border-color:#8c644e;
+  color:#fff0e8;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser-foot button:disabled { opacity:.4; cursor:not-allowed; }
+.ai-floating-toolkit .is-yoloe .sam2-yolo-prompt-results {
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+  min-width:0;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-prompt-results > span {
+  display:inline-flex;
+  min-width:0;
+  padding:5px 7px;
+  border:1px solid #3c5145;
+  border-radius:4px;
+  color:#b8d0be;
+  background:#202c25;
+  font:8px/1.4 var(--ai-font-sans);
+  overflow-wrap:anywhere;
+}
+.ai-floating-toolkit .is-yoloe .sam2-yolo-prompt-results > span.is-unsupported {
+  border-color:#65433e;
+  color:#e1aaa0;
+  background:#2d2222;
+}
+@media(max-width:390px) {
+  .ai-floating-toolkit .is-yoloe .sam2-yolo-prompt-controls { padding:10px; }
+  .ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser { padding:8px; }
+  .ai-floating-toolkit .is-yoloe .sam2-yolo-class-list { grid-template-columns:minmax(0,1fr); max-height:164px; }
+  .ai-floating-toolkit .is-yoloe .sam2-yolo-class-browser-foot { align-items:flex-start; }
+}
