@@ -23,36 +23,55 @@
 }
 .ai-toolkit-drag-handle {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   top: 4px;
   left: 50%;
   display: grid;
-  grid-template-columns: repeat(3, 3px);
-  grid-template-rows: repeat(2, 3px);
-  place-content: center;
-  gap: 3px 4px;
+  place-items: center;
+  box-sizing: border-box;
   width: 34px;
-  height: 13px;
+  height: 14px;
+  min-width: 34px;
+  min-height: 14px;
+  margin: 0;
   padding: 0;
   transform: translateX(-50%);
   border: 0;
   border-radius: 3px;
+  outline: none;
   background: transparent;
+  box-shadow: none;
+  color: #77818a;
   cursor: grab;
   touch-action: none;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background-color 120ms ease, color 120ms ease;
 }
-.ai-toolkit-drag-handle span {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #77818a;
-  transition: background 120ms ease;
+.ai-toolkit-drag-handle:hover {
+  transform: translateX(-50%);
+  border: 0;
+  background: #ffffff08;
+  color: var(--orange);
+  box-shadow: none;
 }
-.ai-toolkit-drag-handle:hover span { background: var(--orange); }
-.ai-toolkit-drag-handle:active { cursor: grabbing; }
+.ai-toolkit-drag-handle:active {
+  transform: translateX(-50%);
+  cursor: grabbing;
+}
 .ai-toolkit-drag-handle:focus-visible {
+  transform: translateX(-50%);
   outline: 1px solid var(--orange);
   outline-offset: 2px;
+}
+.ai-toolkit-drag-icon {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 12px;
+  overflow: visible;
+  fill: currentColor;
+  pointer-events: none;
 }
 .sam2-toolkit-brand { display:flex; align-items:center; gap:10px; }
 .sam2-toolkit-brand-icon {
