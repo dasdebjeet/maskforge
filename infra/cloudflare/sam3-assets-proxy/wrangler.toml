@@ -1,6 +1,0 @@
-name = "maskforge-sam3-assets"
-main = "src/index.ts"
-compatibility_date = "2026-12-07"
-
-[vars]
-ALLOWED_ORIGINS = "https://dasdebjeet.github.io,http://localhost:5173"
