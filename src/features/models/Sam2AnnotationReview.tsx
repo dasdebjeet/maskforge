@@ -227,9 +227,9 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         </aside>
       </div>}
 
+      {embedded && sharedPreparation.active && <div className={`ai-toolkit-loading-progress ${sharedPreparation.progress === null ? "is-indeterminate" : ""}`} role="progressbar" aria-label="Loading selected model" aria-valuemin={0} aria-valuemax={100} {...(sharedPreparation.progress === null ? {} : { "aria-valuenow": sharedPreparation.progress })}><span style={{ width: sharedPreparation.progress === null ? "32%" : sharedPreparation.progress + "%" }} /></div>}
       </div>
       {embedded && <div className="ai-toolkit-scroll">
-      {sharedPreparation.active && <div className={`sam2-toolkit-progress ai-toolkit-loading-progress ${sharedPreparation.progress === null ? "is-indeterminate" : ""}`} role="progressbar" aria-label="Loading selected model" aria-valuemin={0} aria-valuemax={100} {...(sharedPreparation.progress === null ? {} : { "aria-valuenow": sharedPreparation.progress })} style={{ width: "100%", margin: 0, padding: 0 }}><span style={{ width: sharedPreparation.progress === null ? "32%" : sharedPreparation.progress + "%" }} /></div>}
       {embedded && <div className="sam2-model-picker" aria-label="AI Assist model selection">
         <div className="sam2-section-heading">
           <span className="sam2-toolkit-kicker">SEGMENTATION MODEL</span>
@@ -256,16 +256,16 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <p className="sam2-model-availability">{isSam3Selected ? "SAM 3 open-vocabulary text-prompt instance segmentation. Runs in the browser with WebGPU; large model files are cached when browser storage permits, and model sessions are reused while this page remains open." : isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
       </div>}
       {embedded && !isSam3Selected && !isBatchModelSelected && (
-        <div className="sam2-model-status">
+        <div className="ai-model-status">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">MODEL STATUS</span>
-            <span className={`sam2-status-indicator sam2-phase-${phase}`} aria-hidden="true" />
+            <span className={`ai-model-status-indicator sam2-phase-${phase}`} aria-hidden="true" />
             <span className={`sam2-section-meta sam2-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
           </div>
-          <div className={`sam2-status-card sam2-phase-${phase}`} role="status">
-            <div className="sam2-status-content">
-              <div className="sam2-status-message">{status}</div>
-              <div className="sam2-status-metrics">
+          <div className={`ai-model-status-card sam2-phase-${phase}`} role="status">
+            <div className="ai-model-status-content">
+              <div className="ai-model-status-message">{status}</div>
+              <div className="ai-model-status-metrics">
                 <span><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></span>
                 <span><small>IMAGE INPUT</small><strong>{size.width ? `${size.width} × ${size.height}` : "—"}</strong></span>
                 <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
@@ -306,7 +306,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           <button className="primary" onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}>{busy ? "Accepting…" : "Accept mask"}</button>
           <button onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}>Reject</button>
         </div>
-        {error && <div role="alert" className="sam2-model-error">{error}</div>}
+        {error && <div role="alert" className="ai-model-status-error">{error}</div>}
         <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The generated mask appears on the image as soon as each prompt finishes. Add positive or negative points, or draw a box, to refine it before accepting or rejecting.</div>
       </>}
       </div>}
