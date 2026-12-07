@@ -6,7 +6,7 @@ import {
 import { AnnotationCanvas } from "../annotation/AnnotationCanvas";
 import {
   deleteImageData, getAnnotation, getDatasets, getImageWorkflow, getImages, getProjects,
-  saveDataset, saveProject,
+  saveDataset, saveProject, updateImageWorkflow,
 } from "../../storage/database";
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "../datasets/imageIngestion";
 import type { DatasetRecord, ImportedImage, RejectedFile, StoredAnnotationRecord } from "../datasets/types";
@@ -17,6 +17,8 @@ const ROUTE_STORAGE_KEY = "maskforge.annotation-route.v1";
 type ImageStatus = "unannotated" | "in-progress" | "annotated" | "needs-review";
 type SortMode = "recent" | "oldest" | "name" | "largest";
 type LibraryView = "grid" | "list";
+type StatusTrackingMode = "automatic" | "manual";
+const STATUS_MODE_KEY = "maskforge.annotate-status-mode.v1";
 
 function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -86,6 +88,11 @@ export function StandaloneAnnotate() {
   const [activeImage, setActiveImage] = useState<ImportedImage | null>(null);
   const [dataset, setDataset] = useState<DatasetRecord | null>(null);
   const [statuses, setStatuses] = useState<Record<string, ImageStatus>>({});
+  const [trackingMode, setTrackingMode] = useState<StatusTrackingMode>(() => {
+    try { return window.localStorage.getItem(STATUS_MODE_KEY) === "manual" ? "manual" : "automatic"; }
+    catch { return "automatic"; }
+  });
+  const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortMode>("recent");
   const [sortOpen, setSortOpen] = useState(false);
@@ -162,24 +169,44 @@ export function StandaloneAnnotate() {
     };
   }, [sortOpen]);
 
+  const refreshStatuses = useCallback(async () => {
+    if (!images.length) { setStatuses({}); return; }
+    const entries = await Promise.all(images.map(async image => {
+      const annotation = await getAnnotation(image.id, QUICK_PROJECT_ID);
+      if (trackingMode === "automatic") {
+        return [image.id, hasSavedAnnotations(annotation) ? "in-progress" : "unannotated"] as const;
+      }
+      const [workflow] = await Promise.all([getImageWorkflow(image.id, QUICK_PROJECT_ID)]);
+      const explicit = workflow ?? image.workflowStatus;
+      return [image.id, explicit ?? (hasSavedAnnotations(annotation) ? "in-progress" : "unannotated")] as const;
+    }));
+    setStatuses(Object.fromEntries(entries));
+  }, [images, trackingMode]);
+
   useEffect(() => {
     let cancelled = false;
-    if (!images.length) { setStatuses({}); return; }
-    void Promise.all(images.map(async image => {
-      const [annotation, workflow] = await Promise.all([
-        getAnnotation(image.id, QUICK_PROJECT_ID),
-        getImageWorkflow(image.id, QUICK_PROJECT_ID),
-      ]);
-      const explicit = workflow ?? image.workflowStatus;
-      const status: ImageStatus = explicit ?? (hasSavedAnnotations(annotation) ? "in-progress" : "unannotated");
-      return [image.id, status] as const;
-    })).then(entries => {
-      if (!cancelled) setStatuses(Object.fromEntries(entries));
-    }).catch(error => {
+    void refreshStatuses().catch(error => {
       if (!cancelled) setNotice(error instanceof Error ? error.message : "Could not load annotation status.");
     });
     return () => { cancelled = true; };
-  }, [images]);
+  }, [refreshStatuses]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(STATUS_MODE_KEY, trackingMode); } catch { /* Keep this session's preference. */ }
+  }, [trackingMode]);
+
+  async function changeImageStatus(imageId: string, status: ImageStatus) {
+    if (trackingMode !== "manual" || updatingStatus) return;
+    setUpdatingStatus(imageId);
+    try {
+      await updateImageWorkflow(imageId, status, QUICK_PROJECT_ID);
+      setStatuses(current => ({ ...current, [imageId]: status }));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not update image status.");
+    } finally {
+      setUpdatingStatus(null);
+    }
+  }
 
   useEffect(() => {
     const syncRoute = () => {
@@ -272,6 +299,7 @@ export function StandaloneAnnotate() {
   function closeEditor() {
     writeImageRoute(null, true);
     setActiveImage(null);
+    void refreshStatuses().catch(error => setNotice(error instanceof Error ? error.message : "Could not refresh image statuses."));
   }
 
   if (activeImage) {
@@ -347,6 +375,7 @@ export function StandaloneAnnotate() {
           </div>
         </div>
 
+        <div className="standalone-status-controls"><div><strong>Status tracking</strong><span>{trackingMode === "automatic" ? "Based on saved annotation data" : "Set each image status yourself"}</span></div><div className="standalone-status-mode" role="group" aria-label="Status tracking mode"><button type="button" className={trackingMode === "automatic" ? "is-active" : ""} aria-pressed={trackingMode === "automatic"} onClick={() => setTrackingMode("automatic")}> <Check size={12}/> Automatic</button><button type="button" className={trackingMode === "manual" ? "is-active" : ""} aria-pressed={trackingMode === "manual"} onClick={() => setTrackingMode("manual")}>Manual</button></div></div>
         <div className="standalone-library-stats" aria-label="Image library statistics">
           <div className="standalone-library-stat"><span>Total images</span><strong>{images.length}</strong></div>
           <div className="standalone-library-stat status-annotated"><span>Annotated</span><strong>{statusCounts.annotated}</strong></div>
@@ -368,7 +397,7 @@ export function StandaloneAnnotate() {
                   <label className="standalone-image-select" title={`Select ${image.name}`}><input type="checkbox" checked={selected.includes(image.id)} onChange={() => setSelected(current => current.includes(image.id) ? current.filter(id => id !== image.id) : [...current, image.id])} aria-label={`Select ${image.name}`}/><span><Check size={12}/></span></label>
                   <button className="standalone-image-delete" type="button" onClick={() => { setSelected([image.id]); setConfirmDelete(true); }} aria-label={`Delete ${image.name}`} title="Delete image"><Trash2 size={14}/></button>
                 </div>
-                <div className="standalone-library-card-info"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} · {formatBytes(image.size)}</span><div className="standalone-library-card-footer"><span className={`standalone-image-status status-${imageStatus}`}><i/>{statusLabel[imageStatus]}</span><span>{new Date(image.createdAt).toLocaleDateString()}</span></div></div>
+                <div className="standalone-library-card-info"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} · {formatBytes(image.size)}</span><div className="standalone-library-card-footer">{trackingMode === "manual" ? <label className="standalone-status-select-label"><span className={`standalone-image-status status-${imageStatus}`}><i/>{statusLabel[imageStatus]}</span><select aria-label={`Set status for ${image.name}`} value={imageStatus} disabled={updatingStatus === image.id} onChange={event => void changeImageStatus(image.id, event.target.value as ImageStatus)}>{(["unannotated", "in-progress", "annotated", "needs-review"] as ImageStatus[]).map(status => <option key={status} value={status}>{statusLabel[status]}</option>)}</select></label> : <span className={`standalone-image-status status-${imageStatus}`}><i/>{statusLabel[imageStatus]}</span>}<span>{new Date(image.createdAt).toLocaleDateString()}</span></div></div>
               </article>;
             })}</div>
           </> : <div className="standalone-library-empty"><FileImage size={27}/><strong>{images.length ? "No images match your search" : "Your image library is empty"}</strong><span>{images.length ? "Try another filename." : "Drop images anywhere on this page, or browse your device to add the first ones."}</span>{!images.length && <button className="create-button" onClick={() => fileRef.current?.click()} disabled={!isReady}><ImagePlus size={14}/>Choose images</button>}</div>}
