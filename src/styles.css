@@ -315,7 +315,7 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 .studio-image-nav-button { min-width: 54px; height: 27px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 7px; border: 1px solid transparent; border-radius: 3px; color: #a9adb4; background: transparent; font: 8px var(--mono); letter-spacing: .35px; transition: color .14s, background .14s, border-color .14s; }
 .studio-image-nav-button:not(:disabled):hover { color: var(--orange); border-color: #594238; background: #292522; }
 .studio-image-nav-button:disabled { color: #50555d; cursor: not-allowed; opacity: .45; }
-.studio-image-position { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 48px; height: 27px; padding: 0 7px; border: 0; background: transparent; color: #d0cbc2; font: 9px var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .3px; white-space: nowrap; }
+.studio-image-position { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 48px; height: 27px; padding: 0 7px; border: 0; background: transparent; color: #858b94; font: 9px var(--mono); font-variant-numeric: tabular-nums; letter-spacing: .3px; white-space: nowrap; }
 .studio-image-position > span { color: #626a74; }
 .studio-back { display: inline-flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid #3b4048; border-radius: 4px; color: #c8c4bc; background: #202329; font-size: 10px; }
 .studio-back:hover, .studio-zoom-controls button:hover { border-color: #705344; color: var(--orange); }
