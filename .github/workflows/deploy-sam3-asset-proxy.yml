@@ -1,6 +1,11 @@
 name: Deploy SAM 3 Asset Proxy
 
 on:
+  push:
+    branches: [development]
+    paths:
+      - 'infra/cloudflare/sam3-assets-proxy/**'
+      - '.github/workflows/deploy-sam3-asset-proxy.yml'
   workflow_dispatch:
 
 permissions:
@@ -26,10 +31,6 @@ jobs:
         with:
           node-version: 24
 
-      - name: Install Worker dependencies
-        working-directory: infra/cloudflare/sam3-assets-proxy
-        run: npm install --no-save wrangler
-
       - name: Deploy Worker
         id: deploy
         working-directory: infra/cloudflare/sam3-assets-proxy
@@ -43,7 +44,7 @@ jobs:
             echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository Actions secrets."
             exit 1
           fi
-          output="$(npx wrangler deploy 2>&1)" || { printf '%s\n' "$output"; exit 1; }
+          output="$(npx --yes wrangler@4 deploy 2>&1)" || { printf '%s\n' "$output"; exit 1; }
           printf '%s\n' "$output"
           worker_url="$(printf '%s\n' "$output" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | tail -n 1)"
           if [[ -z "$worker_url" ]]; then
