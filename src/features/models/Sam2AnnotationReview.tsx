@@ -13,7 +13,8 @@ import { logAiAssist } from "./aiAssistLogger";
 import { AiAssistDiagnostics } from "./AiAssistDiagnostics";
 
 type CanvasRect = { x: number; y: number; scale: number };
-type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
+type PromptHistoryHandlers = { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
+type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; onPromptHistoryHandlers?: (handlers: PromptHistoryHandlers | null) => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
 type Phase = "idle" | "loading" | "encoding" | "ready" | "decoding" | "error";
@@ -24,7 +25,7 @@ const DEFAULT_INTERACTIVE_MODEL_ID = sam21InteractiveProvider.descriptor.id;
 const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
 const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
 
-export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, canvasRect, viewport, promptEnabled = true }: Props) {
+export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, onPromptHistoryHandlers, canvasRect, viewport, promptEnabled = true }: Props) {
   const [selectedModelId, setSelectedModelId] = useState(DEFAULT_INTERACTIVE_MODEL_ID);
   const activeProvider = getInteractiveModelProvider(selectedModelId) ?? sam21InteractiveProvider;
   const activeModel = activeProvider.descriptor;
@@ -118,6 +119,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [status, setStatus] = useState("Open AI Assist to load " + activeModel.name + ".");
   const [error, setError] = useState("");
   const [points, setPoints] = useState<PromptPoint[]>([]);
+  const promptUndoRef = useRef<PromptPoint[][]>([]);
+  const promptRedoRef = useRef<PromptPoint[][]>([]);
   const [box, setBox] = useState<PromptBox | null>(null);
   const [mode, setMode] = useState<"positive" | "negative" | "box">("positive");
   const [mask, setMask] = useState<Uint8Array | null>(null);
@@ -203,9 +206,38 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
     if (phase !== "ready" || !encoded || !size.width) return; const p = coordinates(event);
     if (mode === "box" && promptCapabilities.boundingBox && dragStart.current) { const s = dragStart.current; dragStart.current = null; const b = { x1: Math.min(s.x, p.x), y1: Math.min(s.y, p.y), x2: Math.max(s.x, p.x), y2: Math.max(s.y, p.y) }; if (b.x2 - b.x1 > 4 && b.y2 - b.y1 > 4) decode(points, b); return; }
-    if (mode !== "box" && ((mode === "positive" && promptCapabilities.positivePoint) || (mode === "negative" && promptCapabilities.negativePoint))) decode([...points, { ...p, label: mode === "negative" || event.button === 2 ? 0 : 1 }], box);
+    if (mode !== "box" && ((mode === "positive" && promptCapabilities.positivePoint) || (mode === "negative" && promptCapabilities.negativePoint))) addPoint({ ...p, label: mode === "negative" || event.button === 2 ? 0 : 1 });
   }
-  function clearPrompts() { logAiAssist(activeModel.name, "prompts-cleared", { pointCount: points.length, hasBox: Boolean(box) }, "debug"); setPoints([]); setBox(null); setMask(null); setScore(null); setStatus("Prompts cleared."); }
+  function publishPromptHistory() {
+    onPromptHistoryHandlers?.({ canUndo: promptUndoRef.current.length > 0, canRedo: promptRedoRef.current.length > 0, undo: undoPrompt, redo: redoPrompt });
+  }
+  function addPoint(point: PromptPoint) {
+    promptUndoRef.current.push(points.map(item => ({ ...item })));
+    promptRedoRef.current = [];
+    decode([...points, point], box);
+    publishPromptHistory();
+  }
+  function undoPrompt() {
+    const previous = promptUndoRef.current.pop();
+    if (!previous) return;
+    promptRedoRef.current.push(points.map(item => ({ ...item })));
+    decode(previous, box);
+    publishPromptHistory();
+  }
+  function redoPrompt() {
+    const next = promptRedoRef.current.pop();
+    if (!next) return;
+    promptUndoRef.current.push(points.map(item => ({ ...item })));
+    decode(next, box);
+    publishPromptHistory();
+  }
+  useEffect(() => { publishPromptHistory(); }, [points, onPromptHistoryHandlers]);
+  useEffect(() => {
+    promptUndoRef.current = [];
+    promptRedoRef.current = [];
+    publishPromptHistory();
+  }, [selectedModelId, image.id]);
+  function clearPrompts() { logAiAssist(activeModel.name, "prompts-cleared", { pointCount: points.length, hasBox: Boolean(box) }, "debug"); promptUndoRef.current = []; promptRedoRef.current = []; setPoints([]); setBox(null); setMask(null); setScore(null); setStatus("Prompts cleared."); publishPromptHistory(); }
   async function reviewCurrentMask(decision: "accepted" | "rejected") {
     if (!mask || mask.length !== size.width * size.height) return;
     if (decision === "rejected") { logAiAssist(activeModel.name, "mask-rejected", { score }); setMask(null); setScore(null); setStatus("Mask rejected."); return; }
@@ -288,7 +320,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         </div>
         <CustomDropdown className="ai-model-dropdown" ariaLabel="Segmentation model" value={selectedModelId}
           options={[
-            ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: "SAM 2.1 Tiny · Point/Box · Instance · 76–151.5 MB" })),
+            ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: "SAM 2.1 Tiny · Point/Box · 76–151.5 MB" })),
             { value: "sam3", label: "SAM 3 · Text · Instance · ≈1.6 GB" },
             { value: "yolo-seg", label: "YOLO26n-seg · Instance · 11.2 MB" },
             { value: "yoloe-26n-seg", label: "YOLOE-26n-seg · Text · Instance · 11.2 MB" },
