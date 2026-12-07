@@ -232,7 +232,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         </div>
         <CustomDropdown className="ai-model-dropdown" ariaLabel="Segmentation model" value={selectedModelId}
           options={[
-            ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: "SAM 2.1 Tiny · Point/Box · Instance · 76.1 MB" })),
+            ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: "SAM 2.1 Tiny · Point/Box · Instance · 76–151.5 MB" })),
             { value: "sam3", label: "SAM 3 · Text · Instance · ≈1.6 GB" },
             { value: "yolo-seg", label: "YOLO26n-seg · Instance · 11.2 MB" },
             { value: "yoloe-26n-seg", label: "YOLOE-26n-seg · Text · Instance · 11.2 MB" },
