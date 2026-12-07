@@ -799,7 +799,10 @@ h1 em, .create-modal h2 em { color: var(--orange); font-style: normal; }
 }
 .annotation-studio .studio-header-navigation {
   flex: 0 1 auto;
-  overflow: hidden;
+  overflow: visible;
+}
+.annotation-studio .studio-back:focus-visible {
+  outline-offset: 1px;
 }
 .annotation-studio .studio-back,
 .annotation-studio .studio-image-nav-button,
