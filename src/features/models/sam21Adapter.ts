@@ -19,6 +19,7 @@ export type Sam21WorkerReply = {
   mask?: Uint8Array;
   masks?: Array<{ mask: Uint8Array; score: number; candidateIndex: number; nonZeroPixels: number }>;
   selectedCandidateIndex?: number;
+  usedMaskInput?: boolean;
   width?: number;
   height?: number;
   score?: number;
