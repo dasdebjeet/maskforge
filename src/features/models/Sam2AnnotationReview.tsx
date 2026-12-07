@@ -444,8 +444,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, replaceMaskId
       const candidate: PredictionCandidate = { id: crypto.randomUUID(), projectId, imageId: image.id, modelId: activeModel.id, modelName: activeModel.name, modelVersion: activeModel.version, runtime: backend === "webgpu" ? "browser-webgpu" : "browser-wasm", prediction: { id: crypto.randomUUID(), task: "promptable-segmentation", mask: { width: size.width, height: size.height, data: mask.slice() }, score: score ?? undefined, metadata: { backend: backend ?? "unknown", inference: "onnx-runtime-web" } }, prompts, status: "pending", createdAt: Date.now() };
       await onAccept(candidate, replaceSelected ? replaceMaskId ?? undefined : undefined);
       adapterRef.current?.resetMaskInput();
-      logAiAssist(activeModel.name, "mask-accepted", { score, inferenceMs, backend });
-      setMask(null); setMaskCandidates([]); setScore(null); setStatus("Mask accepted and added to annotations.");
+      logAiAssist(activeModel.name, replaceSelected ? "mask-replaced" : "mask-accepted", { score, inferenceMs, backend, replacedMaskId: replaceSelected ? replaceMaskId : null });
+      setMask(null); setMaskCandidates([]); setScore(null); setStatus(replaceSelected ? "Selected mask replaced successfully." : "Mask accepted and added to annotations.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not accept the mask."); }
     finally { setBusy(false); }
   }
