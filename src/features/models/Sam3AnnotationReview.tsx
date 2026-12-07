@@ -179,7 +179,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         <div className="sam2-toolkit-actions"><button className="primary" onClick={() => { setCandidates([]); setHoveredCandidate(null); setError(""); setStatus("Prompt results cleared."); }} disabled={!candidates.length}>Clear results</button></div>
       </div>
       {candidates.length > 0 && <div className="sam3-candidate-list">
-        <div className="sam2-section-heading"><strong>DETECTIONS</strong><span className="sam2-section-meta">{candidates.length} found</span></div>
+        <div className="sam2-yolo-review-heading"><div><span className="sam2-toolkit-kicker">DETECTIONS</span><small>Accept or reject each generated mask</small></div><span className="sam2-yolo-count">{candidates.length}</span></div>
         {candidates.map((candidate, index) => <article className="sam3-candidate" key={index}>
           <div className="sam3-candidate-select"><span>Detection {index + 1}</span><strong>{(candidate.score * 100).toFixed(1)}% confidence</strong></div>
           <div className="sam3-candidate-actions">
