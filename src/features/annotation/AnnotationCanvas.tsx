@@ -928,14 +928,26 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       throw new Error("The prediction mask does not match the source image dimensions.");
     }
     const existing = rasterMasksRef.current.find(item => item.provenance.predictionId === candidate.id);
-    if (existing) { const existingVectors = annotationsRef.current.filter(item => item.instanceId === existing.instanceId); setSelectedRasterMaskId(existing.id); setSelectedIds(existingVectors.map(item => item.id)); setSelectedId(existingVectors[existingVectors.length - 1]?.id ?? null); return existing.id; }
+    if (existing) {
+      const existingVectors = annotationsRef.current.filter(item => item.instanceId === existing.instanceId);
+      setSelectedRasterMaskId(existing.id);
+      setSelectedIds(existingVectors.map(item => item.id));
+      setSelectedId(existingVectors[existingVectors.length - 1]?.id ?? null);
+      return existing.id;
+    }
+
     const now = Date.now();
+    const previousRasterMasks = rasterMasksRef.current;
+    const previousVectors = annotationsRef.current;
+
     if (replaceMaskId) {
-      const target = rasterMasksRef.current.find(item => item.id === replaceMaskId);
+      const target = previousRasterMasks.find(item => item.id === replaceMaskId);
       if (!target) throw new Error("The selected AI mask is no longer available. Select it again before replacing.");
       const replacementMask: RasterMaskAnnotation = {
         ...target,
-        mask: { width: predictionMask.width, height: predictionMask.height, data: predictionMask.data.slice() },
+        // Reuse the immutable prediction buffer for the immediate canvas update; IndexedDB
+        // performs its own structured clone when the completed record is saved.
+        mask: { width: predictionMask.width, height: predictionMask.height, data: predictionMask.data },
         provenance: {
           predictionId: candidate.id, modelId: candidate.modelId, modelName: candidate.modelName,
           modelVersion: candidate.modelVersion, runtime: candidate.runtime,
@@ -943,6 +955,22 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         },
         updatedAt: now,
       };
+      const retainedVectors = previousVectors.filter(item => item.instanceId !== target.instanceId);
+      const nextRasterMasks = previousRasterMasks.map(item => item.id === target.id ? replacementMask : item);
+
+      // Put the raster preview on the canvas before doing contour extraction or disk I/O.
+      rasterMasksRef.current = nextRasterMasks;
+      setRasterMasks(nextRasterMasks);
+      annotationsRef.current = retainedVectors;
+      setAnnotations(retainedVectors);
+      setSelectedRasterMaskId(target.id);
+      setSelectedIds([]);
+      setSelectedId(null);
+      setSaveMessage("AI MASK ACCEPTED · FINALIZING");
+
+      await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
+      pushRasterHistory(previousRasterMasks, previousVectors);
+
       const contours = vectorizeBinaryMask(replacementMask.mask.data, bitmap.width, bitmap.height);
       if (!contours.length) throw new Error("The replacement prediction did not contain a usable mask contour.");
       const replacementVectors: VectorAnnotation[] = contours.map(points => ({
@@ -950,23 +978,21 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
         instanceId: target.instanceId, geometry: { type: "polygon", points },
         createdAt: target.createdAt, updatedAt: now,
       }));
-      const nextRasterMasks = rasterMasksRef.current.map(item => item.id === target.id ? replacementMask : item);
-      const nextVectors = [...annotationsRef.current.filter(item => item.instanceId !== target.instanceId), ...replacementVectors];
+      const nextVectors = [...retainedVectors, ...replacementVectors];
       const record: AnnotationRecord = {
         id: image.projectId + ":" + image.id, projectId: image.projectId, imageId: image.id,
         width: bitmap.width, height: bitmap.height, classes, instances,
         vectorObjects: nextVectors, rasterMasks: nextRasterMasks, updatedAt: now,
       };
       await saveAnnotation(record);
-      pushRasterHistory();
-      rasterMasksRef.current = nextRasterMasks; setRasterMasks(nextRasterMasks);
-      annotationsRef.current = nextVectors; setAnnotations(nextVectors);
-      setSelectedRasterMaskId(target.id);
+      annotationsRef.current = nextVectors;
+      setAnnotations(nextVectors);
       setSelectedIds(replacementVectors.map(item => item.id));
       setSelectedId(replacementVectors[replacementVectors.length - 1]?.id ?? null);
       setSaveMessage("AI MASK REPLACED · SAVED");
       return target.id;
     }
+
     const instanceId = crypto.randomUUID();
     const instance: AnnotationInstance = {
       id: instanceId,
@@ -980,7 +1006,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       classId: activeClass.id,
       classValue: activeClass.value,
       instanceId,
-      mask: { width: predictionMask.width, height: predictionMask.height, data: predictionMask.data.slice() },
+      // Avoid copying a full-resolution mask before the browser has had a chance to paint it.
+      mask: { width: predictionMask.width, height: predictionMask.height, data: predictionMask.data },
       provenance: {
         predictionId: candidate.id,
         modelId: candidate.modelId,
@@ -993,11 +1020,29 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
       createdAt: now,
       updatedAt: now,
     };
-    const nextRasterMasks = [...rasterMasksRef.current, rasterAnnotation];
-    const vectorizedObjects: VectorAnnotation[] = vectorizeBinaryMask(rasterAnnotation.mask.data, bitmap.width, bitmap.height).map(points => ({ id: crypto.randomUUID(), classId: activeClass.id, classValue: activeClass.value, instanceId, geometry: { type: "polygon", points }, createdAt: now, updatedAt: now }));
-    if (!vectorizedObjects.length) throw new Error("The model mask did not contain a usable vector contour.");
-    const nextVectors = [...annotationsRef.current, ...vectorizedObjects];
+    const nextRasterMasks = [...previousRasterMasks, rasterAnnotation];
     const nextInstances = [...instances, instance];
+
+    // The accepted raster is visible immediately; expensive contour extraction happens
+    // only after the browser has painted the new mask onto the image.
+    rasterMasksRef.current = nextRasterMasks;
+    setRasterMasks(nextRasterMasks);
+    setInstances(nextInstances);
+    setSelectedRasterMaskId(annotationId);
+    setSelectedIds([]);
+    setSelectedId(null);
+    setSaveMessage("AI MASK ACCEPTED · FINALIZING");
+
+    await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
+    pushRasterHistory(previousRasterMasks, previousVectors);
+
+    const vectorizedObjects: VectorAnnotation[] = vectorizeBinaryMask(rasterAnnotation.mask.data, bitmap.width, bitmap.height)
+      .map(points => ({
+        id: crypto.randomUUID(), classId: activeClass.id, classValue: activeClass.value,
+        instanceId, geometry: { type: "polygon", points }, createdAt: now, updatedAt: now,
+      }));
+    if (!vectorizedObjects.length) throw new Error("The model mask did not contain a usable vector contour.");
+    const nextVectors = [...previousVectors, ...vectorizedObjects];
     const record: AnnotationRecord = {
       id: image.projectId + ":" + image.id, projectId: image.projectId, imageId: image.id,
       width: bitmap.width, height: bitmap.height, classes, instances: nextInstances,
@@ -1005,13 +1050,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     };
     await saveAnnotation(record);
     await saveProjectClasses(image.projectId, classes);
-    pushRasterHistory();
-    rasterMasksRef.current = nextRasterMasks;
-    setRasterMasks(nextRasterMasks);
     annotationsRef.current = nextVectors;
     setAnnotations(nextVectors);
-    setInstances(nextInstances);
-    setSelectedRasterMaskId(annotationId);
     setSelectedIds(vectorizedObjects.map(item => item.id));
     setSelectedId(vectorizedObjects[vectorizedObjects.length - 1]?.id ?? null);
     setSaveMessage("VECTOR MASK ACCEPTED · SAVED");
