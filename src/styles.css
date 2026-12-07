@@ -6093,3 +6093,16 @@ body {
   .standalone-dropzone { align-items: flex-start; flex-wrap: wrap; }
   .standalone-dropzone > small { width: 100%; margin-left: 57px; text-align: left; }
 }
+
+.standalone-library-hero-brand {
+  justify-content: center;
+  width: fit-content;
+  margin: 0 auto 26px;
+}
+.standalone-library-hero-brand .brand-name {
+  font-size: 17px;
+}
+.standalone-library-hero-brand .brand-mark {
+  width: 27px;
+  height: 27px;
+}
