@@ -260,10 +260,18 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             <span className="sam2-toolkit-kicker">MODEL STATUS</span>
             <span className={`sam2-section-meta sam2-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
           </div>
-          <div className="sam2-toolkit-runtime" role="status">
-            <span>{status}</span>
-            <span className="sam2-toolkit-runtime-meta">Encoding {encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`} · Inference {inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`} · Score {score === null ? "—" : score.toFixed(3)}</span>
-            {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
+          <div className={`sam2-status-card sam2-phase-${phase}`} role="status">
+            <span className="sam2-status-indicator" aria-hidden="true" />
+            <div className="sam2-status-content">
+              <div className="sam2-status-message">{status}</div>
+              <div className="sam2-status-metrics">
+                <span><small>RUNTIME</small><strong>{backend ? backend.toUpperCase() : "—"}</strong></span>
+                <span><small>ENCODING</small><strong>{encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`}</strong></span>
+                <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
+                <span><small>SCORE</small><strong>{score === null ? "—" : score.toFixed(3)}</strong></span>
+              </div>
+              {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
+            </div>
           </div>
           <AiAssistDiagnostics />
         </div>
@@ -271,9 +279,17 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : <>
         {!embedded && <AiAssistDiagnostics />}
         <div className="sam2-toolkit-section sam2-prompt-section">
-          <div className="sam2-section-heading">
-            <span className="sam2-toolkit-kicker">PROMPT</span>
-            <span className="sam2-section-meta">{points.length} point{points.length === 1 ? "" : "s"}{box ? " · box set" : ""}</span>
+          <div className="sam2-section-heading sam2-prompt-heading">
+            <div className="sam2-prompt-heading-copy">
+              <span className="sam2-toolkit-kicker">PROMPT CONTROLS</span>
+              <span className="sam2-prompt-subtitle">Guide the model with points or a region</span>
+            </div>
+            <div className="sam2-prompt-heading-actions">
+              <span className="sam2-section-meta">{points.length} point{points.length === 1 ? "" : "s"}{box ? " · box set" : ""}</span>
+              <button type="button" className="sam2-prompt-clear" onClick={clearPrompts} disabled={!points.length && !box && !mask}>
+                <RotateCcw size={12} /><span>Clear</span>
+              </button>
+            </div>
           </div>
           <div className="sam2-prompt-modes">
             {availablePromptModes.map(item => <button key={item} className={`sam2-prompt-control ${item === "box" ? "sam2-prompt-control-box " : ""}${mode === item ? "active" : ""}`} onClick={() => setMode(item)} disabled={phase === "decoding"}>
@@ -281,11 +297,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
               {item === "negative" ? <strong>Negative Point</strong> : <span>{item === "positive" ? "Positive Point" : "Bounding Box"}</span>}
             </button>)}
           </div>
-          <button className="sam2-prompt-control sam2-clear-prompts" onClick={clearPrompts} disabled={!points.length && !box && !mask}>
-            <RotateCcw size={14} /><span>Clear Prompts</span>
-          </button>
-          <div className="sam2-prompt-guidance" role="status">
-            {mode === "positive" ? "Click on the object you want to segment. Add positive points to include areas in the mask." : mode === "negative" ? "Click on an unwanted area to exclude it from the mask." : "Draw a rectangle around the object you want to segment."}
+          <div className={`sam2-prompt-guidance sam2-prompt-guidance-${mode}`} role="status">
+            {mode === "positive" ? "Click the object to add a positive point and include that region in the mask." : mode === "negative" ? "Click an unwanted region to add a negative point and exclude it from the mask." : "Drag a rectangle around the object or region you want to segment."}
           </div>
         </div>
         <div className="sam2-toolkit-actions sam2-direct-review-actions">
