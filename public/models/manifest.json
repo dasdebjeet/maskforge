@@ -76,7 +76,8 @@
         "decoder": "sam3_decoder_fp16.onnx",
         "tokenizer": "bpe_simple_vocab_16e6.txt.gz",
         "license": "SAM_LICENSE.txt",
-        "provenance": "sam3-onnx-provenance.json"
+        "provenance": "sam3-onnx-provenance.json",
+        "imageEncoderStandard": "sam3_image_encoder_fp16.onnx"
       },
       "upstream": {
         "repository": "https://github.com/facebookresearch/sam3",
