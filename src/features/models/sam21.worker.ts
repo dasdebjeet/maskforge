@@ -21,6 +21,8 @@ type WorkerMessage =
   | { id: number; type: "init" }
   | { id: number; type: "encode"; bitmap: ImageBitmap }
   | { id: number; type: "decode"; points: PromptPoint[]; box: PromptBox | null; width: number; height: number }
+  | { id: number; type: "select-candidate"; candidateIndex: number }
+  | { id: number; type: "reset-mask-input" }
   | { id: number; type: "dispose" };
 
 const ORT_BASE = appConfig.onnxRuntime.baseUrl;
@@ -40,6 +42,9 @@ let ort: OrtModule | null = null;
 let encoderSession: OrtSession | null = null;
 let decoderSession: OrtSession | null = null;
 let embeddings: Record<string, OrtTensor> | null = null;
+let candidateMaskLogits: Float32Array[] = [];
+let selectedCandidateIndex = 0;
+let selectedMaskLogits: Float32Array | null = null;
 let busy = Promise.resolve();
 
 const workerScope = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<WorkerMessage>) => void) | null };
@@ -177,6 +182,9 @@ function preprocess(bitmap: ImageBitmap) {
 
 async function encode(id: number, bitmap: ImageBitmap) {
   if (!encoderSession || !ort) throw new Error("Load the model before encoding an image.");
+  candidateMaskLogits = [];
+  selectedCandidateIndex = 0;
+  selectedMaskLogits = null;
   const started = performance.now();
   const { tensor } = preprocess(bitmap);
   const inputName = encoderSession.inputNames[0];
@@ -233,14 +241,15 @@ async function decode(id: number, points: PromptPoint[], box: PromptBox | null, 
   if (!decoderSession || !ort || !embeddings) throw new Error("Encode an image before adding prompts.");
   const started = performance.now();
   const prompt = buildPrompt(points, box, width, height);
+  const maskInput = selectedMaskLogits;
   const feeds: Record<string, OrtTensor> = {};
   const missingEmbeddings: string[] = [];
   for (const name of decoderSession.inputNames) {
     if (name in embeddings) feeds[name] = embeddings[name];
     else if (name === "input_points") feeds[name] = new ort.Tensor("float32", prompt.coords, [1, 1, prompt.count, 2]);
     else if (name === "input_labels") feeds[name] = new ort.Tensor("int64", prompt.labels, [1, 1, prompt.count]);
-    else if (name === "input_masks") feeds[name] = new ort.Tensor("float32", new Float32Array(MASK_SIZE * MASK_SIZE), [1, 1, MASK_SIZE, MASK_SIZE]);
-    else if (name === "has_mask_input") feeds[name] = new ort.Tensor("float32", new Float32Array([0]), [1]);
+    else if (name === "input_masks") feeds[name] = new ort.Tensor("float32", maskInput ?? new Float32Array(MASK_SIZE * MASK_SIZE), [1, 1, MASK_SIZE, MASK_SIZE]);
+    else if (name === "has_mask_input") feeds[name] = new ort.Tensor("float32", new Float32Array([maskInput ? 1 : 0]), [1]);
     else if (name.startsWith("image_embeddings.")) missingEmbeddings.push(name);
     else throw new Error(`Unsupported SAM 2.1 decoder input: ${name}. Available encoder outputs: ${Object.keys(embeddings).join(", ") || "none"}.`);
   }
@@ -265,6 +274,9 @@ async function decode(id: number, points: PromptPoint[], box: PromptBox | null, 
   }
   let best = 0;
   for (let i = 1; i < maskCount; i += 1) if ((scores[i] ?? 0) > (scores[best] ?? 0)) best = i;
+  const nextCandidateMaskLogits = Array.from({ length: maskCount }, (_, index) =>
+    logits.slice(index * maskWidth * maskHeight, (index + 1) * maskWidth * maskHeight),
+  );
   const scale = MASK_SIZE / Math.max(width, height) * (maskWidth / MASK_SIZE);
   const candidates: Array<{ mask: Uint8Array; score: number; candidateIndex: number; nonZeroPixels: number }> = [];
   for (let candidateIndex = 0; candidateIndex < maskCount; candidateIndex += 1) {
@@ -283,18 +295,25 @@ async function decode(id: number, points: PromptPoint[], box: PromptBox | null, 
   if (!candidates.length) {
     throw new Error(`SAM decoder completed but produced no usable masks (output [${dims.join("×")}]). Try a point inside the object or a tighter box.`);
   }
-  const selectedCandidateIndex = candidates.findIndex(candidate => candidate.candidateIndex === best);
+  candidateMaskLogits = nextCandidateMaskLogits;
+  selectedCandidateIndex = best;
+  selectedMaskLogits = candidateMaskLogits[best] ?? null;
+  const selectedCandidate = candidates.find(candidate => candidate.candidateIndex === best);
   reply(id, "mask", {
     masks: candidates.map(({ mask, score, candidateIndex, nonZeroPixels }) => ({ mask, score, candidateIndex, nonZeroPixels })),
     width, height, score: scores[best] ?? 0, inferenceMs,
-    nonZeroPixels: candidates[selectedCandidateIndex]?.nonZeroPixels ?? candidates[0].nonZeroPixels,
+    nonZeroPixels: selectedCandidate?.nonZeroPixels ?? candidates[0].nonZeroPixels,
     candidateIndex: best, candidateCount: maskCount, selectedCandidateIndex,
+    usedMaskInput: Boolean(maskInput),
     decoderInputs: decoderSession.inputNames,
   }, candidates.map(candidate => candidate.mask.buffer));
 }
 
 async function releaseSessions() {
   embeddings = null;
+  candidateMaskLogits = [];
+  selectedCandidateIndex = 0;
+  selectedMaskLogits = null;
   const current = [encoderSession, decoderSession];
   encoderSession = null;
   decoderSession = null;
@@ -308,7 +327,19 @@ workerScope.onmessage = (event: MessageEvent<WorkerMessage>) => {
       if (message.type === "init") await initialize(message.id);
       else if (message.type === "encode") await encode(message.id, message.bitmap);
       else if (message.type === "decode") await decode(message.id, message.points, message.box, message.width, message.height);
-      else if (message.type === "dispose") {
+      else if (message.type === "select-candidate") {
+        const selected = candidateMaskLogits[message.candidateIndex];
+        if (selected) {
+          selectedCandidateIndex = message.candidateIndex;
+          selectedMaskLogits = selected;
+          reply(message.id, "diagnostic", { event: "refinement-candidate-selected", details: { candidateIndex: selectedCandidateIndex } });
+        }
+      } else if (message.type === "reset-mask-input") {
+        candidateMaskLogits = [];
+        selectedCandidateIndex = 0;
+        selectedMaskLogits = null;
+        reply(message.id, "diagnostic", { event: "refinement-mask-reset" });
+      } else if (message.type === "dispose") {
         await releaseSessions();
         reply(message.id, "disposed");
       }

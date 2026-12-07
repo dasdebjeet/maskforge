@@ -19,6 +19,7 @@ export type Sam21WorkerReply = {
   mask?: Uint8Array;
   masks?: Array<{ mask: Uint8Array; score: number; candidateIndex: number; nonZeroPixels: number }>;
   selectedCandidateIndex?: number;
+  usedMaskInput?: boolean;
   width?: number;
   height?: number;
   score?: number;
@@ -39,6 +40,8 @@ export type InteractiveSegmentationAdapter = {
   initialize: () => void;
   encode: (bitmap: ImageBitmap) => void;
   decode: (points: InteractivePointPrompt[], box: InteractiveBoxPrompt | null, width: number, height: number) => void;
+  selectCandidate: (candidateIndex: number) => void;
+  resetMaskInput: () => void;
   dispose: () => void;
 };
 
@@ -70,6 +73,8 @@ export function createSam21Adapter({ onMessage, onError }: Sam21AdapterOptions):
     initialize: () => post("init"),
     encode: bitmap => post("encode", { bitmap }, [bitmap]),
     decode: (points, box, width, height) => post("decode", { points, box, width, height }),
+    selectCandidate: candidateIndex => post("select-candidate", { candidateIndex }),
+    resetMaskInput: () => post("reset-mask-input"),
     dispose: () => {
       if (disposed) return;
       post("dispose");
