@@ -27,6 +27,8 @@ export type Sam21WorkerReply = {
   candidateCount?: number;
   encoderOutputs?: string[];
   decoderInputs?: string[];
+  event?: string;
+  details?: Record<string, unknown>;
 };
 
 export type InteractiveSegmentationAdapter = {
