@@ -331,7 +331,7 @@
   justify-self:start; padding:5px 8px; border:1px solid var(--line);
   border-radius:4px; color:var(--bone); background:var(--panel-raised); font-size:10px;
 }
-.ai-model-status .sam2-phase-error { color:#e59a8d; }
+.ai-model-status .ai-model-phase-error { color:#e59a8d; }
 .ai-floating-toolkit > .sam2-prompt-section { margin-top:11px; }
 .sam2-prompt-modes { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .sam2-prompt-modes button.sam2-prompt-control,
@@ -657,11 +657,11 @@
   border-radius:6px; border-left:2px solid #6b765f; background:#1d2328;
   overflow-wrap:anywhere;
 }
-.ai-model-status .sam2-phase-loading,
-.ai-model-status .sam2-phase-encoding,
-.ai-model-status .sam2-phase-decoding { color:#d6b18d; }
-.ai-model-status .sam2-phase-ready { color:#a8d0b0; }
-.ai-model-status .sam2-phase-error { color:#e59a8d; }
+.ai-model-status .ai-model-phase-loading,
+.ai-model-status .ai-model-phase-encoding,
+.ai-model-status .ai-model-phase-decoding { color:#d6b18d; }
+.ai-model-status .ai-model-phase-ready { color:#a8d0b0; }
+.ai-model-status .ai-model-phase-error { color:#e59a8d; }
 .ai-model-status-error {
   display:flex; align-items:flex-start; gap:8px; padding:9px 10px;
   border:1px solid #69423d; border-radius:5px; color:#e5a69b;
@@ -997,11 +997,11 @@
   font: 9.5px/1.45 var(--ai-font-mono);
   font-variant-numeric: tabular-nums;
 }
-.ai-model-status .sam2-phase-loading,
-.ai-model-status .sam2-phase-encoding,
-.ai-model-status .sam2-phase-decoding { color: #d7b58e; }
-.ai-model-status .sam2-phase-ready { color: #a8d0b0; }
-.ai-model-status .sam2-phase-error { color: #e5a096; }
+.ai-model-status .ai-model-phase-loading,
+.ai-model-status .ai-model-phase-encoding,
+.ai-model-status .ai-model-phase-decoding { color: #d7b58e; }
+.ai-model-status .ai-model-phase-ready { color: #a8d0b0; }
+.ai-model-status .ai-model-phase-error { color: #e5a096; }
 .ai-model-status .sam2-toolkit-runtime button {
   min-height: 30px;
   padding: 6px 10px;
@@ -1383,7 +1383,7 @@
 }
 .ai-toolkit-scroll .sam2-yolo-quality-warning { grid-column:1 / -1; }
 @media(max-width:760px) {
-  .ai-toolkit-fixed > .ai-toolkit-loading-progress { top:0; left:0; right:0; }
+  .ai-toolkit-fixed > .ai-toolkit-loading-progress { width:100%; }
   .ai-toolkit-scroll .sam3-candidate { grid-template-columns:minmax(0,1fr) auto; }
   .ai-toolkit-scroll .sam3-candidate-actions { justify-content:flex-end; }
 }
@@ -1694,9 +1694,9 @@
 }
 .ai-model-status-card {
   display: grid;
-  grid-template-columns: 7px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 10px;
+  gap: 0;
   padding: 11px;
   border: 1px solid #343a42;
   border-radius: 6px;
@@ -1711,21 +1711,21 @@
   background: #858b94;
   box-shadow: 0 0 0 3px #858b9418;
 }
-.ai-model-status-card.sam2-phase-ready .ai-model-status-indicator {
+.ai-model-status-card.ai-model-phase-ready .ai-model-status-indicator {
   background: #8fc69b;
   box-shadow: 0 0 0 3px #8fc69b1b;
 }
-.ai-model-status-card.sam2-phase-loading .ai-model-status-indicator,
-.ai-model-status-card.sam2-phase-encoding .ai-model-status-indicator,
-.ai-model-status-card.sam2-phase-decoding .ai-model-status-indicator {
+.ai-model-status-card.ai-model-phase-loading .ai-model-status-indicator,
+.ai-model-status-card.ai-model-phase-encoding .ai-model-status-indicator,
+.ai-model-status-card.ai-model-phase-decoding .ai-model-status-indicator {
   background: var(--orange);
   box-shadow: 0 0 0 3px #ff70481c;
 }
-.ai-model-status-card.sam2-phase-error {
+.ai-model-status-card.ai-model-phase-error {
   border-color: #68413d;
   background: #282120;
 }
-.ai-model-status-card.sam2-phase-error .ai-model-status-indicator {
+.ai-model-status-card.ai-model-phase-error .ai-model-status-indicator {
   background: #df887d;
   box-shadow: 0 0 0 3px #df887d1c;
 }
@@ -1914,12 +1914,12 @@
   background:#89939d;
   box-shadow:0 0 0 3px #89939d18;
 }
-.ai-model-status-card.sam2-phase-ready .ai-model-status-indicator { background:#91c6a0; box-shadow:0 0 0 3px #91c6a01c; }
-.ai-model-status-card.sam2-phase-loading .ai-model-status-indicator,
-.ai-model-status-card.sam2-phase-encoding .ai-model-status-indicator,
-.ai-model-status-card.sam2-phase-decoding .ai-model-status-indicator { background:#ff805c; box-shadow:0 0 0 3px #ff805c22; }
-.ai-model-status-card.sam2-phase-error { border-color:#69443f; background:#282322; }
-.ai-model-status-card.sam2-phase-error .ai-model-status-indicator { background:#df887d; box-shadow:0 0 0 3px #df887d20; }
+.ai-model-status-card.ai-model-phase-ready .ai-model-status-indicator { background:#91c6a0; box-shadow:0 0 0 3px #91c6a01c; }
+.ai-model-status-card.ai-model-phase-loading .ai-model-status-indicator,
+.ai-model-status-card.ai-model-phase-encoding .ai-model-status-indicator,
+.ai-model-status-card.ai-model-phase-decoding .ai-model-status-indicator { background:#ff805c; box-shadow:0 0 0 3px #ff805c22; }
+.ai-model-status-card.ai-model-phase-error { border-color:#69443f; background:#282322; }
+.ai-model-status-card.ai-model-phase-error .ai-model-status-indicator { background:#df887d; box-shadow:0 0 0 3px #df887d20; }
 .ai-model-status-content { display:grid; gap:9px; min-width:0; }
 .ai-model-status-message {
   min-width:0;
@@ -1996,19 +1996,17 @@
 
 
 /* Unified telemetry: status light sits beside the state label; metrics stay on one compact line. */
-.ai-floating-toolkit .ai-model-status > .sam2-section-heading .ai-model-status-indicator,
-.sam3-toolkit .ai-model-status > .sam2-section-heading .ai-model-status-indicator,
-.sam2-yolo-section .ai-model-status > .sam2-section-heading .ai-model-status-indicator {
+.ai-floating-toolkit .ai-model-status > .sam2-section-heading .ai-model-status-indicator {
   flex:0 0 7px;
   width:7px;
   height:7px;
   margin:0 0 0 auto;
 }
-.ai-model-status-indicator.sam2-phase-ready { background:#91c6a0; box-shadow:0 0 0 3px #91c6a01c; }
-.ai-model-status-indicator.sam2-phase-loading,
-.ai-model-status-indicator.sam2-phase-encoding,
-.ai-model-status-indicator.sam2-phase-decoding { background:#ff805c; box-shadow:0 0 0 3px #ff805c22; }
-.ai-model-status-indicator.sam2-phase-error { background:#df887d; box-shadow:0 0 0 3px #df887d20; }
+.ai-model-status-indicator.ai-model-phase-ready { background:#91c6a0; box-shadow:0 0 0 3px #91c6a01c; }
+.ai-model-status-indicator.ai-model-phase-loading,
+.ai-model-status-indicator.ai-model-phase-encoding,
+.ai-model-status-indicator.ai-model-phase-decoding { background:#ff805c; box-shadow:0 0 0 3px #ff805c22; }
+.ai-model-status-indicator.ai-model-phase-error { background:#df887d; box-shadow:0 0 0 3px #df887d20; }
 .ai-model-status-card { grid-template-columns:minmax(0,1fr); }
 .ai-model-status-metrics {
   display:flex;
