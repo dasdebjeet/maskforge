@@ -18,13 +18,14 @@ type Props = {
   embedded?: boolean;
   canvasRect?: CanvasRect;
   viewport?: { width: number; height: number };
+  onPreparationProgressChange?: (state: { active: boolean; progress: number | null }) => void;
 };
 type Phase = "idle" | "loading" | "encoding" | "ready" | "decoding" | "error";
 
 const modelName = "SAM 3";
 const modelVersion = "sam3-onnx-models-v0.7.0";
 
-export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, open, embedded = true, canvasRect, viewport }: Props) {
+export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, open, embedded = true, canvasRect, viewport, onPreparationProgressChange }: Props) {
   const adapterRef = useRef<Sam3Adapter | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const [imageUrl, setImageUrl] = useState("");
@@ -43,6 +44,11 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const lastLoggedProgress = useRef(0);
+
+  useEffect(() => {
+    const active = phase === "loading" || phase === "encoding" || (phase === "ready" && !encoded);
+    onPreparationProgressChange?.({ active, progress: phase === "loading" ? progress : active && phase === "ready" ? 100 : null });
+  }, [phase, progress, encoded, onPreparationProgressChange]);
 
   useEffect(() => {
     if (!embedded || !open) { setCanvasHost(null); return; }
@@ -149,7 +155,6 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       <div className="sam2-model-status">
         <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
         <div className="sam2-toolkit-runtime" role="status"><span>{status}</span><span className="sam2-toolkit-runtime-meta">Inference {inferenceMs === null ? "—" : inferenceMs.toFixed(0) + " ms"} · {size.width ? size.width + " × " + size.height : "image pending"}</span></div>
-        {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Loading SAM 3"><span style={{ width: (phase === "loading" ? progress : 65) + "%" }} /></div>}
       </div>
       <AiAssistDiagnostics />
       <div className="sam2-toolkit-section sam2-prompt-section">
