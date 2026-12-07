@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { CircleMinus, CirclePlus, Scan, X, RotateCcw, CircleHelp, Check, Ban } from "lucide-react";
+import { CircleMinus, CirclePlus, Scan, X, RotateCcw, CircleHelp } from "lucide-react";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { ModelPrompt, PredictionCandidate } from "./modelTypes";
@@ -33,6 +33,10 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const isYoloESelected = selectedModelId === "yoloe-26n-seg";
   const isSam3Selected = selectedModelId === "sam3";
   const isBatchModelSelected = isYoloSelected || isYolo11Selected || isYoloESelected;
+  const [childPreparation, setChildPreparation] = useState<{ active: boolean; progress: number | null }>({ active: false, progress: null });
+  const sharedPreparation = isSam3Selected || isBatchModelSelected
+    ? childPreparation
+    : { active: phase === "loading" || phase === "encoding", progress: phase === "loading" ? progress : null };
   const promptCapabilities = activeModel.capabilities;
   const availablePromptModes = ([
     ...(promptCapabilities.positivePoint ? ["positive" as const] : []),
@@ -224,7 +228,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
       </div>
       {embedded && <div className="ai-toolkit-scroll">
-      {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"} style={{ width: "100%", margin: 0, padding: 0 }}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
+      {sharedPreparation.active && <div className={`sam2-toolkit-progress ai-toolkit-loading-progress ${sharedPreparation.progress === null ? "is-indeterminate" : ""}`} role="progressbar" aria-label={`Loading ${activeModel.name}`} aria-valuemin={0} aria-valuemax={100} {...(sharedPreparation.progress === null ? {} : { "aria-valuenow": sharedPreparation.progress })} style={{ width: "100%", margin: 0, padding: 0 }}><span style={{ width: sharedPreparation.progress === null ? "32%" : sharedPreparation.progress + "%" }} /></div>}
       {embedded && <div className="sam2-model-picker" aria-label="AI Assist model selection">
         <div className="sam2-section-heading">
           <span className="sam2-toolkit-kicker">SEGMENTATION MODEL</span>
@@ -243,6 +247,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             const capabilities = nextProvider?.descriptor.capabilities;
             logAiAssist(nextProvider?.descriptor.name ?? value, "model-selected", { previousModelId: selectedModelId, modelId: value });
             setSelectedModelId(value);
+            setChildPreparation({ active: false, progress: null });
             setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box");
             setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false;
           }}
@@ -262,7 +267,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           </div>
         </div>
       )}
-        {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded canvasRect={canvasRect} viewport={viewport} /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" canvasRect={canvasRect} viewport={viewport} /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" canvasRect={canvasRect} viewport={viewport} /> : <>
+        {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : <>
         <AiAssistDiagnostics />
         <div className="sam2-toolkit-section sam2-prompt-section">
           <div className="sam2-section-heading">
@@ -283,8 +288,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           </div>
         </div>
         <div className="sam2-toolkit-actions sam2-direct-review-actions">
-          <button className="primary" onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}><Check size={13} /> {busy ? "Accepting…" : "Accept mask"}</button>
-          <button onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}><Ban size={13} /> Reject</button>
+          <button className="primary" onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}>{busy ? "Accepting…" : "Accept mask"}</button>
+          <button onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}>Reject</button>
         </div>
         {error && <div role="alert" className="sam2-model-error">{error}</div>}
         <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The generated mask appears on the image as soon as each prompt finishes. Add positive or negative points, or draw a box, to refine it before accepting or rejecting.</div>
