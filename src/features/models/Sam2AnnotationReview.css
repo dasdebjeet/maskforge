@@ -14,12 +14,45 @@
   scrollbar-color: #454a52 transparent;
 }
 .ai-toolkit-header {
+  position: relative;
   margin: -13px -13px 0;
-  padding: 12px 13px;
-  min-height: 54px;
+  padding: 20px 13px 12px;
+  min-height: 62px;
   border-bottom: 1px solid var(--line);
   background: var(--panel-raised);
+}
+.ai-toolkit-drag-handle {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(3, 3px);
+  grid-template-rows: repeat(2, 3px);
+  place-content: center;
+  gap: 3px 4px;
+  width: 34px;
+  height: 13px;
+  padding: 0;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
   cursor: grab;
+  touch-action: none;
+}
+.ai-toolkit-drag-handle span {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #77818a;
+  transition: background 120ms ease;
+}
+.ai-toolkit-drag-handle:hover span { background: var(--orange); }
+.ai-toolkit-drag-handle:active { cursor: grabbing; }
+.ai-toolkit-drag-handle:focus-visible {
+  outline: 1px solid var(--orange);
+  outline-offset: 2px;
 }
 .sam2-toolkit-brand { display:flex; align-items:center; gap:10px; }
 .sam2-toolkit-brand-icon {
