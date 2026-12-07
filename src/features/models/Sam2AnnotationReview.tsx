@@ -543,17 +543,21 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, replaceMaskId
             <span className={`ai-model-status-indicator ai-model-phase-${phase}`} aria-hidden="true" />
             <span className={`sam2-section-meta ai-model-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
           </div>
-          <div className={`ai-model-status-card ai-model-phase-${phase}`} role="status">
-            <div className="ai-model-status-content">
-              <div className="ai-model-status-message">{status}</div>
-              <div className="ai-model-status-metrics">
-                <span><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></span>
-                <span><small>IMAGE INPUT</small><strong>{size.width ? `${size.width} × ${size.height}` : "—"}</strong></span>
-                <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
-                <span><small>DETECTIONS</small><strong>{mask ? 1 : 0}</strong></span>
-              </div>
-              {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
-            </div>
+          <div className={`ai-model-status-card ai-model-phase-${phase}`}>
+            <table className="ai-model-status-table" role="status" aria-label="AI model runtime status">
+              <tbody>
+                <tr className="ai-model-status-table-message">
+                  <td colSpan={4}>{status}</td>
+                </tr>
+                <tr className="ai-model-status-table-metrics">
+                  <td><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></td>
+                  <td><small>IMAGE INPUT</small><strong>{size.width ? `${size.width} × ${size.height}` : "—"}</strong></td>
+                  <td><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></td>
+                  <td><small>DETECTIONS</small><strong>{mask ? 1 : 0}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+            {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
           </div>
           <AiAssistDiagnostics />
         </div>
