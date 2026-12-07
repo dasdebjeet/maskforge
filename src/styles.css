@@ -6270,3 +6270,15 @@ body {
   .standalone-library-stat { padding:9px; }
   .standalone-library-stat > span { font-size:8px; }
 }
+
+/* Standalone library: automatic/manual image workflow controls. */
+.standalone-status-controls { display:flex; align-items:center; justify-content:space-between; gap:14px; margin:0 0 13px; padding:12px 13px; border:1px solid #303640; border-radius:5px; background:#1b1f25; }
+.standalone-status-controls > div:first-child { display:grid; gap:3px; }
+.standalone-status-controls strong { color:#d9d5cd; font-size:10px; font-weight:600; }
+.standalone-status-controls > div:first-child span { color:#828a95; font-size:9px; }
+.standalone-status-mode { display:flex; gap:3px; padding:3px; border:1px solid #343b45; border-radius:4px; background:#15191e; }
+.standalone-status-mode button { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:27px; padding:0 10px; border:0; border-radius:3px; color:#8e96a0; background:transparent; font-size:9px; cursor:pointer; }
+.standalone-status-mode button.is-active { color:#f0e9df; background:#343a43; }
+.standalone-status-select-label { display:inline-flex; align-items:center; gap:5px; min-width:0; }
+.standalone-status-select-label select { max-width:105px; padding:3px 4px; border:1px solid #353d47; border-radius:3px; color:#aeb5be; background:#20252c; font-size:8px; }
+@media (max-width:560px) { .standalone-status-controls { align-items:flex-start; flex-direction:column; } .standalone-status-mode { width:100%; } .standalone-status-mode button { flex:1; } }
