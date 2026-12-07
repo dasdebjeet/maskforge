@@ -3,7 +3,23 @@ import { clearAiAssistLogHistory, getAiAssistLogHistory, subscribeAiAssistLogs, 
 
 export function AiAssistDiagnostics() {
   const [entries, setEntries] = useState<AiAssistLogEntry[]>(getAiAssistLogHistory);
+  const [copyStatus, setCopyStatus] = useState("Copy");
   useEffect(() => subscribeAiAssistLogs(setEntries), []);
+
+  const copyEntries = async () => {
+    const content = entries.slice().reverse().map(entry => {
+      const time = new Date(entry.timestamp).toLocaleTimeString();
+      const details = Object.keys(entry.details).length > 0 ? ` ${JSON.stringify(entry.details)}` : "";
+      return `[${time}] [${entry.model}] ${entry.event}${details}`;
+    }).join("\n");
+
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopyStatus("Copied");
+    } catch {
+      setCopyStatus("Copy failed");
+    }
+  };
 
   return <details className="ai-diagnostics-panel">
     <summary className="ai-diagnostics-summary">
@@ -14,7 +30,10 @@ export function AiAssistDiagnostics() {
     <div className="ai-diagnostics-content">
       <div className="ai-diagnostics-heading">
         <span>RECENT RUNTIME EVENTS</span>
-        <button type="button" onClick={clearAiAssistLogHistory} disabled={!entries.length}>Clear</button>
+        <div className="ai-diagnostics-actions">
+          <button type="button" onClick={clearAiAssistLogHistory} disabled={!entries.length}>Clear</button>
+          <button type="button" onClick={() => void copyEntries()} disabled={!entries.length}>{copyStatus}</button>
+        </div>
       </div>
       <div className="ai-diagnostics-list" role="log" aria-live="off">
       {entries.length ? entries.slice().reverse().map((entry, index) => <article className="ai-diagnostic-entry" key={entry.timestamp + entry.model + entry.event + index}>

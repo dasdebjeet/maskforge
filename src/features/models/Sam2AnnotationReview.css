@@ -947,7 +947,8 @@
   background:#151a20; overflow:hidden;
 }
 .ai-diagnostics-heading { display:flex; align-items:center; gap:8px; min-width:0; color:var(--muted); font:9px var(--mono); letter-spacing:.7px; }
-.ai-diagnostics-heading > span:nth-child(2) { margin-left:auto; color:#858d97; font-size:8px; white-space:nowrap; }
+.ai-diagnostics-heading > span:first-child { min-width:0; }
+.ai-diagnostics-actions { display:flex; align-items:center; gap:6px; margin-left:auto; }
 .ai-diagnostics-heading button { padding:3px 6px; border:1px solid var(--line); border-radius:4px; color:#aeb4ba; background:#20262d; font:8px var(--sans); cursor:pointer; }
 .ai-diagnostics-heading button:disabled { opacity:.4; cursor:default; }
 .ai-diagnostics-list { display:grid; align-content:start; gap:5px; min-height:0; overflow-x:hidden; overflow-y:scroll; padding-right:4px; scrollbar-width:thin; scrollbar-color:#68717c #20262d; }
@@ -1978,14 +1979,10 @@
   font-size: 9px;
   line-height: 1.5;
 }
-.sam2-prompt-section .sam2-prompt-guidance-positive {
-  border-left: 2px solid #8fc69b;
-}
-.sam2-prompt-section .sam2-prompt-guidance-negative {
-  border-left: 2px solid #d58d82;
-}
+.sam2-prompt-section .sam2-prompt-guidance-positive,
+.sam2-prompt-section .sam2-prompt-guidance-negative,
 .sam2-prompt-section .sam2-prompt-guidance-box {
-  border-left: 2px solid var(--orange);
+  border-left: 1px solid #343a42;
 }
 @media(max-width: 420px) {
   .ai-model-status-metrics {
