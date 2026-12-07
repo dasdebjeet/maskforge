@@ -75,6 +75,7 @@ webgpuLimitsPatched=true;
 log("Large-model WebGPU limit negotiation enabled.");
 }
 function card(){const variant=$("imageEncoderVariant").value;$("modelInfo").innerHTML=[["ONNX Runtime Web",activeRuntimeVersion||"Not initialized"],["Image encoder",sessions.image?"Ready · FP16 "+(variant==="fused"?"fused":"non-fused")+" WebGPU":"Not initialized"],["Language encoder",sessions.language?"Ready · FP16":"Not initialized"],["Decoder",sessions.decoder?"Ready · FP16":"Not initialized"]].map(([a,b])=>'<div class="item"><strong>'+a+'</strong>'+b+'</div>').join("")}
+async function fetchModelBlobUrl(url,label){log("Downloading "+label+" from MaskForge GitHub Release…");let r;try{r=await fetch(url,{mode:"cors",headers:{Accept:"application/octet-stream"}})}catch(e){throw Error(label+" could not be fetched from MaskForge GitHub Release API: "+(e?.message||String(e))+" · "+url)}if(!r.ok)throw Error(label+" download failed: HTTP "+r.status+" · "+url);const blob=await r.blob();if(!blob.size)throw Error(label+" download returned an empty asset · "+url);log(label+" downloaded: "+(blob.size/1048576).toFixed(1)+" MiB");return URL.createObjectURL(blob)}
 async function fetchBytes(url,label){log("Downloading "+label+"…");const r=await fetch(url,{mode:"cors",headers:{Accept:"application/octet-stream"}});if(!r.ok)throw Error(label+" download failed: HTTP "+r.status);const b=await r.arrayBuffer();log(label+" downloaded: "+(b.byteLength/1048576).toFixed(1)+" MiB");return b}
 function bytesToUnicode(){const bs=[...Array(94)].map((_,i)=>i+33).concat([...Array(12)].map((_,i)=>i+161),[...Array(2)].map((_,i)=>i+174),[...Array(30)].map((_,i)=>i+ 'ÿ'.charCodeAt(0)-29));const cs=bs.slice();let n=0;for(let b=0;b<256;b++)if(!bs.includes(b)){bs.push(b);cs.push(256+n++)}const map=Object.fromEntries(bs.map((b,i)=>[b,String.fromCharCode(cs[i])]));return {map,chars:cs.map(cp=>String.fromCharCode(cp))}}
 async function makeTokenizer(){const gz=await fetchBytes(BPE_URL,"CLIP BPE vocabulary");const stream=new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));const text=await new Response(stream).text();const lines=text.split("\n").slice(1,49152-256-2+1);const merges=lines.map(x=>x.trim().split(" ")).filter(x=>x.length===2);const byteMap=bytesToUnicode(),bt=byteMap.map,vocab=byteMap.chars;const all=[...vocab,...vocab.map(x=>x+"</w>"),...merges.map(x=>x.join("")),"<|startoftext|>","<|endoftext|>"];const enc=new Map(all.map((x,i)=>[x,i]));const ranks=new Map(merges.map((x,i)=>[x.join(" "),i]));const cache=new Map();function bpe(token){if(cache.has(token))return cache.get(token);let word=[...token.slice(0,-1),token.slice(-1)+"</w>"];while(word.length>1){let best=-1,pair=null;for(let i=0;i<word.length-1;i++){const key=word[i]+" "+word[i+1],rank=ranks.get(key);if(rank!==undefined&&(best<0||rank<best)){best=rank;pair=[word[i],word[i+1]]}}if(!pair)break;const next=[];for(let i=0;i<word.length;i++){if(i<word.length-1&&word[i]===pair[0]&&word[i+1]===pair[1]){next.push(pair[0]+pair[1]);i++}else next.push(word[i])}word=next}const out=word.join(" ");cache.set(token,out);return out}
@@ -89,18 +90,17 @@ initStage="configuring ONNX Runtime WebGPU adapter";if(ort.env.webgpu){ort.env.w
 initStage="resolving MaskForge GitHub Release assets";await resolveReleaseUrls();log("Resolved all SAM 3 assets from MaskForge GitHub Release sam3-onnx-v0.7.0.");initStage="loading CLIP tokenizer from MaskForge GitHub Release";tokenizer=await makeTokenizer();
 for(const [key,label] of [["image","SAM 3 FP16 fused image encoder"],["language","SAM 3 FP16 language encoder"],["decoder","SAM 3 FP16 decoder"]]){
 let modelSource,sessionOptions={executionProviders:["webgpu"],graphOptimizationLevel:"all"};
+let revokeModelSource=null;
 if(key==="image"){
-// Let ORT fetch the large graph directly instead of first materializing a second 886 MiB ArrayBuffer in page JS.
-initStage="creating image WebGPU session from MaskForge GitHub Release API";
-modelSource=URLS.image[variant];
+initStage="downloading image encoder from MaskForge GitHub Release";
+modelSource=await fetchModelBlobUrl(URLS.image[variant],label);revokeModelSource=modelSource;
 sessionOptions.graphOptimizationLevel="disabled";
-log("Creating "+(variant==="fused"?"fused":"non-fused")+" image WebGPU session from MaskForge GitHub Release; bypassing the extra page-level model ArrayBuffer. Graph optimization disabled to reduce session-load peak memory.");
+log("Creating "+(variant==="fused"?"fused":"non-fused")+" image WebGPU session from MaskForge GitHub Release blob URL. Graph optimization disabled to reduce session-load peak memory.");
 }else{
-initStage="downloading "+key+" model";modelSource=await fetchBytes(URLS[key],label);
-initStage="creating "+key+" WebGPU session ("+(modelSource.byteLength/1048576).toFixed(1)+" MiB)";
-log("Creating "+key+" WebGPU session; model bytes "+modelSource.byteLength+".");
+initStage="downloading "+key+" model from MaskForge GitHub Release";modelSource=await fetchModelBlobUrl(URLS[key],label);revokeModelSource=modelSource;
+initStage="creating "+key+" WebGPU session from downloaded release asset";
 }
-try{sessions[key]=await ort.InferenceSession.create(modelSource,sessionOptions);}catch(sessionError){log("SESSION CREATE FAILED ["+key+"]: "+describeError(sessionError));throw sessionError;}
+try{sessions[key]=await ort.InferenceSession.create(modelSource,sessionOptions);}catch(sessionError){log("SESSION CREATE FAILED ["+key+"]: "+describeError(sessionError));throw sessionError;}finally{if(revokeModelSource)URL.revokeObjectURL(revokeModelSource);}
 log(label+" session created. Inputs: "+sessions[key].inputNames.join(", ")+" · Outputs: "+sessions[key].outputNames.join(", "));
 card();
 }
