@@ -306,20 +306,28 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     }
     decode(points, null, false);
   }
+  function restorePromptSnapshot(snapshot: PromptSnapshot) {
+    adapterRef.current?.resetMaskInput();
+    if (!snapshot.points.length && !snapshot.box) {
+      setPoints([]); setBox(null); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); setScore(null);
+      setStatus("Prompt history restored. Add a prompt to generate a mask.");
+      setPhase("ready");
+      return;
+    }
+    decode(snapshot.points, snapshot.box, false);
+  }
   function undoPrompt() {
     const previous = promptUndoRef.current.pop();
     if (!previous) return;
     promptRedoRef.current.push({ points: points.map(item => ({ ...item })), box: box ? { ...box } : null });
-    adapterRef.current?.resetMaskInput();
-    decode(previous.points, previous.box, false);
+    restorePromptSnapshot(previous);
     publishPromptHistory();
   }
   function redoPrompt() {
     const next = promptRedoRef.current.pop();
     if (!next) return;
     promptUndoRef.current.push({ points: points.map(item => ({ ...item })), box: box ? { ...box } : null });
-    adapterRef.current?.resetMaskInput();
-    decode(next.points, next.box, false);
+    restorePromptSnapshot(next);
     publishPromptHistory();
   }
   useEffect(() => { publishPromptHistory(); }, [points, onPromptHistoryHandlers]);
