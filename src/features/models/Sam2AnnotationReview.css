@@ -84,8 +84,8 @@
   margin-top:1px; border-radius:50%; color:var(--orange);
   background:#34251f; font-size:10px;
 }
-.sam2-toolkit-progress { height:3px; overflow:hidden; border-radius:3px; background:var(--line); }
-.sam2-toolkit-progress span { display:block; height:100%; border-radius:3px; background:var(--orange); }
+.ai-toolkit-loading-progress { height:3px; overflow:hidden; border-radius:3px; background:var(--line); }
+.ai-toolkit-loading-progress span { display:block; height:100%; border-radius:3px; background:var(--orange); }
 .sam2-raster-edit-section .studio-raster-edit-toolbar { gap:6px; }
 .sam2-raster-edit-section .studio-raster-edit-toolbar button {
   min-height:33px; border:1px solid var(--line); border-radius:4px;
@@ -312,26 +312,26 @@
 
 
 /* AI Assist: status-first hierarchy and unified prompt controls */
-.ai-floating-toolkit > .sam2-model-status { margin-left:13px; margin-right:13px; }
-.ai-floating-toolkit > .sam2-model-status { display:grid; gap:7px; margin-top:13px; }
-.sam2-model-status > .sam2-section-heading { padding:0 1px; }
-.sam2-model-status .sam2-toolkit-runtime {
+.ai-floating-toolkit > .ai-model-status { margin-left:13px; margin-right:13px; }
+.ai-floating-toolkit > .ai-model-status { display:grid; gap:7px; margin-top:13px; }
+.ai-model-status > .sam2-section-heading { padding:0 1px; }
+.ai-model-status .sam2-toolkit-runtime {
   display:grid; align-content:center; gap:5px;
   min-height:70px; box-sizing:border-box; padding:8px 10px;
   border-radius:5px; background:#202329;
   color:#c5c3bc; font-size:10px; line-height:1.5;
 }
-.sam2-model-status .sam2-toolkit-runtime small {
+.ai-model-status .sam2-toolkit-runtime small {
   color:var(--muted); font:9px var(--mono); line-height:1.5; overflow-wrap:anywhere;
 }
-.sam2-model-status .sam2-toolkit-runtime .sam2-toolkit-runtime-meta {
+.ai-model-status .sam2-toolkit-runtime .sam2-toolkit-runtime-meta {
   color:var(--muted); font:9px var(--mono); line-height:1.4; font-variant-numeric:tabular-nums;
 }
-.sam2-model-status .sam2-toolkit-runtime button {
+.ai-model-status .sam2-toolkit-runtime button {
   justify-self:start; padding:5px 8px; border:1px solid var(--line);
   border-radius:4px; color:var(--bone); background:var(--panel-raised); font-size:10px;
 }
-.sam2-model-status .sam2-phase-error { color:#e59a8d; }
+.ai-model-status .sam2-phase-error { color:#e59a8d; }
 .ai-floating-toolkit > .sam2-prompt-section { margin-top:11px; }
 .sam2-prompt-modes { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
 .sam2-prompt-modes button.sam2-prompt-control,
@@ -368,8 +368,8 @@
 }
 .ai-floating-toolkit > .sam2-toolkit-actions { margin-top:10px; }
 @media(max-width:760px) {
-  .ai-floating-toolkit > .sam2-model-status { margin-left:10px; margin-right:10px; }
-  .ai-floating-toolkit > .sam2-model-status { margin-top:10px; }
+  .ai-floating-toolkit > .ai-model-status { margin-left:10px; margin-right:10px; }
+  .ai-floating-toolkit > .ai-model-status { margin-top:10px; }
   .sam2-prompt-modes { gap:4px; }
   .sam2-prompt-modes button.sam2-prompt-control,
   .sam2-clear-prompts.sam2-prompt-control { min-height:36px; gap:4px; padding-inline:3px; font-size:8px; }
@@ -388,7 +388,7 @@
   border-color:transparent !important;
   box-shadow:none !important;
 }
-.sam2-model-status .sam2-model-error {
+.ai-model-status .ai-model-status-error {
   display:block;
   color:#e5a99c;
   font-size:9px;
@@ -638,8 +638,8 @@
 }
 .ai-floating-toolkit > * { flex:0 0 auto; min-width:0; }
 .ai-floating-toolkit > .sam2-model-picker { margin:12px 13px 0; }
-.ai-floating-toolkit > .sam2-model-status { margin:12px 13px 0; }
-.ai-floating-toolkit > .sam2-model-status + .sam2-toolkit-section,
+.ai-floating-toolkit > .ai-model-status { margin:12px 13px 0; }
+.ai-floating-toolkit > .ai-model-status + .sam2-toolkit-section,
 .ai-floating-toolkit > .sam3-toolkit,
 .ai-floating-toolkit > .sam2-yolo-section { margin-top:12px; }
 .sam2-model-picker { display:grid; gap:8px; min-width:0; }
@@ -650,29 +650,29 @@
 }
 .sam2-model-select:focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
 .sam2-model-availability { margin:0; color:var(--muted); font-size:9px; line-height:1.55; }
-.sam2-model-status { display:grid; gap:7px; min-width:0; }
-.sam2-model-status > .sam2-section-heading { min-height:18px; }
-.sam2-model-status .sam2-toolkit-runtime {
+.ai-model-status { display:grid; gap:7px; min-width:0; }
+.ai-model-status > .sam2-section-heading { min-height:18px; }
+.ai-model-status .sam2-toolkit-runtime {
   min-height:58px; padding:9px 10px; border:1px solid var(--line-soft);
   border-radius:6px; border-left:2px solid #6b765f; background:#1d2328;
   overflow-wrap:anywhere;
 }
-.sam2-model-status .sam2-phase-loading,
-.sam2-model-status .sam2-phase-encoding,
-.sam2-model-status .sam2-phase-decoding { color:#d6b18d; }
-.sam2-model-status .sam2-phase-ready { color:#a8d0b0; }
-.sam2-model-status .sam2-phase-error { color:#e59a8d; }
-.sam2-model-error {
+.ai-model-status .sam2-phase-loading,
+.ai-model-status .sam2-phase-encoding,
+.ai-model-status .sam2-phase-decoding { color:#d6b18d; }
+.ai-model-status .sam2-phase-ready { color:#a8d0b0; }
+.ai-model-status .sam2-phase-error { color:#e59a8d; }
+.ai-model-status-error {
   display:flex; align-items:flex-start; gap:8px; padding:9px 10px;
   border:1px solid #69423d; border-radius:5px; color:#e5a69b;
   background:#2a201f; font-size:9px; line-height:1.5; overflow-wrap:anywhere;
 }
-.sam2-model-error button {
+.ai-model-status-error button {
   flex:0 0 auto; padding:5px 8px; border:1px solid #76534a;
   border-radius:4px; color:#f0c5b8; background:#352522; font-size:9px;
 }
 .sam3-toolkit { margin:0 13px; gap:12px; }
-.sam3-toolkit .sam2-model-status { margin:0; }
+.sam3-toolkit .ai-model-status { margin:0; }
 .sam3-toolkit .sam2-prompt-section { margin:0; }
 .sam3-toolkit .sam2-suggestions-section { margin:0; }
 .sam3-toolkit .sam2-toolkit-hint { margin:0; }
@@ -687,7 +687,7 @@
 .sam3-toolkit .sam2-yolo-accept,
 .sam3-toolkit .sam2-yolo-reject { min-height:30px; padding:5px 9px; border-radius:5px; font-size:9px; }
 .sam2-yolo-section { max-height:none !important; overflow:visible !important; }
-.sam2-yolo-section .sam2-model-status { margin:0; }
+.sam2-yolo-section .ai-model-status { margin:0; }
 .sam2-yolo-section .sam2-yolo-review { margin-top:0; }
 .sam2-yolo-review-heading { align-items:center; }
 .sam2-yolo-candidate { background:#1a1e23; border-color:var(--line-soft); }
@@ -701,7 +701,7 @@
 @media(max-width:760px) {
   .ai-floating-toolkit { max-height:calc(100% - 18px); }
   .ai-floating-toolkit > .sam2-model-picker,
-  .ai-floating-toolkit > .sam2-model-status { margin-left:10px; margin-right:10px; }
+  .ai-floating-toolkit > .ai-model-status { margin-left:10px; margin-right:10px; }
   .sam3-toolkit { margin-left:10px; margin-right:10px; }
   .sam2-yolo-candidate-actions { grid-template-columns:minmax(0,1fr) minmax(70px,auto); }
 }
@@ -791,12 +791,12 @@
 .ai-toolkit-scroll::-webkit-scrollbar { width:8px; }
 .ai-toolkit-scroll::-webkit-scrollbar-track { background:#1b2026; border-radius:8px; }
 .ai-toolkit-scroll::-webkit-scrollbar-thumb { background:#626872; border:2px solid #1b2026; border-radius:8px; }
-.ai-toolkit-scroll > .sam2-model-status,
+.ai-toolkit-scroll > .ai-model-status,
 .ai-toolkit-scroll > .sam2-toolkit-section,
 .ai-toolkit-scroll > .sam2-direct-review-actions,
-.ai-toolkit-scroll > .sam2-model-error,
+.ai-toolkit-scroll > .ai-model-status-error,
 .ai-toolkit-scroll > .sam2-toolkit-hint { margin:0 !important; min-width:0; }
-.ai-toolkit-scroll > .sam2-model-status { display:grid; gap:7px; }
+.ai-toolkit-scroll > .ai-model-status { display:grid; gap:7px; }
 .ai-toolkit-scroll > .sam3-toolkit, .ai-toolkit-scroll > .sam2-yolo-section { margin:0 !important; min-width:0; }
 .ai-toolkit-scroll .sam3-toolkit { display:grid; gap:12px; }
 .ai-toolkit-scroll .sam3-toolkit > * { min-width:0; }
@@ -973,15 +973,15 @@
   border: 2px solid #1b2026;
   border-radius: 8px;
 }
-.ai-toolkit-scroll > .sam2-model-status,
+.ai-toolkit-scroll > .ai-model-status,
 .ai-toolkit-scroll > .sam2-toolkit-section,
 .ai-toolkit-scroll > .sam2-direct-review-actions,
-.ai-toolkit-scroll > .sam2-model-error,
+.ai-toolkit-scroll > .ai-model-status-error,
 .ai-toolkit-scroll > .sam2-toolkit-hint { margin: 0 !important; }
 
-.sam2-model-status { gap: 9px; }
-.sam2-model-status > .sam2-section-heading { min-height: 19px; }
-.sam2-model-status .sam2-toolkit-runtime {
+.ai-model-status { gap: 9px; }
+.ai-model-status > .sam2-section-heading { min-height: 19px; }
+.ai-model-status .sam2-toolkit-runtime {
   min-height: 76px;
   gap: 7px;
   padding: 11px 12px;
@@ -992,17 +992,17 @@
   color: #d0d8d1;
   font: 11px/1.5 var(--ai-font-sans);
 }
-.sam2-model-status .sam2-toolkit-runtime-meta {
+.ai-model-status .sam2-toolkit-runtime-meta {
   color: #9ca99f;
   font: 9.5px/1.45 var(--ai-font-mono);
   font-variant-numeric: tabular-nums;
 }
-.sam2-model-status .sam2-phase-loading,
-.sam2-model-status .sam2-phase-encoding,
-.sam2-model-status .sam2-phase-decoding { color: #d7b58e; }
-.sam2-model-status .sam2-phase-ready { color: #a8d0b0; }
-.sam2-model-status .sam2-phase-error { color: #e5a096; }
-.sam2-model-status .sam2-toolkit-runtime button {
+.ai-model-status .sam2-phase-loading,
+.ai-model-status .sam2-phase-encoding,
+.ai-model-status .sam2-phase-decoding { color: #d7b58e; }
+.ai-model-status .sam2-phase-ready { color: #a8d0b0; }
+.ai-model-status .sam2-phase-error { color: #e5a096; }
+.ai-model-status .sam2-toolkit-runtime button {
   min-height: 30px;
   padding: 6px 10px;
   border: 1px solid #59634f;
@@ -1126,7 +1126,7 @@
 }
 
 .sam3-toolkit { gap: 13px; }
-.sam3-toolkit .sam2-model-status { gap: 9px; }
+.sam3-toolkit .ai-model-status { gap: 9px; }
 .sam3-prompt-row { gap: 8px; }
 .sam3-prompt-row input {
   min-height: 42px;
@@ -1306,24 +1306,26 @@
 }
 
 
-/* Model status sits at the start of the scrollable main workspace, above model selection. */
-.ai-toolkit-scroll > .sam2-model-status {
-  width: 100%;
-  min-width: 0;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-
-/* AI Assist refinements: edge-mounted shared loader, model slider, compact review rows. */
-.ai-toolkit-scroll { position:relative; }
-.ai-toolkit-scroll > .ai-toolkit-loading-progress {
-  position:absolute; top:0; left:0; right:0; z-index:10;
-  display:block; width:auto; height:3px; margin:0; padding:0; border-radius:0;
+/* Shared loader is part of the fixed AI Toolkit header region, outside the scroll viewport. */
+.ai-toolkit-fixed > .ai-toolkit-loading-progress {
+  display:block;
+  position:relative;
+  width:100%;
+  height:3px;
+  margin:0;
+  padding:0;
+  overflow:hidden;
+  border-radius:0;
+  background:var(--line);
   pointer-events:none;
 }
-.ai-toolkit-scroll > .ai-toolkit-loading-progress > span { border-radius:0; }
-.ai-toolkit-scroll > .ai-toolkit-loading-progress.is-indeterminate > span {
+.ai-toolkit-fixed > .ai-toolkit-loading-progress > span {
+  display:block;
+  height:100%;
+  border-radius:0;
+  background:var(--orange);
+}
+.ai-toolkit-fixed > .ai-toolkit-loading-progress.is-indeterminate > span {
   width:32% !important;
   animation:ai-assist-loader-sweep 1.25s ease-in-out infinite;
 }
@@ -1381,12 +1383,12 @@
 }
 .ai-toolkit-scroll .sam2-yolo-quality-warning { grid-column:1 / -1; }
 @media(max-width:760px) {
-  .ai-toolkit-scroll > .ai-toolkit-loading-progress { top:0; left:0; right:0; }
+  .ai-toolkit-fixed > .ai-toolkit-loading-progress { top:0; left:0; right:0; }
   .ai-toolkit-scroll .sam3-candidate { grid-template-columns:minmax(0,1fr) auto; }
   .ai-toolkit-scroll .sam3-candidate-actions { justify-content:flex-end; }
 }
 @media(prefers-reduced-motion:reduce) {
-  .ai-toolkit-scroll > .ai-toolkit-loading-progress.is-indeterminate > span { animation:none; }
+  .ai-toolkit-fixed > .ai-toolkit-loading-progress.is-indeterminate > span { animation:none; }
 }
 
 
@@ -1597,7 +1599,7 @@
 
 
 /* Unified model status: diagnostics are available on demand inside the status panel. */
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-panel {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-panel {
   display:block;
   height:auto;
   min-height:0;
@@ -1609,7 +1611,7 @@
   border-radius:6px;
   background:#171c22;
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-summary {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-summary {
   display:flex;
   align-items:center;
   gap:8px;
@@ -1620,18 +1622,18 @@
   cursor:pointer;
   user-select:none;
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-summary::-webkit-details-marker { display:none; }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-summary > span:first-child {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-summary::-webkit-details-marker { display:none; }
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-summary > span:first-child {
   color:#c2c9cf;
   font:600 8px/1.3 var(--ai-font-mono);
   letter-spacing:.75px;
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-summary > span:nth-child(2) {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-summary > span:nth-child(2) {
   margin-left:auto;
   color:#89949e;
   font:8px var(--ai-font-mono);
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-disclosure {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-disclosure {
   width:7px;
   height:7px;
   border-right:1px solid #aeb7bf;
@@ -1639,50 +1641,50 @@
   transform:rotate(45deg) translateY(-2px);
   transition:transform 120ms ease;
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-panel[open] .ai-diagnostics-disclosure {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-panel[open] .ai-diagnostics-disclosure {
   transform:rotate(225deg) translate(-1px,-1px);
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-content {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-content {
   display:grid;
   gap:7px;
   padding:0 9px 9px;
   border-top:1px solid #2d353e;
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-heading {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-heading {
   min-height:25px;
   padding-top:6px;
   font:8px/1.3 var(--ai-font-mono);
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-heading button {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-heading button {
   min-height:22px;
   padding:3px 7px;
   font:8px var(--ai-font-sans);
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-list {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-list {
   height:112px;
   max-height:112px;
   overflow-y:auto;
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostics-empty {
+.ai-floating-toolkit .ai-model-status .ai-diagnostics-empty {
   font:9px/1.4 var(--ai-font-sans);
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostic-entry {
+.ai-floating-toolkit .ai-model-status .ai-diagnostic-entry {
   font-size:8px;
 }
-.ai-floating-toolkit .sam2-model-status .ai-diagnostic-entry small {
+.ai-floating-toolkit .ai-model-status .ai-diagnostic-entry small {
   font-size:8px;
 }
 
 
 /* SAM 2.1 — refined model status and prompt workspace */
-.ai-floating-toolkit > .sam2-model-status {
+.ai-floating-toolkit > .ai-model-status {
   gap: 9px;
 }
-.sam2-model-status > .sam2-section-heading {
+.ai-model-status > .sam2-section-heading {
   align-items: center;
   min-height: 20px;
 }
-.sam2-model-status .sam2-section-meta {
+.ai-model-status .sam2-section-meta {
   padding: 4px 7px;
   border: 1px solid var(--line-soft);
   border-radius: 4px;
@@ -1690,7 +1692,7 @@
   font-size: 8px;
   letter-spacing: .45px;
 }
-.sam2-status-card {
+.ai-model-status-card {
   display: grid;
   grid-template-columns: 7px minmax(0, 1fr);
   align-items: start;
@@ -1701,7 +1703,7 @@
   background: #20242a;
   color: #d5d1c9;
 }
-.sam2-status-indicator {
+.ai-model-status-indicator {
   width: 7px;
   height: 7px;
   margin-top: 4px;
@@ -1709,41 +1711,41 @@
   background: #858b94;
   box-shadow: 0 0 0 3px #858b9418;
 }
-.sam2-status-card.sam2-phase-ready .sam2-status-indicator {
+.ai-model-status-card.sam2-phase-ready .ai-model-status-indicator {
   background: #8fc69b;
   box-shadow: 0 0 0 3px #8fc69b1b;
 }
-.sam2-status-card.sam2-phase-loading .sam2-status-indicator,
-.sam2-status-card.sam2-phase-encoding .sam2-status-indicator,
-.sam2-status-card.sam2-phase-decoding .sam2-status-indicator {
+.ai-model-status-card.sam2-phase-loading .ai-model-status-indicator,
+.ai-model-status-card.sam2-phase-encoding .ai-model-status-indicator,
+.ai-model-status-card.sam2-phase-decoding .ai-model-status-indicator {
   background: var(--orange);
   box-shadow: 0 0 0 3px #ff70481c;
 }
-.sam2-status-card.sam2-phase-error {
+.ai-model-status-card.sam2-phase-error {
   border-color: #68413d;
   background: #282120;
 }
-.sam2-status-card.sam2-phase-error .sam2-status-indicator {
+.ai-model-status-card.sam2-phase-error .ai-model-status-indicator {
   background: #df887d;
   box-shadow: 0 0 0 3px #df887d1c;
 }
-.sam2-status-content {
+.ai-model-status-content {
   display: grid;
   min-width: 0;
   gap: 10px;
 }
-.sam2-status-message {
+.ai-model-status-message {
   color: #dedad2;
   font-size: 10px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.sam2-status-metrics {
+.ai-model-status-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
-.sam2-status-metrics > span {
+.ai-model-status-metrics > span {
   display: grid;
   min-width: 0;
   gap: 3px;
@@ -1752,19 +1754,19 @@
   border-radius: 4px;
   background: #191d22;
 }
-.sam2-status-metrics small {
+.ai-model-status-metrics small {
   color: #858b94;
   font: 7px var(--mono);
   letter-spacing: .55px;
 }
-.sam2-status-metrics strong {
+.ai-model-status-metrics strong {
   min-width: 0;
   color: #d4cfc5;
   font: 9px var(--mono);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.sam2-status-content > button {
+.ai-model-status-content > button {
   justify-self: start;
   min-height: 27px;
   padding: 5px 9px;
@@ -1871,7 +1873,7 @@
   border-left: 2px solid var(--orange);
 }
 @media(max-width: 420px) {
-  .sam2-status-metrics {
+  .ai-model-status-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .sam2-prompt-heading {
@@ -1891,13 +1893,10 @@
 }
 
 
-/* Shared model status presentation across SAM 2.1, SAM 3 and YOLO variants.
-   Keep telemetry in one integrated surface rather than four nested mini-cards. */
-.ai-floating-toolkit .sam2-model-status .sam2-status-card,
-.sam3-toolkit .sam2-model-status .sam2-status-card,
-.sam2-yolo-section .sam2-model-status .sam2-status-card {
+/* Shared AI Model Status presentation for every model in the AI Toolkit. */
+.ai-floating-toolkit .ai-model-status .ai-model-status-card {
   display:grid;
-  grid-template-columns:7px minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr);
   align-items:start;
   gap:10px;
   min-width:0;
@@ -1907,7 +1906,7 @@
   background:#20262d;
   color:#d8d6cf;
 }
-.sam2-status-indicator {
+.ai-model-status-indicator {
   width:7px;
   height:7px;
   margin-top:5px;
@@ -1915,20 +1914,20 @@
   background:#89939d;
   box-shadow:0 0 0 3px #89939d18;
 }
-.sam2-status-card.sam2-phase-ready .sam2-status-indicator { background:#91c6a0; box-shadow:0 0 0 3px #91c6a01c; }
-.sam2-status-card.sam2-phase-loading .sam2-status-indicator,
-.sam2-status-card.sam2-phase-encoding .sam2-status-indicator,
-.sam2-status-card.sam2-phase-decoding .sam2-status-indicator { background:#ff805c; box-shadow:0 0 0 3px #ff805c22; }
-.sam2-status-card.sam2-phase-error { border-color:#69443f; background:#282322; }
-.sam2-status-card.sam2-phase-error .sam2-status-indicator { background:#df887d; box-shadow:0 0 0 3px #df887d20; }
-.sam2-status-content { display:grid; gap:9px; min-width:0; }
-.sam2-status-message {
+.ai-model-status-card.sam2-phase-ready .ai-model-status-indicator { background:#91c6a0; box-shadow:0 0 0 3px #91c6a01c; }
+.ai-model-status-card.sam2-phase-loading .ai-model-status-indicator,
+.ai-model-status-card.sam2-phase-encoding .ai-model-status-indicator,
+.ai-model-status-card.sam2-phase-decoding .ai-model-status-indicator { background:#ff805c; box-shadow:0 0 0 3px #ff805c22; }
+.ai-model-status-card.sam2-phase-error { border-color:#69443f; background:#282322; }
+.ai-model-status-card.sam2-phase-error .ai-model-status-indicator { background:#df887d; box-shadow:0 0 0 3px #df887d20; }
+.ai-model-status-content { display:grid; gap:9px; min-width:0; }
+.ai-model-status-message {
   min-width:0;
   color:#e1ded7;
   font:10px/1.5 var(--ai-font-sans);
   overflow-wrap:anywhere;
 }
-.sam2-status-metrics {
+.ai-model-status-metrics {
   display:flex;
   align-items:stretch;
   flex-wrap:wrap;
@@ -1937,7 +1936,7 @@
   padding-top:8px;
   border-top:1px solid #343d46;
 }
-.sam2-status-metrics > span {
+.ai-model-status-metrics > span {
   display:flex;
   align-items:baseline;
   gap:5px;
@@ -1948,37 +1947,37 @@
   border-radius:0;
   background:transparent;
 }
-.sam2-status-metrics > span + span {
+.ai-model-status-metrics > span + span {
   padding-left:10px;
   border-left:1px solid #414a53;
 }
-.sam2-status-metrics small {
+.ai-model-status-metrics small {
   color:#89949e;
   font:7px/1.3 var(--ai-font-mono);
   letter-spacing:.45px;
   white-space:nowrap;
 }
-.sam2-status-metrics strong {
+.ai-model-status-metrics strong {
   min-width:0;
   color:#d9d5cc;
   font:9px/1.35 var(--ai-font-mono);
   font-variant-numeric:tabular-nums;
   overflow-wrap:anywhere;
 }
-.sam2-status-progress {
+.ai-model-status-progress {
   height:3px;
   overflow:hidden;
   border-radius:3px;
   background:#39434d;
 }
-.sam2-status-progress > span {
+.ai-model-status-progress > span {
   display:block;
   height:100%;
   border-radius:inherit;
   background:#ff805c;
   transition:width 160ms ease;
 }
-.sam2-status-content > button {
+.ai-model-status-content > button {
   justify-self:start;
   min-height:27px;
   padding:5px 9px;
@@ -1990,28 +1989,28 @@
   font-weight:600;
 }
 @media(max-width:420px) {
-  .sam2-status-card { padding:10px; }
-  .sam2-status-metrics > span { padding-right:7px; margin-right:7px; }
-  .sam2-status-metrics > span + span { padding-left:7px; }
+  .ai-model-status-card { padding:10px; }
+  .ai-model-status-metrics > span { padding-right:7px; margin-right:7px; }
+  .ai-model-status-metrics > span + span { padding-left:7px; }
 }
 
 
 /* Unified telemetry: status light sits beside the state label; metrics stay on one compact line. */
-.ai-floating-toolkit .sam2-model-status > .sam2-section-heading .sam2-status-indicator,
-.sam3-toolkit .sam2-model-status > .sam2-section-heading .sam2-status-indicator,
-.sam2-yolo-section .sam2-model-status > .sam2-section-heading .sam2-status-indicator {
+.ai-floating-toolkit .ai-model-status > .sam2-section-heading .ai-model-status-indicator,
+.sam3-toolkit .ai-model-status > .sam2-section-heading .ai-model-status-indicator,
+.sam2-yolo-section .ai-model-status > .sam2-section-heading .ai-model-status-indicator {
   flex:0 0 7px;
   width:7px;
   height:7px;
   margin:0 0 0 auto;
 }
-.sam2-status-indicator.sam2-phase-ready { background:#91c6a0; box-shadow:0 0 0 3px #91c6a01c; }
-.sam2-status-indicator.sam2-phase-loading,
-.sam2-status-indicator.sam2-phase-encoding,
-.sam2-status-indicator.sam2-phase-decoding { background:#ff805c; box-shadow:0 0 0 3px #ff805c22; }
-.sam2-status-indicator.sam2-phase-error { background:#df887d; box-shadow:0 0 0 3px #df887d20; }
-.sam2-status-card { grid-template-columns:minmax(0,1fr); }
-.sam2-status-metrics {
+.ai-model-status-indicator.sam2-phase-ready { background:#91c6a0; box-shadow:0 0 0 3px #91c6a01c; }
+.ai-model-status-indicator.sam2-phase-loading,
+.ai-model-status-indicator.sam2-phase-encoding,
+.ai-model-status-indicator.sam2-phase-decoding { background:#ff805c; box-shadow:0 0 0 3px #ff805c22; }
+.ai-model-status-indicator.sam2-phase-error { background:#df887d; box-shadow:0 0 0 3px #df887d20; }
+.ai-model-status-card { grid-template-columns:minmax(0,1fr); }
+.ai-model-status-metrics {
   display:flex;
   align-items:center;
   flex-wrap:nowrap;
@@ -2022,8 +2021,8 @@
   padding-top:7px;
   scrollbar-width:none;
 }
-.sam2-status-metrics::-webkit-scrollbar { display:none; }
-.sam2-status-metrics > span {
+.ai-model-status-metrics::-webkit-scrollbar { display:none; }
+.ai-model-status-metrics > span {
   display:flex;
   flex:0 0 auto;
   align-items:baseline;
@@ -2033,10 +2032,10 @@
   padding:1px 8px;
   white-space:nowrap;
 }
-.sam2-status-metrics > span:first-child { padding-left:0; }
-.sam2-status-metrics > span + span { border-left:1px solid #414a53; }
-.sam2-status-metrics small { font-size:7px; white-space:nowrap; }
-.sam2-status-metrics strong { font-size:8px; white-space:nowrap; }
+.ai-model-status-metrics > span:first-child { padding-left:0; }
+.ai-model-status-metrics > span + span { border-left:1px solid #414a53; }
+.ai-model-status-metrics small { font-size:7px; white-space:nowrap; }
+.ai-model-status-metrics strong { font-size:8px; white-space:nowrap; }
 
 /* Confidence control: consistent thumb sizing and restrained motion feedback. */
 .ai-floating-toolkit .sam2-yolo-range::-webkit-slider-thumb {
@@ -2089,7 +2088,7 @@
   border-top:1px solid #303943;
 }
 @media(max-width:420px) {
-  .sam2-status-metrics > span { padding-inline:6px; }
+  .ai-model-status-metrics > span { padding-inline:6px; }
 }
 @media(prefers-reduced-motion:reduce) {
   .ai-floating-toolkit .sam2-yolo-class-disclosure,
