@@ -57,7 +57,7 @@ The v0.7.0 model card lists approximately 1.8 GB for the image encoder, 1.6 GB f
 
 A second isolated page, `public/sam3-text-prototype.html`, now implements the proposed browser pipeline:
 - user selects a local image and enters a text concept;
-- FP16 fused image encoder, FP16 language encoder, and FP16 decoder are fetched on demand from the versioned Hugging Face model repository; the tokenizer is fetched from the same-origin MaskForge deployment;
+- FP16 fused image encoder, FP16 language encoder, FP16 decoder, and CLIP tokenizer are fetched on demand from the MaskForge GitHub Release through the GitHub Releases REST API;
 - CLIP BPE vocabulary is fetched from the same MaskForge GitHub Release and decoded in-browser;
 - image preprocessing resizes to 1008×1008 RGB CHW;
 - language tokens are encoded to the 32-token CLIP context;
