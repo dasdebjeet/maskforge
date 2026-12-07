@@ -116,9 +116,12 @@ jobs:
           RELEASE_TAG: sam3-onnx-v0.7.0
         run: |
           set -euo pipefail
+          assets="$(gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
           gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets \
             --jq '.assets[] | [.name, .size, .url] | @tsv'
           for asset in sam3_image_encoder_fused_fp16.onnx sam3_language_encoder_fp16.onnx sam3_decoder_fp16.onnx bpe_simple_vocab_16e6.txt.gz SAM_LICENSE.txt sam3-onnx-provenance.json; do
-            gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets \
-              --jq --arg asset "${asset}" '[.assets[].name] | index($asset) != null' | grep -qx true
+            if ! grep -Fxq "${asset}" <<< "${assets}"; then
+              echo "::error::Missing release asset: ${asset}"
+              exit 1
+            fi
           done
