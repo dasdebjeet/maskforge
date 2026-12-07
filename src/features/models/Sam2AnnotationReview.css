@@ -2095,38 +2095,41 @@
 }
 
 
-/* AI Toolkit header bleed and connected ready-state diagnostics */
-.ai-floating-toolkit .ai-toolkit-header .ai-toolkit-loading-progress {
-  width:calc(100% + 30px);
-  margin-right:-15px;
-  margin-left:-15px;
+/* AI Toolkit: full-bleed loader and connected status/diagnostics across all models. */
+.ai-floating-toolkit > .ai-toolkit-fixed {
+  min-width:0;
+  margin-right:-13px;
+  margin-left:-13px;
 }
-.ai-floating-toolkit .ai-model-status-card.ai-model-phase-ready {
+.ai-floating-toolkit > .ai-toolkit-fixed > .ai-toolkit-header {
+  margin:0;
+}
+.ai-floating-toolkit > .ai-toolkit-fixed > .ai-toolkit-loading-progress {
+  display:block;
+  width:100%;
+  height:3px;
+  margin:0;
+  border-radius:0;
+}
+.ai-floating-toolkit .ai-model-status > .ai-model-status-card {
   border-bottom-left-radius:0;
   border-bottom-right-radius:0;
 }
-.ai-floating-toolkit .ai-model-status-card.ai-model-phase-ready + .ai-diagnostics-panel {
+.ai-floating-toolkit .ai-model-status > .ai-diagnostics-panel {
   margin-top:-9px;
+  border-top:0;
   border-top-left-radius:0;
   border-top-right-radius:0;
-  border-top:0;
 }
 .sam2-section-heading {
-  justify-content:space-between;
-  align-items:center;
-  gap:6px;
   display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
 }
-.ai-floating-toolkit .ai-model-status>.sam2-section-heading .ai-model-status-indicator {
+.ai-floating-toolkit .ai-model-status > .sam2-section-heading .ai-model-status-indicator {
   flex:0 0 4px;
   width:4px;
   height:4px;
   margin:0 0 0 auto;
-}
-@media(max-width:760px) {
-  .ai-floating-toolkit .ai-toolkit-header .ai-toolkit-loading-progress {
-    width:calc(100% + 24px);
-    margin-right:-12px;
-    margin-left:-12px;
-  }
 }
