@@ -154,7 +154,19 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
     <div className="sam3-toolkit">
       <div className="sam2-model-status">
         <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
-        <div className="sam2-toolkit-runtime" role="status"><span>{status}</span><span className="sam2-toolkit-runtime-meta">Inference {inferenceMs === null ? "—" : inferenceMs.toFixed(0) + " ms"} · {size.width ? size.width + " × " + size.height : "image pending"}</span></div>
+        <div className={`sam2-status-card sam2-phase-${phase}`} role="status">
+          <span className="sam2-status-indicator" aria-hidden="true" />
+          <div className="sam2-status-content">
+            <div className="sam2-status-message">{status}</div>
+            <div className="sam2-status-metrics">
+              <span><small>RUNTIME</small><strong>{backend ? backend.toUpperCase() : "—"}</strong></span>
+              <span><small>IMAGE</small><strong>{size.width ? `${size.width} × ${size.height}` : "Pending"}</strong></span>
+              <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
+              <span><small>DETECTIONS</small><strong>{candidates.length}</strong></span>
+            </div>
+            {phase === "loading" && <div className="sam2-status-progress" role="progressbar" aria-label="Loading SAM 3" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>}
+          </div>
+        </div>
         <AiAssistDiagnostics />
       </div>
       <div className="sam2-toolkit-section sam2-prompt-section">
