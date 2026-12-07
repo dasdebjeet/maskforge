@@ -62,7 +62,7 @@ async function loadOrt(): Promise<OrtModule> {
   return loaded;
 }
 
-function reportAssetProgress(id: number, asset: string, progress: number | null, stage: string) {
+function reportAssetProgress(id: number, progress: number | null, stage: string) {
   reply(id, "progress", {
     bytes: progress === null ? 0 : progress,
     totalBytes: 100,
@@ -73,7 +73,7 @@ function reportAssetProgress(id: number, asset: string, progress: number | null,
 function assetCallbacks(id: number, asset: string, stage: string, onProgress?: (progress: number | null) => void) {
   return {
     onProgress: (progress: number | null) => {
-      reportAssetProgress(id, asset, progress, stage);
+      reportAssetProgress(id, progress, stage);
       onProgress?.(progress);
     },
     onDiagnostic: (event: string, details: Record<string, unknown>) => {
@@ -83,7 +83,9 @@ function assetCallbacks(id: number, asset: string, stage: string, onProgress?: (
 }
 
 async function loadAsset(id: number, filename: string, stage: string): Promise<ArrayBuffer> {
-  return loadModelAssetBuffer("sam2.1-tiny", filename, assetCallbacks(id, filename, stage));
+  const buffer = await loadModelAssetBuffer("sam2.1-tiny", filename, assetCallbacks(id, filename, stage));
+  reportAssetProgress(id, 100, stage);
+  return buffer;
 }
 
 async function fetchChunkedModel(parts: readonly string[], id: number): Promise<ArrayBuffer> {
@@ -91,15 +93,16 @@ async function fetchChunkedModel(parts: readonly string[], id: number): Promise<
   const buffers = await Promise.all(parts.map((filename, index) =>
     loadModelAssetBuffer("sam2.1-tiny", filename, assetCallbacks(id, filename, "image encoder", value => {
       progress[index] = value ?? progress[index];
-      reportAssetProgress(id, "wasm-encoder", progress.reduce((sum, item) => sum + item, 0) / parts.length, "image encoder");
+      reportAssetProgress(id, progress.reduce((sum, item) => sum + item, 0) / parts.length, "image encoder");
     })),
   ));
+  progress.fill(100);
+  reportAssetProgress(id, 100, "image encoder");
   const received = buffers.reduce((sum, buffer) => sum + buffer.byteLength, 0);
   if (received <= 100_000_000) {
     throw new Error(`The chunked SAM encoder is incomplete (${received} bytes).`);
   }
   const combined = await new Blob(buffers, { type: "application/octet-stream" }).arrayBuffer();
-  reportAssetProgress(id, "wasm-encoder", 100, "image encoder");
   return combined;
 }
 
