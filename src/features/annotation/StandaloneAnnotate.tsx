@@ -276,9 +276,10 @@ export function StandaloneAnnotate() {
         <div className="standalone-library-header-actions"><span className="standalone-local-note">YOUR IMAGES STAY IN THIS BROWSER</span><button className="create-button" type="button" onClick={() => fileRef.current?.click()} disabled={!isReady || isImporting}><Upload size={14}/>{isImporting ? "Adding…" : "Add images"}</button></div>
       </header>
 
-      <section className="standalone-library-heading">
-        <div><span className="section-kicker">STANDALONE WORKSPACE · NO PROJECT SETUP</span><h1>Image <em>library.</em></h1><p>Manage your images here. Open any image to annotate it with MaskForge tools and AI Assist.</p></div>
-        <div className="standalone-library-count"><strong>{images.length.toString().padStart(2, "0")}</strong><span>IMAGES</span></div>
+      <section className="standalone-library-hero">
+        <span className="section-kicker">IMAGE ANNOTATION · NO SETUP REQUIRED</span>
+        <h1>Annotate images.<br /><em>Keep it simple.</em></h1>
+        <p>Upload an image, draw your annotations, and export them in the format you need. No project setup required.</p>
       </section>
 
       <section className={`standalone-dropzone${isDragging ? " is-active" : ""}`} aria-label="Upload images">
