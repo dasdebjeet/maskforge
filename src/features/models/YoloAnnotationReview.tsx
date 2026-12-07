@@ -105,6 +105,10 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const pending = useRef(new Map<number, { resolve: (reply: WorkerReply) => void; reject: (error: Error) => void; timer: number }>());
   const [modelReady, setModelReady] = useState(false);
   const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
+  const [loadingMs, setLoadingMs] = useState<number | null>(null);
+  const [inferenceMs, setInferenceMs] = useState<number | null>(null);
+  const [modelInputSize, setModelInputSize] = useState<{ width: number; height: number } | null>(null);
+  const loadStartedAt = useRef<number | null>(null);
   const [threshold, setThreshold] = useState(appConfig.yolo.confidenceThreshold);
   const [status, setStatus] = useState(`Preparing the hosted ${modelLabel} model…`);
   const [error, setError] = useState("");
@@ -186,6 +190,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
 
   async function loadModel() {
     if (modelReady || running) return;
+    loadStartedAt.current = performance.now();
+    setLoadingMs(null); setInferenceMs(null); setModelInputSize(null);
     logAiAssist(modelLabel, "initialize-start", { modelId, imageId: image.id });
     setError("");
     setModelReady(false);
@@ -223,12 +229,15 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       ensureWorker();
       const reply = await send("init", { model: buffer, classNames }, [buffer]);
       if (reply.type !== "ready") throw new Error(reply.message || "The hosted model did not initialize.");
+      if (loadStartedAt.current !== null) { setLoadingMs(performance.now() - loadStartedAt.current); loadStartedAt.current = null; }
+      setModelInputSize({ width: reply.inputWidth ?? 640, height: reply.inputHeight ?? 640 });
       setBackend(reply.backend ?? null);
       logAiAssist(modelLabel, "runtime-ready", { backend: reply.backend ?? "unknown", inputWidth: reply.inputWidth, inputHeight: reply.inputHeight, modelVersion: modelVersionRef.current });
       setModelReady(true);
       onPreparationProgressChange?.({ active: false, progress: 100 });
       setStatus(`Hosted ${modelLabel} ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
     } catch (reason) {
+      if (loadStartedAt.current !== null) { setLoadingMs(performance.now() - loadStartedAt.current); loadStartedAt.current = null; }
       logAiAssist(modelLabel, "initialize-failed", { error: reason }, "error");
       setError(reason instanceof Error ? reason.message : "Could not load the hosted YOLO model.");
       onPreparationProgressChange?.({ active: false, progress: null });
@@ -244,7 +253,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       return;
     }
     logAiAssist(modelLabel, "inference-start", { threshold, promptClasses: matchedClassIndices, width: image.width, height: image.height }, "debug");
-    setRunning(true); setError(""); setStatus("Running instance segmentation locally…");
+    setRunning(true); setInferenceMs(null); setError(""); setStatus("Running instance segmentation locally…");
     try {
       const blob = await getOriginalImage(image.id);
       if (!blob) throw new Error("The original image is unavailable in local storage.");
@@ -267,7 +276,9 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         },
         status: "pending", createdAt: Date.now(),
       }));
-      logAiAssist(modelLabel, "inference-complete", { detectionCount: proposals.length, inferenceMs: Number((performance.now() - inferenceStartedAt).toFixed(1)), backend, threshold, detections: proposals.map(candidate => ({ className: candidate.prediction.className, score: candidate.prediction.score, box: candidate.prediction.box })) });
+      const elapsedInferenceMs = Number((performance.now() - inferenceStartedAt).toFixed(1));
+      setInferenceMs(elapsedInferenceMs);
+      logAiAssist(modelLabel, "inference-complete", { detectionCount: proposals.length, inferenceMs: elapsedInferenceMs, backend, threshold, detections: proposals.map(candidate => ({ className: candidate.prediction.className, score: candidate.prediction.score, box: candidate.prediction.box })) });
       setCandidates(proposals);
       const promptStatus = isYoloE && promptInput.trim() ? ` Prompt filter: ${matchedPrompts.filter(item => item.index >= 0).map(item => item.term).join(", ")}.` : "";
       setStatus(proposals.length ? `Found ${proposals.length} detection(s). Accept or reject each mask.${promptStatus}` : `No objects met the confidence threshold or selected prompts.${promptStatus} Lower the threshold or try another supported class.`);
@@ -305,16 +316,16 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     <div className="sam2-model-status">
       <div className="sam2-section-heading">
         <span className="sam2-toolkit-kicker">MODEL STATUS</span>
+        <span className={`sam2-status-indicator ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`} aria-hidden="true" />
         <span className={`sam2-section-meta ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`}>{error ? "ERROR" : running ? "RUNNING" : modelReady ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
       </div>
       <div className={`sam2-status-card ${error ? "sam2-phase-error" : running ? "sam2-phase-decoding" : modelReady ? "sam2-phase-ready" : "sam2-phase-idle"}`} role="status">
-        <span className="sam2-status-indicator" aria-hidden="true" />
         <div className="sam2-status-content">
           <div className="sam2-status-message">{status}</div>
           <div className="sam2-status-metrics">
-            <span><small>RUNTIME</small><strong>{backend ? backend.toUpperCase() : "—"}</strong></span>
-            <span><small>MODEL</small><strong>{modelReady ? "Loaded" : "Not ready"}</strong></span>
-            <span><small>CONFIDENCE</small><strong>{Math.round(threshold * 100)}%</strong></span>
+            <span><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></span>
+            <span><small>IMAGE INPUT</small><strong>{modelInputSize ? `${modelInputSize.width} × ${modelInputSize.height}` : "—"}</strong></span>
+            <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
             <span><small>DETECTIONS</small><strong>{candidates.length}</strong></span>
           </div>
           {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
@@ -341,11 +352,13 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         disabled={running}
       />
       <p id="sam2-yolo-prompt-help">Choose from the model's built-in classes below. You can also type comma-separated names. Arbitrary text descriptions are not supported by this profile.</p>
-      <div className="sam2-yolo-class-browser">
-        <div className="sam2-yolo-class-browser-head">
-          <label htmlFor="sam2-yolo-class-search">BROWSE MODEL CLASSES</label>
+      <details className="sam2-yolo-class-browser">
+        <summary className="sam2-yolo-class-browser-head">
+          <label>BROWSE MODEL CLASSES</label>
           <span>{matchedClassIndices.length} selected</span>
-        </div>
+          <i className="sam2-yolo-class-disclosure" aria-hidden="true" />
+        </summary>
+        <div className="sam2-yolo-class-browser-content">
         <input
           id="sam2-yolo-class-search"
           className="sam2-yolo-class-search"
@@ -373,7 +386,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
           <span>Click a class to add or remove it from the prompt.</span>
           <button type="button" onClick={() => setPromptInput("")} disabled={running || !promptInput.trim()}>Clear selection</button>
         </div>
-      </div>
+        </div>
+      </details>
       {promptTerms.length > 0 && <div className="sam2-yolo-prompt-results" aria-live="polite">
         {matchedPrompts.filter(item => item.index >= 0).length > 0 && <span className="is-supported">Supported: {matchedPrompts.filter(item => item.index >= 0).map(item => modelClassNames[item.index]).join(", ")}</span>}
         {unsupportedPrompts.length > 0 && <span className="is-unsupported">Not supported: {unsupportedPrompts.join(", ")}</span>}
