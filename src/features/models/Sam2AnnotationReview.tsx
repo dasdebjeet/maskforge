@@ -141,7 +141,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   function loadModel() { lastLoggedProgress.current = 0; loadStartedAt.current = performance.now(); setLoadingMs(null); logAiAssist(activeModel.name, "initialize-retry", { imageId: image.id }); modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
   async function encode() {
     const image = imageRef.current; if (!image || !image.complete || !image.naturalWidth) return;
-    logAiAssist(activeModel.name, "image-encoding-start", { width: size.width, height: size.height }, "debug"); setPhase("encoding"); setEncodingMs(null); setInferenceMs(null); setScore(null); setStatus("Computing image embedding…");
+    logAiAssist(activeModel.name, "image-encoding-start", { width: size.width, height: size.height }, "debug"); setPhase("encoding"); setInferenceMs(null); setScore(null); setStatus("Computing image embedding…");
     try { const bitmap = await createImageBitmap(image); adapterRef.current?.encode(bitmap); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not encode the image."); setPhase("error"); }
   }
