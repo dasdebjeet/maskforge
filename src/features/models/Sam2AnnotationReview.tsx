@@ -224,8 +224,10 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
       </div>
       {embedded && <div className="ai-toolkit-scroll">
+
+          {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"} style={{ width: "100%", margin: 0, padding: 0 }}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
       {embedded && !isSam3Selected && !isBatchModelSelected && (
-        <div className="sam2-model-status">
+        <div className="sam2-model-status">        <div className="sam2-model-status">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">MODEL STATUS</span>
             <span className={`sam2-section-meta sam2-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
@@ -235,7 +237,6 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             <span className="sam2-toolkit-runtime-meta">Encoding {encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`} · Inference {inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`} · Score {score === null ? "—" : score.toFixed(3)}</span>
             {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
           </div>
-          {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
         </div>
       )}
       {embedded && <div className="sam2-model-picker" aria-label="AI Assist model selection">
@@ -245,11 +246,11 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         </div>
         <CustomDropdown className="ai-model-dropdown" ariaLabel="Segmentation model" value={selectedModelId}
           options={[
-            ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: model.descriptor.name })),
-            { value: "sam3", label: "SAM 3 · Text prompt · Experimental" },
-            { value: "yolo-seg", label: "YOLO26 Seg · AGPL-3.0" },
-            { value: "yoloe-26n-seg", label: "YOLOE-26n-seg · AGPL-3.0 · Static text profile" },
-            { value: "yolo11n-seg", label: "YOLO11n-seg · AGPL-3.0" },
+            ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: "SAM 2.1 Tiny · Point/Box · Instance · 76.1 MB" })),
+            { value: "sam3", label: "SAM 3 · Text · Instance · ≈1.6 GB" },
+            { value: "yolo-seg", label: "YOLO26n-seg · Instance · 11.2 MB" },
+            { value: "yoloe-26n-seg", label: "YOLOE-26n-seg · Text · Instance · 11.2 MB" },
+            { value: "yolo11n-seg", label: "YOLO11n-seg · Instance · 12.2 MB" },
           ]}
           onChange={value => {
             const nextProvider = getInteractiveModelProvider(value);
