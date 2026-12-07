@@ -1,0 +1,60 @@
+/* Global appearance preference: Light / Dark / System */
+.mf-theme-control{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 9px;border:1px solid var(--line,#30343b);border-radius:5px;background:var(--panel,#1d2025);color:var(--muted,#898d94);flex:0 0 auto}
+.mf-theme-control select{appearance:none;border:0;outline:0;background:transparent;color:inherit;font:500 10px "DM Sans",sans-serif;cursor:pointer;padding:4px 12px 4px 0}
+.mf-theme-control select option{background:var(--panel,#1d2025);color:var(--bone,#e9e5dc)}
+.mf-theme-control:focus-within{outline:2px solid var(--orange);outline-offset:2px}
+.standalone-editor-theme{position:fixed;z-index:1100;right:14px;bottom:42px}
+[data-theme="light"]{color-scheme:light;--bg:#f4f5f7;--panel:#ffffff;--panel-raised:#f0f2f5;--line:#dce0e6;--line-soft:#e8ebef;--bone:#20242b;--muted:#68717e;--subtle:#89919d;color:#20242b;background:#f4f5f7}
+[data-theme="light"] body{background:#f4f5f7;color:#20242b}
+[data-theme="light"] .sidebar{background:#fff;border-color:#e1e4e9}
+[data-theme="light"] .workspace-switcher,[data-theme="light"] .quick-card,[data-theme="light"] .metric-card,[data-theme="light"] .project-card,[data-theme="light"] .activity-panel,[data-theme="light"] .next-panel,[data-theme="light"] .search-field,[data-theme="light"] .help-shortcut{background:#fff;border-color:#e0e4e9}
+[data-theme="light"] .workspace-avatar,[data-theme="light"] .profile-avatar{background:#e8ebf0;color:#343b46}
+[data-theme="light"] .workspace-copy strong,[data-theme="light"] .quick-text strong,[data-theme="light"] .project-title-row h3,[data-theme="light"] .activity-item strong{color:#252a32}
+[data-theme="light"] .nav-link{color:#68717e}
+[data-theme="light"] .nav-link:hover{background:#f0f2f5;color:#242a33}
+[data-theme="light"] .nav-link.active{background:#f1f2f4;color:#242a33}
+[data-theme="light"] .topbar{border-color:#e1e4e9}
+[data-theme="light"] .breadcrumb strong,[data-theme="light"] .section-heading h2,[data-theme="light"] .panel-heading h2,[data-theme="light"] .metric-value,[data-theme="light"] h1,[data-theme="light"] .next-panel h3{color:#20242b}
+[data-theme="light"] .quick-card:hover,[data-theme="light"] .project-card:hover{background:#f8f9fb;border-color:#cbd1da}
+[data-theme="light"] .primary-quick{background:#fff8f4;border-color:#f0d6cb}
+[data-theme="light"] .project-art{filter:saturate(.88)}
+[data-theme="light"] .project-info>p,[data-theme="light"] .welcome-copy,[data-theme="light"] .next-panel>p{color:#68717e}
+[data-theme="light"] .activity-item{border-color:#e8ebef}
+[data-theme="light"] .footer{border-color:#e1e4e9;color:#89919d}
+[data-theme="light"] .create-modal{background:#fff;border-color:#dce0e6}
+[data-theme="light"] .create-modal h2{color:#20242b}
+[data-theme="light"] .create-modal>p,[data-theme="light"] .field-label{color:#68717e}
+[data-theme="light"] .create-modal input{background:#f8f9fb;border-color:#d5dae2;color:#20242b}
+[data-theme="light"] .cancel-button{border-color:#d5dae2;color:#4f5967}
+[data-theme="light"] .notice{background:#eff8f0;border-color:#c9e2cc;color:#315d39}
+[data-theme="light"] .rejected-panel{background:#fff7f2;border-color:#f0d3c4}
+[data-theme="light"] .dataset-toolbar select{background:#fff;border-color:#d5dae2;color:#252a32}
+[data-theme="light"] .image-tile,[data-theme="light"] .dataset-empty{background:#fff;border-color:#dce0e6}
+[data-theme="light"] .image-tile img{background:#f0f2f5}
+[data-theme="light"] .image-tile-info strong,[data-theme="light"] .dataset-empty h2{color:#252a32}
+[data-theme="light"] .annotation-studio{background:#f8f9fb;border-color:#dce0e6}
+[data-theme="light"] .studio-header,[data-theme="light"] .studio-toolbar,[data-theme="light"] .studio-statusbar{background:#fff;border-color:#dce0e6}
+[data-theme="light"] .studio-back,[data-theme="light"] .studio-image-navigation,[data-theme="light"] .studio-tool-button,[data-theme="light"] .studio-zoom-controls button{background:#f3f5f8;border-color:#d9dee6;color:#4d5663}
+[data-theme="light"] .studio-viewport{background-color:#eef1f5;background-image:radial-gradient(#cbd1da 1px,transparent 1px)}
+[data-theme="light"] .class-panel{background:#fff;border-color:#dce0e6}
+[data-theme="light"] .class-panel-heading,[data-theme="light"] .instance-list{border-color:#e5e8ed}
+[data-theme="light"] .studio-file strong,[data-theme="light"] .class-panel-heading h3{color:#252a32}
+[data-theme="light"] .studio-tool-button.active{background:#fff0e9;border-color:#edb49e;color:#b94e2c}
+[data-theme="light"] .standalone-annotate-page{background:#f4f5f7;color:#20242b}
+[data-theme="light"] .standalone-annotate-header{background:#fff;border-color:#e1e4e9}
+[data-theme="light"] .standalone-library-hero h1,[data-theme="light"] .standalone-library-title h2{color:#20242b}
+[data-theme="light"] .standalone-library-hero p,[data-theme="light"] .standalone-local-note{color:#68717e}
+[data-theme="light"] .standalone-dropzone,[data-theme="light"] .standalone-library-card,[data-theme="light"] .standalone-library-empty,[data-theme="light"] .standalone-status-controls,[data-theme="light"] .standalone-library-stat{background:#fff;border-color:#dce0e6;color:#4d5663}
+[data-theme="light"] .standalone-library-card-info strong{color:#252a32}
+[data-theme="light"] .standalone-library-search,[data-theme="light"] .standalone-library-sort-trigger,[data-theme="light"] .standalone-library-sort-menu{background:#fff;border-color:#dce0e6;color:#4d5663}
+[data-theme="light"] .standalone-library-sort-option{color:#4d5663}
+[data-theme="light"] .standalone-library-sort-option:hover,[data-theme="light"] .standalone-library-sort-option.is-selected{background:#f1f3f6}
+[data-theme="light"] .standalone-library-toolbar,[data-theme="light"] .standalone-annotate-footer{border-color:#e1e4e9}
+[data-theme="light"] .standalone-library-notice{background:#eff8f0;border-color:#c9e2cc;color:#315d39}
+[data-theme="light"] .standalone-delete-dialog{background:#fff;border-color:#dce0e6;color:#252a32}
+[data-theme="light"] .standalone-delete-dialog h2{color:#252a32}
+[data-theme="light"] .standalone-delete-dialog p{color:#68717e}
+[data-theme="light"] .standalone-delete-backdrop{background:#18202b66}
+[data-theme="light"] .standalone-annotate-footer{color:#89919d}
+[data-theme="light"] .standalone-theme-control{box-shadow:0 2px 10px #17202b12}
+@media(max-width:560px){.mf-theme-control{height:30px;padding:0 7px}.mf-theme-control select{font-size:9px}}
