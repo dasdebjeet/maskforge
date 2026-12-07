@@ -56,7 +56,7 @@ The reusable implementation lives in `src/features/models/modelAssetManager.ts`.
 - Reports cache hits, downloads, cache-write fallbacks, progress, and asset assembly.
 - Continues without persistent caching when Cache API access or quota is unavailable.
 
-SAM 2.1 now resolves its WebGPU assets and both WASM encoder parts through the shared manager. WASM parts are cached independently and assembled in manifest order. ONNX session creation, preprocessing, prompt handling, and mask generation remain in the SAM 2.1 worker. Cache/download diagnostics and session-creation timing are exposed in AI Assist logs. Browser validation is pending.
+SAM 2.1 resolves its WebGPU assets, WASM decoder, and both WASM encoder parts through the shared manager. WASM parts are cached independently and assembled in manifest order. ONNX session creation, preprocessing, prompt handling, and mask generation remain in the SAM 2.1 worker. Browser validation confirmed WebGPU initialization, image encoding, repeated prompt inference, and mask acceptance. Cache-hit/download, asset-ready, and session-ready diagnostics are promoted to the normal console info level so warm-cache behavior can be verified without enabling verbose debug output.
 
 YOLO now loads both its ONNX checkpoint and the YOLOE static prompt profile through this manager. Its worker still owns ONNX Runtime session creation, preprocessing, output-contract detection, NMS, and mask generation; those inference paths are intentionally unchanged.
 
