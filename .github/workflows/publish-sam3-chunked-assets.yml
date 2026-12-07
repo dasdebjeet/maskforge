@@ -1,0 +1,99 @@
+name: Publish SAM 3 Chunked Model Assets
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - '.github/workflows/publish-sam3-chunked-assets.yml'
+      - 'public/models/manifest.json'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-sam3-assets
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Split and publish SAM 3 ONNX assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout development
+        uses: actions/checkout@v4
+        with:
+          ref: development
+          fetch-depth: 1
+
+      - name: Download pinned SAM 3 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="sam3-onnx-v0.7.0"
+          source_dir="$RUNNER_TEMP/sam3-source"
+          mkdir -p "$source_dir"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern "sam3_image_encoder_fused_fp16.onnx" \
+            --pattern "sam3_language_encoder_fp16.onnx" \
+            --pattern "sam3_decoder_fp16.onnx" \
+            --pattern "bpe_simple_vocab_16e6.txt.gz" \
+            --dir "$source_dir"
+          for asset in sam3_image_encoder_fused_fp16.onnx sam3_language_encoder_fp16.onnx sam3_decoder_fp16.onnx bpe_simple_vocab_16e6.txt.gz; do
+            test -s "$source_dir/$asset"
+          done
+          du -h "$source_dir"/*
+
+      - name: Split model files into GitHub-safe chunks
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/sam3-source"
+          output_dir="$RUNNER_TEMP/sam3-publish"
+          mkdir -p "$output_dir"
+          python - <<'PY'
+          import json, os, pathlib, subprocess
+          source = pathlib.Path(os.environ["RUNNER_TEMP"]) / "sam3-source"
+          output = pathlib.Path(os.environ["RUNNER_TEMP"]) / "sam3-publish"
+          manifest = {"schemaVersion": 1, "release": "sam3-onnx-v0.7.0", "chunkBytes": 90 * 1024 * 1024, "assets": {}}
+          for name in ("sam3_image_encoder_fused_fp16.onnx", "sam3_language_encoder_fp16.onnx"):
+              prefix = name + ".part-"
+              subprocess.run(["split", "--bytes=90m", "--numeric-suffixes=0", "--suffix-length=3", str(source / name), str(output / prefix)], check=True)
+              parts = sorted(p.name for p in output.glob(prefix + "*"))
+              manifest["assets"][name] = {"parts": parts, "bytes": (source / name).stat().st_size}
+          for name in ("sam3_decoder_fp16.onnx", "bpe_simple_vocab_16e6.txt.gz"):
+              target = output / name
+              target.write_bytes((source / name).read_bytes())
+              manifest["assets"][name] = {"parts": [name], "bytes": target.stat().st_size}
+          (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\\n")
+          for path in output.iterdir():
+              if path.is_file() and path.stat().st_size >= 100_000_000:
+                  raise SystemExit(f"Chunk exceeds GitHub's 100 MB blob limit: {path.name}")
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Publish chunks to dedicated sam3-assets branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          publish_dir="$RUNNER_TEMP/sam3-publish"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git clone --depth 1 --branch sam3-assets "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/sam3-branch" || {
+            git clone --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/sam3-branch"
+            cd "$RUNNER_TEMP/sam3-branch"
+            git checkout --orphan sam3-assets
+            git rm -rf . >/dev/null 2>&1 || true
+          }
+          cd "$RUNNER_TEMP/sam3-branch"
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$publish_dir"/. .
+          git add -A
+          git commit -m "chore(models): publish SAM 3 chunked assets"
+          git push origin HEAD:sam3-assets --force
+          echo "Published SAM 3 chunks to https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/sam3-assets/"
