@@ -410,7 +410,7 @@
 }
 .sam2-help-overlay {
   position:absolute; inset:0; z-index:20; display:flex; align-items:stretch;
-  min-width:0; padding:12px; overflow:hidden; border:1px solid #41464e;
+  min-width:0; padding:12px; overflow:hidden; border:0;
   border-radius:inherit; background:rgba(15,18,22,.97);
   box-shadow:0 18px 48px #0009; backdrop-filter:blur(12px);
 }
