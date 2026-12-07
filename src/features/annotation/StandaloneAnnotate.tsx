@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight, Check, ChevronDown, CloudUpload, FileImage, ImagePlus, LoaderCircle,
-  Search, Trash2, Upload, X,
+  Search, Trash2, Upload, X, LayoutGrid, List,
 } from "lucide-react";
 import { AnnotationCanvas } from "../annotation/AnnotationCanvas";
 import {
@@ -16,6 +16,7 @@ const QUICK_DATASET_ID = "maskforge-quick-images";
 const ROUTE_STORAGE_KEY = "maskforge.annotation-route.v1";
 type ImageStatus = "unannotated" | "in-progress" | "annotated" | "needs-review";
 type SortMode = "recent" | "oldest" | "name" | "largest";
+type LibraryView = "grid" | "list";
 
 function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -88,6 +89,7 @@ export function StandaloneAnnotate() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortMode>("recent");
   const [sortOpen, setSortOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<LibraryView>("grid");
   const [selected, setSelected] = useState<string[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -211,6 +213,11 @@ export function StandaloneAnnotate() {
 
   const selectedVisible = visibleImages.filter(image => selected.includes(image.id)).length;
   const allVisibleSelected = visibleImages.length > 0 && selectedVisible === visibleImages.length;
+  const statusCounts = useMemo(() => images.reduce((counts, image) => {
+    const status = statuses[image.id] ?? "unannotated";
+    counts[status] += 1;
+    return counts;
+  }, { unannotated: 0, "in-progress": 0, annotated: 0, "needs-review": 0 } as Record<ImageStatus, number>), [images, statuses]);
 
   async function handleFiles(fileList: FileList | File[] | null) {
     const files = fileList ? Array.from(fileList) : [];
@@ -332,7 +339,20 @@ export function StandaloneAnnotate() {
                 ))}
               </div>}
             </div>
+
+            <div className="standalone-library-view-toggle" role="group" aria-label="Image layout">
+              <button type="button" className={viewMode === "grid" ? "is-active" : ""} aria-label="Grid view" aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")}><LayoutGrid size={15}/></button>
+              <button type="button" className={viewMode === "list" ? "is-active" : ""} aria-label="List view" aria-pressed={viewMode === "list"} onClick={() => setViewMode("list")}><List size={15}/></button>
+            </div>
           </div>
+        </div>
+
+        <div className="standalone-library-stats" aria-label="Image library statistics">
+          <div className="standalone-library-stat"><span>Total images</span><strong>{images.length}</strong></div>
+          <div className="standalone-library-stat status-annotated"><span>Annotated</span><strong>{statusCounts.annotated}</strong></div>
+          <div className="standalone-library-stat status-in-progress"><span>In progress</span><strong>{statusCounts["in-progress"]}</strong></div>
+          <div className="standalone-library-stat status-needs-review"><span>Needs review</span><strong>{statusCounts["needs-review"]}</strong></div>
+          <div className="standalone-library-stat status-unannotated"><span>Not annotated</span><strong>{statusCounts.unannotated}</strong></div>
         </div>
 
         {selected.length > 0 && <div className="standalone-selection-bar"><span><strong>{selected.length}</strong> selected</span><button type="button" onClick={() => setSelected([])}>Clear selection</button><button type="button" className="standalone-delete-action" onClick={() => setConfirmDelete(true)}><Trash2 size={13}/>Delete selected</button></div>}
@@ -340,7 +360,7 @@ export function StandaloneAnnotate() {
         {!isReady ? <div className="standalone-library-empty"><LoaderCircle size={24}/><strong>Loading your image library…</strong></div>
           : visibleImages.length ? <>
             <div className="standalone-selection-row"><span>{visibleImages.length} image{visibleImages.length === 1 ? "" : "s"}{query ? " found" : ""}</span><button type="button" onClick={() => setSelected(current => allVisibleSelected ? current.filter(id => !visibleImages.some(image => image.id === id)) : [...new Set([...current, ...visibleImages.map(image => image.id)])])}>{allVisibleSelected ? "Clear visible selection" : "Select all"}</button></div>
-            <div className="standalone-library-grid">{visibleImages.map(image => {
+            <div className={`standalone-library-grid${viewMode === "list" ? " is-list-view" : ""}`}>{visibleImages.map(image => {
               const imageStatus = statuses[image.id] ?? "unannotated";
               return <article className={`standalone-library-card${selected.includes(image.id) ? " is-selected" : ""}`} key={image.id}>
                 <div className="standalone-library-thumb">
