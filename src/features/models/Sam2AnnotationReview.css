@@ -2563,3 +2563,24 @@
 .ai-model-status-table small { display:block; margin-bottom:4px; color:#858b94; font:7px var(--mono); letter-spacing:.55px; }
 .ai-model-status-table strong { display:block; min-width:0; color:#d4cfc5; font:9px var(--mono); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 @media(max-width:420px) { .ai-model-status-table td { padding:7px 6px; } .ai-model-status-table small { font-size:6px; letter-spacing:.3px; } .ai-model-status-table strong { font-size:8px; } }
+
+/* Compact prompt controls and consistent mask review action layout. */
+.sam2-prompt-section .sam2-prompt-modes button.sam2-prompt-control {
+  min-height: 30px;
+}
+
+.sam2-toolkit-actions.sam2-direct-review-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.sam2-toolkit-actions.sam2-direct-review-actions > button {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+}
+
+.sam2-toolkit-actions.sam2-direct-review-actions > button:last-child {
+  grid-column: 1 / -1;
+}
