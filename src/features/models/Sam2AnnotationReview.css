@@ -1964,19 +1964,6 @@
   font-variant-numeric:tabular-nums;
   overflow-wrap:anywhere;
 }
-.ai-model-status-progress {
-  height:3px;
-  overflow:hidden;
-  border-radius:3px;
-  background:#39434d;
-}
-.ai-model-status-progress > span {
-  display:block;
-  height:100%;
-  border-radius:inherit;
-  background:#ff805c;
-  transition:width 160ms ease;
-}
 .ai-model-status-content > button {
   justify-self:start;
   min-height:27px;
@@ -2132,4 +2119,10 @@
   width:4px;
   height:4px;
   margin:0 0 0 auto;
+}
+
+
+/* Remove the extra top inset above the fixed AI Toolkit header. */
+.ai-floating-toolkit {
+  padding-top:0px !important;
 }
