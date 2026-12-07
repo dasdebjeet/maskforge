@@ -4,6 +4,7 @@ import {
   Search, Trash2, Upload, X, LayoutGrid, List,
 } from "lucide-react";
 import { AnnotationCanvas } from "../annotation/AnnotationCanvas";
+import { validateVectorAnnotation } from "./vectorGeometry";
 import {
   deleteImageData, getAnnotation, getDatasets, getImageWorkflow, getImages, getProjects,
   saveDataset, saveProject, updateImageWorkflow,
@@ -23,6 +24,11 @@ const STATUS_MODE_KEY = "maskforge.annotate-status-mode.v1";
 function formatBytes(bytes: number) {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function isAutomaticallyAnnotated(record?: StoredAnnotationRecord) {
+  const vectors = record?.vectorObjects ?? [];
+  return vectors.length >= 1 && vectors.every(validateVectorAnnotation);
 }
 
 function hasSavedAnnotations(record?: StoredAnnotationRecord) {
@@ -174,7 +180,10 @@ export function StandaloneAnnotate() {
     const entries = await Promise.all(images.map(async image => {
       const annotation = await getAnnotation(image.id, QUICK_PROJECT_ID);
       if (trackingMode === "automatic") {
-        return [image.id, hasSavedAnnotations(annotation) ? "in-progress" : "unannotated"] as const;
+        const status: ImageStatus = isAutomaticallyAnnotated(annotation)
+          ? "annotated"
+          : hasSavedAnnotations(annotation) ? "in-progress" : "unannotated";
+        return [image.id, status] as const;
       }
       const [workflow] = await Promise.all([getImageWorkflow(image.id, QUICK_PROJECT_ID)]);
       const explicit = workflow ?? image.workflowStatus;
