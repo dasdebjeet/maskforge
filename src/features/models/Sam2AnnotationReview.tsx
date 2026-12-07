@@ -287,13 +287,23 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   }
   function removePoint(index: number) {
     if (!points[index]) return;
+    const nextPoints = points.filter((_, pointIndex) => pointIndex !== index);
     recordPromptChange();
-    decode(points.filter((_, pointIndex) => pointIndex !== index), box);
+    adapterRef.current?.resetMaskInput();
+    if (!nextPoints.length && !box) {
+      setPoints([]); setMask(null); setMaskCandidates([]); setScore(null); setStatus("Prompt removed. Add a new prompt to generate a mask.");
+      return;
+    }
+    decode(nextPoints, box, false);
   }
   function removeBox() {
     if (!box) return;
     recordPromptChange();
     adapterRef.current?.resetMaskInput();
+    if (!points.length) {
+      setBox(null); setMask(null); setMaskCandidates([]); setScore(null); setStatus("Prompt removed. Add a new prompt to generate a mask.");
+      return;
+    }
     decode(points, null, false);
   }
   function undoPrompt() {
