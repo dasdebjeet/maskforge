@@ -4,7 +4,6 @@ type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<
 type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
 type Message = { id: number; type: "init" } | { id: number; type: "encode"; bitmap: ImageBitmap } | { id: number; type: "segment"; prompt: string; width: number; height: number } | { id: number; type: "dispose" };
 const RELEASE_TAG = "sam3-onnx-v0.7.0";
-const RELEASE_API = "https://api.github.com/repos/dasdebjeet/maskforge/releases/tags/" + RELEASE_TAG;
 const ASSET_NAMES = {
   image: "sam3_image_encoder_fused_fp16.onnx",
   language: "sam3_language_encoder_fp16.onnx",
@@ -12,28 +11,30 @@ const ASSET_NAMES = {
   tokenizer: "bpe_simple_vocab_16e6.txt.gz",
 };
 let releaseAssetsPromise: Promise<Record<string, string>> | null = null;
+
+/** Build asset URLs served by the configured CORS-enabled streaming proxy. */
 async function resolveReleaseAssets(): Promise<Record<string, string>> {
   if (!releaseAssetsPromise) {
     releaseAssetsPromise = (async () => {
-      const response = await fetch(RELEASE_API, { headers: { Accept: "application/vnd.github+json" }, mode: "cors", cache: "no-cache" });
-      if (!response.ok) throw new Error("SAM 3 GitHub Release metadata request failed (HTTP " + response.status + "). URL: " + RELEASE_API);
-      const release = await response.json() as { assets?: Array<{ name: string; browser_download_url: string; size: number; state?: string }> };
-      const assets = release.assets ?? [];
+      const baseUrl = appConfig.sam3.assetBaseUrl;
+      if (!baseUrl) {
+        throw new Error("SAM 3 asset proxy is not configured. Set VITE_SAM3_ASSET_BASE_URL to the deployed MaskForge asset Worker URL ending in /sam3.");
+      }
+      const base = new URL(baseUrl);
+      if (base.protocol !== "https:" && base.hostname !== "localhost") {
+        throw new Error("SAM 3 asset proxy URL must use HTTPS.");
+      }
       const resolved: Record<string, string> = {};
       for (const name of Object.values(ASSET_NAMES)) {
-        const asset = assets.find(item => item.name === name && item.state !== "starter");
-        if (!asset) throw new Error("SAM 3 GitHub Release " + RELEASE_TAG + " is missing asset: " + name);
-        if (!Number.isFinite(asset.size) || asset.size <= 0) throw new Error("SAM 3 GitHub Release asset has an invalid size: " + name);
-        if (!asset.browser_download_url) throw new Error("SAM 3 GitHub Release asset has no browser download URL: " + name);
-        resolved[name] = asset.browser_download_url;
+        resolved[name] = base.toString().replace(/\/$/, "") + "/" + encodeURIComponent(name);
       }
       return resolved;
     })().catch(error => { releaseAssetsPromise = null; throw error; });
   }
   try { return await releaseAssetsPromise; }
-  catch (error) { throw new Error("Could not resolve SAM 3 assets from MaskForge GitHub Release: " + (error instanceof Error ? error.message : String(error))); }
+  catch (error) { throw new Error("Could not resolve SAM 3 assets from the MaskForge streaming asset proxy: " + (error instanceof Error ? error.message : String(error))); }
 }
-const CACHE_NAME = "maskforge-sam3-models-v5";
+const CACHE_NAME = "maskforge-sam3-models-v6";
 const worker = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<Message>) => void) | null };
 let ort: Ort | null = null;
 let imageSession: Session | null = null;
@@ -77,7 +78,7 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   progress(id, "Downloading " + label + "…");
   let response: Response;
   try { response = await fetch(url, { mode: "cors", cache: "force-cache",  }); }
-  catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release download URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
+  catch (error) { throw new Error(label + " could not be fetched from the MaskForge SAM 3 asset proxy URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
   if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
   const total = Number(response.headers.get("content-length")) || 0;
   // Cache the response stream in parallel instead of copying the 771 MiB model
@@ -117,9 +118,9 @@ async function cachedObjectUrl(url: string, label: string, id: number): Promise<
   if (response) {
     log(id, label + " loaded from browser model cache.");
   } else {
-    progress(id, "Downloading " + label + " from MaskForge GitHub Release…");
+    progress(id, "Downloading " + label + " from the MaskForge asset proxy…");
     try { response = await fetch(url, { mode: "cors", cache: "force-cache",  }); }
-    catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release download URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
+    catch (error) { throw new Error(label + " could not be fetched from the MaskForge SAM 3 asset proxy URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
     if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
     if (cache) await cache.put(url, response.clone()).catch(() => log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."));
   }
@@ -188,7 +189,7 @@ async function initialize(id: number) {
   if (ort.env.webgpu) { ort.env.webgpu.adapter = adapter; ort.env.webgpu.powerPreference = "high-performance"; }
   log(id, "ONNX Runtime Web 1.31.1 loaded; high-performance WebGPU adapter selected.");
   const assetUrls = await resolveReleaseAssets();
-  log(id, "Resolved all SAM 3 assets from MaskForge GitHub Release " + RELEASE_TAG + ".");
+  log(id, "Resolved SAM 3 assets through the MaskForge streaming proxy for release " + RELEASE_TAG + ".");
   tokenizer = await createTokenizer(id, assetUrls);
   const imageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.image], "SAM 3 FP16 fused image encoder", id);
   progress(id, "Creating SAM 3 image encoder session…");
