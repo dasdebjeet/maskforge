@@ -3,12 +3,12 @@ type Tensor = { data: Float32Array | Uint8Array | BigInt64Array; dims: number[] 
 type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<string, Tensor>, fetches?: string[]): Promise<Record<string, Tensor>>; release(): Promise<void> };
 type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
 type Message = { id: number; type: "init" } | { id: number; type: "encode"; bitmap: ImageBitmap } | { id: number; type: "segment"; prompt: string; width: number; height: number } | { id: number; type: "dispose" };
-const BASE = "https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0/resolve/main/";
+const BASE = "https://github.com/dasdebjeet/maskforge/releases/download/sam3-onnx-v0.7.0/";
 const IMAGE_URL = BASE + "sam3_image_encoder_fused_fp16.onnx";
 const LANGUAGE_URL = BASE + "sam3_language_encoder_fp16.onnx";
 const DECODER_URL = BASE + "sam3_decoder_fp16.onnx";
-const BPE_URL = "https://raw.githubusercontent.com/wkentaro/osam/main/osam/_models/_clip/bpe_simple_vocab_16e6.txt.gz";
-const CACHE_NAME = "maskforge-sam3-models-v1";
+const BPE_URL = BASE + "bpe_simple_vocab_16e6.txt.gz";
+const CACHE_NAME = "maskforge-sam3-models-v2";
 const worker = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<Message>) => void) | null };
 let ort: Ort | null = null;
 let imageSession: Session | null = null;

@@ -1,4 +1,4 @@
-name: Prepare YOLOE-26n-seg Prompt Profile
+name: Model Assets · YOLOE-26n-seg
 
 on:
   # A first-party export is bootstrapped automatically from the implementation branch.
@@ -21,7 +21,7 @@ on:
 permissions:
   contents: write
 
-run-name: Export YOLOE-26n-seg — ${{ inputs.profile_name || 'coco-80' }}
+run-name: Publish · YOLOE-26n-seg · ${{ inputs.profile_name || 'coco-80' }}
 
 jobs:
   export:
