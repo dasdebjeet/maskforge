@@ -21,13 +21,13 @@
 </section>
 <section class="panel"><h2>3. Segmentation result</h2><canvas id="result"></canvas><p id="resultInfo" class="muted">No result yet.</p></section>
 <section class="panel"><h2>Diagnostic log</h2><div id="log" class="log">Ready. Choose an image, then initialize the models.</div></section>
-<p class="small">Prototype only. Browser inference must be validated against upstream reference outputs before production integration. Upstream model release: wkentaro/sam3-onnx-models-v0.7.0.</p>
+<p class="small">Prototype only. Browser inference must be validated against upstream reference outputs before production integration. Model assets are served from the versioned MaskForge release; source export: wkentaro/sam3-onnx-models-v0.7.0.</p>
 </main>
 <script type="module">
 const $=id=>document.getElementById(id), logEl=$("log");
-const BASE="https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0/resolve/main/";
+const BASE="https://github.com/dasdebjeet/maskforge/releases/download/sam3-onnx-v0.7.0/";
 const URLS={image:{fused:BASE+"sam3_image_encoder_fused_fp16.onnx",standard:BASE+"sam3_image_encoder_fp16.onnx"},language:BASE+"sam3_language_encoder_fp16.onnx",decoder:BASE+"sam3_decoder_fp16.onnx"};
-const BPE_URL="https://raw.githubusercontent.com/wkentaro/osam/main/osam/_models/_clip/bpe_simple_vocab_16e6.txt.gz";
+const BPE_URL=BASE+"bpe_simple_vocab_16e6.txt.gz";
 let ort=null,sessions={},imageBitmap=null,features=null,tokenizer=null,initStage="startup",activeRuntimeVersion=null,webgpuLimitsPatched=false;
 const log=m=>{logEl.textContent+="\n["+new Date().toLocaleTimeString()+"] "+m;logEl.scrollTop=logEl.scrollHeight};
 function status(id,s){$(id).textContent=s}
