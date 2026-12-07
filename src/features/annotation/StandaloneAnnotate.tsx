@@ -277,6 +277,10 @@ export function StandaloneAnnotate() {
       </header>
 
       <section className="standalone-library-hero">
+        <div className="brand-lockup standalone-library-hero-brand" aria-label="maskforge">
+          <div className="brand-mark" aria-hidden="true"><span/><span/><span/><span/></div>
+          <span className="brand-name">mask<span>forge</span></span>
+        </div>
         <span className="section-kicker">IMAGE ANNOTATION · NO SETUP REQUIRED</span>
         <h1>Annotate images.<br /><em>Keep it simple.</em></h1>
         <p>Upload an image, draw your annotations, and export them in the format you need. No project setup required.</p>
