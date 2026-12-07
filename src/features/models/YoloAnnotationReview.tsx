@@ -9,6 +9,7 @@ import { maskToSvgPath } from "./maskToSvgPath";
 import { logAiAssist } from "./aiAssistLogger";
 import { AiAssistDiagnostics } from "./AiAssistDiagnostics";
 import { appConfig, getModelManifest } from "../../config/appConfig";
+import { loadModelAssetBuffer } from "./modelAssetManager";
 
 type WorkerCandidate = {
   query: number;
@@ -19,31 +20,6 @@ type WorkerCandidate = {
   qualityWarnings?: string[];
 };
 type PreparationProgress = { active: boolean; progress: number | null };
-
-async function readModelResponse(response: Response, onProgress: (progress: number | null) => void): Promise<ArrayBuffer> {
-  const totalBytes = Number(response.headers.get("content-length"));
-  if (!response.body) {
-    const buffer = await response.arrayBuffer();
-    onProgress(Number.isFinite(totalBytes) && totalBytes > 0 ? 100 : null);
-    return buffer;
-  }
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let receivedBytes = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      chunks.push(value);
-      receivedBytes += value.byteLength;
-      onProgress(Number.isFinite(totalBytes) && totalBytes > 0 ? Math.min(100, Math.round(receivedBytes / totalBytes * 100)) : null);
-    }
-  }
-  const result = new Uint8Array(receivedBytes);
-  let offset = 0;
-  for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
-  return result.buffer;
-}
 
 type WorkerReply = {
   id: number;
@@ -201,16 +177,15 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       const manifest = await getModelManifest();
       const model = manifest.models[modelId];
       const asset = model?.assets.default;
-      const modelBase = import.meta.env.BASE_URL.replace(/dev\/$/, "");
       if (model) modelVersionRef.current = model.version;
       let classNames: string[] = [];
       if (isYoloE) {
         const profileAsset = model?.assets.profile;
         if (!profileAsset) throw new Error("The YOLOE model manifest is missing its static prompt profile.");
-        const profileUrl = new URL(`models/${modelId}/${profileAsset}`, new URL(modelBase, window.location.origin)).toString();
-        const profileResponse = await fetch(profileUrl, { cache: appConfig.modelCache });
-        if (!profileResponse.ok) throw new Error(`YOLOE prompt profile could not be fetched (HTTP ${profileResponse.status}).`);
-        const profile = await profileResponse.json() as { model?: string; prompts?: string[]; promptMode?: string };
+        const profileBuffer = await loadModelAssetBuffer(modelId, profileAsset, {
+          onDiagnostic: (event, details) => logAiAssist(modelLabel, event, details),
+        });
+        const profile = JSON.parse(new TextDecoder().decode(profileBuffer)) as { model?: string; prompts?: string[]; promptMode?: string };
         if (profile.model !== "yoloe-26n-seg" || profile.promptMode !== "text-embeddings-baked-at-export" || !Array.isArray(profile.prompts) || profile.prompts.length < 1 || profile.prompts.length > 80 || profile.prompts.some(value => typeof value !== "string" || !value.trim())) {
           throw new Error("The hosted YOLOE prompt profile is invalid or incompatible.");
         }
@@ -220,10 +195,10 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       if (!model || !asset || model.source !== "github-release" || model.runtime !== "onnx") {
         throw new Error(`The ${modelLabel} entry is missing or invalid in the model manifest.`);
       }
-      const modelUrl = new URL(`models/${modelId}/${asset}`, new URL(modelBase, window.location.origin)).toString();
-      const response = await fetch(modelUrl, { cache: appConfig.modelCache });
-      if (!response.ok) throw new Error(`Hosted YOLO model could not be fetched (HTTP ${response.status}).`);
-      const buffer = await readModelResponse(response, progress => onPreparationProgressChange?.({ active: true, progress }));
+      const buffer = await loadModelAssetBuffer(modelId, asset, {
+        onProgress: progress => onPreparationProgressChange?.({ active: true, progress }),
+        onDiagnostic: (event, details) => logAiAssist(modelLabel, event, details),
+      });
       if (!buffer.byteLength) throw new Error("The hosted YOLO model file is empty.");
       onPreparationProgressChange?.({ active: true, progress: 100 });
       ensureWorker();
