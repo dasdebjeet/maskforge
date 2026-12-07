@@ -2584,3 +2584,7 @@
 .sam2-toolkit-actions.sam2-direct-review-actions > button:last-child {
   grid-column: 1 / -1;
 }
+
+.sam2-toolkit-actions.sam2-direct-review-actions.sam2-two-review-actions > button:last-child {
+  grid-column: auto;
+}
