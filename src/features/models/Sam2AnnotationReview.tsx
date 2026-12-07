@@ -81,7 +81,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const modelInitRequested = useRef(false);
   const lastLoggedProgress = useRef(0);
   const loadStartedAt = useRef<number | null>(null);
-  useEffect(() => { onPreparationStateChange?.(phase === "loading" || phase === "encoding"); }, [phase, onPreparationStateChange]);
+  // The parent preparation signal is reserved for model initialization, never image encoding or inference.
+  useEffect(() => { onPreparationStateChange?.(phase === "loading"); }, [phase, onPreparationStateChange]);
 
   useEffect(() => {
     if (isBatchModelSelected || isSam3Selected) { setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); return; }

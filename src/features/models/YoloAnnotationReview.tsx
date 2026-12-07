@@ -331,7 +331,6 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
           {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
         </div>
       </div>
-      {running && <div className="ai-model-status-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
       {error && <div className="ai-model-status-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
       <AiAssistDiagnostics />
     </div>
