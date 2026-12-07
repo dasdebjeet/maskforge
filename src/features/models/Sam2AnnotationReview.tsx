@@ -580,7 +580,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, replaceMaskId
             </button>)}
           </div>
           <div className={`sam2-prompt-guidance sam2-prompt-guidance-${mode}`} role="status">
-            {mode === "positive" ? "Click the object to add a positive point and include that region in the mask." : mode === "negative" ? "Click an unwanted region to add a negative point and exclude it from the mask." : "Drag a rectangle around the object or region you want to segment."}
+            {mode === "positive" ? "Click an object to include it in the mask." : mode === "negative" ? "Click a region to exclude it from the mask." : "Drag a box around the target object."}
           </div>
           {(points.length > 0 || box) && <div className="sam21-prompt-history" aria-label="Current prompts">
             <div className="sam21-prompt-history-heading"><span>ACTIVE PROMPTS</span><span>{points.length + (box ? 1 : 0)} TOTAL</span></div>
