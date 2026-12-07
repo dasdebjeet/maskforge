@@ -31,7 +31,7 @@ export type ModelManifest = {
     version: string;
     source: "github-release";
     runtime: "onnx";
-    release: { tag: string; url: string };
+    release: { tag: string; url: string };\n    delivery?: {\n      strategy: "pages" | "github-raw-branch";\n      basePath?: string;\n      repository?: string;\n      branch?: string;\n      manifestUrl?: string;\n      cache: "persistent" | "http";\n      chunkSizeBytes: number;\n      fetchConcurrency: number;\n    };
     assets: { webgpu?: string[]; wasmEncoderParts?: string[]; wasmDecoder?: string; default?: string; profile?: string };
     license: string;
   }>;
