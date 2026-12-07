@@ -40,7 +40,8 @@ function readAnnotationRoute() {
     const stored = window.sessionStorage.getItem(ANNOTATION_ROUTE_STORAGE_KEY);
     if (stored) {
       const parsed = JSON.parse(stored) as Partial<typeof fromUrl>;
-      if (typeof parsed.imageId === "string" && parsed.imageId) {
+      if (typeof parsed.imageId === "string" && parsed.imageId
+        && parsed.pathname === window.location.pathname) {
         return {
           imageId: parsed.imageId,
           projectId: typeof parsed.projectId === "string" ? parsed.projectId : "",
@@ -65,6 +66,7 @@ function writeAnnotationRoute(image: ImportedImage | null, context?: { projectId
         imageId: image.id,
         projectId: context?.projectId ?? "",
         datasetId: context?.datasetId ?? "",
+        pathname: window.location.pathname,
       }));
     } catch {
       // URL-based restoration still works when session storage is unavailable.
