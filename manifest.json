@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "release": "sam3-onnx-v0.7.0",
+  "chunkBytes": 94371840,
+  "assets": {
+    "sam3_image_encoder_fused_fp16.onnx": {
+      "parts": [
+        "sam3_image_encoder_fused_fp16.onnx.part-000",
+        "sam3_image_encoder_fused_fp16.onnx.part-001",
+        "sam3_image_encoder_fused_fp16.onnx.part-002",
+        "sam3_image_encoder_fused_fp16.onnx.part-003",
+        "sam3_image_encoder_fused_fp16.onnx.part-004",
+        "sam3_image_encoder_fused_fp16.onnx.part-005",
+        "sam3_image_encoder_fused_fp16.onnx.part-006",
+        "sam3_image_encoder_fused_fp16.onnx.part-007",
+        "sam3_image_encoder_fused_fp16.onnx.part-008",
+        "sam3_image_encoder_fused_fp16.onnx.part-009"
+      ],
+      "bytes": 929565454
+    },
+    "sam3_language_encoder_fp16.onnx": {
+      "parts": [
+        "sam3_language_encoder_fp16.onnx.part-000",
+        "sam3_language_encoder_fp16.onnx.part-001",
+        "sam3_language_encoder_fp16.onnx.part-002",
+        "sam3_language_encoder_fp16.onnx.part-003",
+        "sam3_language_encoder_fp16.onnx.part-004",
+        "sam3_language_encoder_fp16.onnx.part-005",
+        "sam3_language_encoder_fp16.onnx.part-006",
+        "sam3_language_encoder_fp16.onnx.part-007",
+        "sam3_language_encoder_fp16.onnx.part-008"
+      ],
+      "bytes": 808772401
+    },
+    "sam3_decoder_fp16.onnx": {
+      "parts": [
+        "sam3_decoder_fp16.onnx"
+      ],
+      "bytes": 65324190
+    },
+    "bpe_simple_vocab_16e6.txt.gz": {
+      "parts": [
+        "bpe_simple_vocab_16e6.txt.gz"
+      ],
+      "bytes": 1356917
+    }
+  }
+}
