@@ -48,13 +48,21 @@ let limitsPatched = false;
 function reply(id: number, type: string, payload: Record<string, unknown> = {}, transfer: Transferable[] = []) { worker.postMessage({ id, type, ...payload }, transfer); }
 function log(id: number, message: string) { reply(id, "log", { message }); }
 function progress(id: number, message: string, percent?: number) { reply(id, "progress", { message, progress: percent }); }
+function isWindowsPlatform() {
+  return /Windows/i.test(navigator.userAgent);
+}
 function patchLimits(id: number) {
   if (limitsPatched) return;
   const gpu = (navigator as Navigator & { gpu?: { requestAdapter: (options?: unknown) => Promise<any> } }).gpu;
   if (!gpu) throw new Error("WebGPU is unavailable.");
   const original = gpu.requestAdapter.bind(gpu);
   gpu.requestAdapter = async options => {
-    const adapter = await original(options);
+    // Chromium currently ignores powerPreference on Windows and emits a console warning.
+    // Strip it for every caller, including ONNX Runtime's internal adapter requests.
+    const adapterOptions = isWindowsPlatform() && options && typeof options === "object"
+      ? Object.fromEntries(Object.entries(options as Record<string, unknown>).filter(([key]) => key !== "powerPreference"))
+      : options;
+    const adapter = await original(adapterOptions);
     if (!adapter) return adapter;
     const requestDevice = adapter.requestDevice.bind(adapter);
     adapter.requestDevice = async (descriptor?: { requiredLimits?: Record<string, number> }) => {
@@ -208,10 +216,16 @@ async function initialize(id: number) {
   ort = await import(/* @vite-ignore */ runtimeBase + "/webgpu/+esm") as Ort;
   ort.env.wasm.wasmPaths = runtimeBase + "/dist/";
   ort.env.debug = false;
-  const adapter = await gpu.requestAdapter({ powerPreference: "high-performance" });
+  const windowsPlatform = isWindowsPlatform();
+  const adapter = await gpu.requestAdapter(windowsPlatform ? undefined : { powerPreference: "high-performance" });
   if (!adapter) throw new Error("No WebGPU adapter is available.");
-  if (ort.env.webgpu) { ort.env.webgpu.adapter = adapter; ort.env.webgpu.powerPreference = "high-performance"; }
-  log(id, "ONNX Runtime Web 1.31.1 loaded; high-performance WebGPU adapter selected.");
+  if (ort.env.webgpu) {
+    ort.env.webgpu.adapter = adapter;
+    if (!windowsPlatform) ort.env.webgpu.powerPreference = "high-performance";
+  }
+  log(id, windowsPlatform
+    ? "ONNX Runtime Web 1.31.1 loaded; default WebGPU adapter selected on Windows."
+    : "ONNX Runtime Web 1.31.1 loaded; high-performance WebGPU adapter selected.");
   const assetUrls = await resolveReleaseAssets();
   log(id, "Resolved chunked SAM 3 assets from the MaskForge sam3-assets branch for release " + RELEASE_TAG + ".");
   tokenizer = await createTokenizer(id, assetUrls);
