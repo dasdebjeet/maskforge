@@ -154,18 +154,18 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         </g>
       </svg>, canvasHost)}
     <div className="sam3-toolkit">
-      <div className="sam2-model-status">
-        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"sam2-status-indicator sam2-phase-" + phase} aria-hidden="true" /><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
-        <div className={`sam2-status-card sam2-phase-${phase}`} role="status">
-          <div className="sam2-status-content">
-            <div className="sam2-status-message">{status}</div>
-            <div className="sam2-status-metrics">
+      <div className="ai-model-status">
+        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"ai-model-status-indicator sam2-phase-" + phase} aria-hidden="true" /><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
+        <div className={`ai-model-status-card sam2-phase-${phase}`} role="status">
+          <div className="ai-model-status-content">
+            <div className="ai-model-status-message">{status}</div>
+            <div className="ai-model-status-metrics">
               <span><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></span>
               <span><small>IMAGE INPUT</small><strong>{size.width ? `${size.width} × ${size.height}` : "—"}</strong></span>
               <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
               <span><small>DETECTIONS</small><strong>{candidates.length}</strong></span>
             </div>
-            {phase === "loading" && <div className="sam2-status-progress" role="progressbar" aria-label="Loading SAM 3" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>}
+            {phase === "loading" && <div className="ai-model-status-progress" role="progressbar" aria-label="Loading SAM 3" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>}
           </div>
         </div>
         <AiAssistDiagnostics />
@@ -187,7 +187,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         </article>)}
       </div>}
       {phase === "ready" && !candidates.length && inferenceMs !== null && <p className="sam2-toolkit-hint">No detections returned for this prompt. Try another description.</p>}
-      {error && <div role="alert" className="sam2-model-error"><span>{error}</span><button type="button" onClick={() => { setError(""); setBackend(null); setEncoded(false); setProgress(0); setPhase("idle"); setStatus("Retrying SAM 3 initialization…"); }}>Retry setup</button></div>}
+      {error && <div role="alert" className="ai-model-status-error"><span>{error}</span><button type="button" onClick={() => { setError(""); setBackend(null); setEncoded(false); setProgress(0); setPhase("idle"); setStatus("Retrying SAM 3 initialization…"); }}>Retry setup</button></div>}
       <p className="sam2-toolkit-hint">Hover or focus an Accept/Reject control to temporarily preview only that detection’s vector outline. Confidence is a detection score, not a guarantee of mask-boundary quality. SAM 3 runs locally in your browser using WebGPU.</p>
     </div>
   </>;
