@@ -2550,8 +2550,6 @@
   table-layout: fixed;
   border-collapse: collapse;
   width: 100%;
-  border: 1px solid #343941;
-  background: #191d22;
 }
 .ai-floating-toolkit .ai-model-status .ai-model-status-card.ai-model-phase-ready {
   padding: 0;
