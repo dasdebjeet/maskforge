@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertCircle, Check, Play } from "lucide-react";
+import { AlertCircle, Play } from "lucide-react";
 import { getOriginalImage } from "../../storage/database";
 import type { ImportedImage } from "../datasets/types";
 import type { PredictionCandidate } from "./modelTypes";
@@ -18,6 +18,33 @@ type WorkerCandidate = {
   mask: Uint8Array;
   qualityWarnings?: string[];
 };
+type PreparationProgress = { active: boolean; progress: number | null };
+
+async function readModelResponse(response: Response, onProgress: (progress: number | null) => void): Promise<ArrayBuffer> {
+  const totalBytes = Number(response.headers.get("content-length"));
+  if (!response.body) {
+    const buffer = await response.arrayBuffer();
+    onProgress(Number.isFinite(totalBytes) && totalBytes > 0 ? 100 : null);
+    return buffer;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let receivedBytes = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      chunks.push(value);
+      receivedBytes += value.byteLength;
+      onProgress(Number.isFinite(totalBytes) && totalBytes > 0 ? Math.min(100, Math.round(receivedBytes / totalBytes * 100)) : null);
+    }
+  }
+  const result = new Uint8Array(receivedBytes);
+  let offset = 0;
+  for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
+  return result.buffer;
+}
+
 type WorkerReply = {
   id: number;
   type: "ready" | "fallback" | "predictions" | "error" | "disposed";
@@ -66,8 +93,9 @@ type Props = {
   modelId?: "yolo26n-seg" | "yolo11n-seg" | "yoloe-26n-seg";
   canvasRect?: { x: number; y: number; scale: number };
   viewport?: { width: number; height: number };
+  onPreparationProgressChange?: (state: PreparationProgress) => void;
 };
-export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId = "yolo26n-seg", canvasRect, viewport }: Props) {
+export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId = "yolo26n-seg", canvasRect, viewport, onPreparationProgressChange }: Props) {
   const isYolo11 = modelId === "yolo11n-seg";
   const isYoloE = modelId === "yoloe-26n-seg";
   const candidateModelId = isYoloE ? "yoloe-26n-seg-local" : isYolo11 ? "yolo11n-seg-local" : "yolo-seg-local";
@@ -149,6 +177,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       setError(reason.message);
       setRunning(false);
       setModelReady(false);
+      onPreparationProgressChange?.({ active: false, progress: null });
       pending.current.forEach(item => { window.clearTimeout(item.timer); item.reject(reason); });
       pending.current.clear();
     };
@@ -160,6 +189,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     logAiAssist(modelLabel, "initialize-start", { modelId, imageId: image.id });
     setError("");
     setModelReady(false);
+    onPreparationProgressChange?.({ active: true, progress: null });
     setStatus(`Downloading hosted ${modelLabel} ONNX weights…`);
     try {
       const manifest = await getModelManifest();
@@ -187,18 +217,21 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       const modelUrl = new URL(`models/${modelId}/${asset}`, new URL(modelBase, window.location.origin)).toString();
       const response = await fetch(modelUrl, { cache: appConfig.modelCache });
       if (!response.ok) throw new Error(`Hosted YOLO model could not be fetched (HTTP ${response.status}).`);
-      const buffer = await response.arrayBuffer();
+      const buffer = await readModelResponse(response, progress => onPreparationProgressChange?.({ active: true, progress }));
       if (!buffer.byteLength) throw new Error("The hosted YOLO model file is empty.");
+      onPreparationProgressChange?.({ active: true, progress: 100 });
       ensureWorker();
       const reply = await send("init", { model: buffer, classNames }, [buffer]);
       if (reply.type !== "ready") throw new Error(reply.message || "The hosted model did not initialize.");
       setBackend(reply.backend ?? null);
       logAiAssist(modelLabel, "runtime-ready", { backend: reply.backend ?? "unknown", inputWidth: reply.inputWidth, inputHeight: reply.inputHeight, modelVersion: modelVersionRef.current });
       setModelReady(true);
+      onPreparationProgressChange?.({ active: false, progress: 100 });
       setStatus(`Hosted ${modelLabel} ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
     } catch (reason) {
       logAiAssist(modelLabel, "initialize-failed", { error: reason }, "error");
       setError(reason instanceof Error ? reason.message : "Could not load the hosted YOLO model.");
+      onPreparationProgressChange?.({ active: false, progress: null });
       setStatus("Hosted model unavailable. Check the Pages model asset deployment.");
     }
   }
@@ -370,7 +403,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
               <div><strong>Check this mask before accepting</strong><ul>{getCandidateQualityWarnings(candidate).map(warning => <li key={warning}>{warning}</li>)}</ul></div>
             </div>}
             {candidate.status === "pending" ? <div className="sam3-candidate-actions">
-              <button type="button" className="sam3-candidate-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}><Check size={13}/>Accept mask</button>
+              <button type="button" className="sam3-candidate-accept" disabled={busy} onClick={() => void review(candidate, "accepted")}>Accept mask</button>
               <button type="button" className="sam3-candidate-reject" disabled={busy} onClick={() => void review(candidate, "rejected")}>Reject</button>
             </div> : <span className={"sam2-suggestion-status " + candidate.status}>{candidate.status}</span>}
           </article>
