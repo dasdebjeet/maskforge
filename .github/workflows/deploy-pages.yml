@@ -220,7 +220,6 @@ jobs:
         run: npm run build
         env:
           VITE_BASE_PATH: ${{ steps.pages.outputs.base }}
-          VITE_SAM3_ASSET_BASE_URL: ${{ vars.SAM3_ASSET_BASE_URL }}
 
       - name: Prepare direct application routes
         run: |
