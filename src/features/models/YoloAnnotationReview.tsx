@@ -415,9 +415,9 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         <span className="sam2-yolo-count">{modelCandidates.length}</span>
       </div>
       {modelCandidates.length ? <div className="sam3-candidate-list">
-        {modelCandidates.map(candidate =>
+        {modelCandidates.map((candidate, index) =>
           <article className="sam3-candidate" key={candidate.id} onMouseEnter={() => setHoveredCandidateId(candidate.id)} onMouseLeave={() => setHoveredCandidateId(null)}>
-            <div className="sam3-candidate-select"><span>{getCandidateClassName(candidate)} · Detection {String(candidate.prediction.metadata?.query ?? "—")}</span><strong>{Math.round((candidate.prediction.score ?? 0) * 100)}% confidence</strong></div>
+            <div className="sam3-candidate-select"><span>{getCandidateClassName(candidate)} · Detection {index + 1}</span><strong>{Math.round((candidate.prediction.score ?? 0) * 100)}% confidence</strong></div>
 
             {getCandidateQualityWarnings(candidate).length > 0 && <div className="sam2-yolo-quality-warning" role="note">
               <AlertCircle size={13}/>

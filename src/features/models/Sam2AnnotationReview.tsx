@@ -103,6 +103,60 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     wasOpen.current = open;
   }, [embedded, open]);
   const setOpen = (next: boolean | ((value: boolean) => boolean)) => { const value = typeof next === "function" ? next(open) : next; setInternalOpen(value); if (!value) onClose?.(); };
+  const handlePanelDragStart = (event: PointerEvent<HTMLButtonElement>) => {
+    if (!embedded || !panelRef.current) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y };
+  };
+  const handlePanelDragMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const start = panelDragStart.current;
+    const panelElement = panelRef.current;
+    const parent = panelElement?.parentElement;
+    if (!start || !panelElement || !parent) return;
+    const parentRect = parent.getBoundingClientRect();
+    const panelWidth = panelElement.offsetWidth;
+    const panelHeight = panelElement.offsetHeight;
+    const baseLeft = panelElement.offsetLeft;
+    const baseTop = panelElement.offsetTop;
+    const minX = 8 - baseLeft;
+    const maxX = parent.clientWidth - panelWidth - 8 - baseLeft;
+    const minY = 8 - baseTop;
+    const maxY = parent.clientHeight - panelHeight - 8 - baseTop;
+    let nextX = Math.min(maxX, Math.max(minX, start.originX + event.clientX - start.x));
+    let nextY = Math.min(maxY, Math.max(minY, start.originY + event.clientY - start.y));
+    const obstacles = Array.from(parent.querySelectorAll<HTMLElement>(".studio-tool-dock, .studio-zoom-controls")).map(element => {
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left - parentRect.left, top: rect.top - parentRect.top, right: rect.right - parentRect.left, bottom: rect.bottom - parentRect.top };
+    });
+    const overlaps = (left: number, top: number, obstacle: typeof obstacles[number]) =>
+      left < obstacle.right && left + panelWidth > obstacle.left && top < obstacle.bottom && top + panelHeight > obstacle.top;
+    for (const obstacle of obstacles) {
+      const left = baseLeft + nextX;
+      const top = baseTop + nextY;
+      if (!overlaps(left, top, obstacle)) continue;
+      const alternatives = [
+        { left: obstacle.right + 10, top },
+        { left: obstacle.left - panelWidth - 10, top },
+        { left, top: obstacle.bottom + 10 },
+        { left, top: obstacle.top - panelHeight - 10 },
+      ].filter(point => point.left >= 8 && point.top >= 8 &&
+        point.left + panelWidth <= parent.clientWidth - 8 &&
+        point.top + panelHeight <= parent.clientHeight - 8 &&
+        !obstacles.some(item => overlaps(point.left, point.top, item)));
+      if (alternatives.length) {
+        alternatives.sort((a, b) =>
+          (a.left - left) ** 2 + (a.top - top) ** 2 - ((b.left - left) ** 2 + (b.top - top) ** 2)
+        );
+        nextX = alternatives[0].left - baseLeft;
+        nextY = alternatives[0].top - baseTop;
+      }
+    }
+    setPanelOffset({ x: nextX, y: nextY });
+  };
+  const handlePanelDragEnd = () => { panelDragStart.current = null; };
+
+
   const [imageUrl, setImageUrl] = useState("");
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [phase, setPhase] = useState<Phase>("idle");
@@ -258,7 +312,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     {embedded && open && !isSam3Selected && <canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e => e.preventDefault()} className="sam2-shared-canvas" style={{ pointerEvents: phase === "ready" && encoded && promptEnabled ? "auto" : "none" }} aria-label={`${activeModel.name} prompt layer`} />}
     {!embedded && <div className="sam2-review-entry"><button className="studio-tool-button" onClick={() => setOpen(v => !v)} aria-expanded={open}>✦ {open ? "Close AI assist" : "AI assist · SAM 2.1"}</button></div>}
     {open && <section ref={panelRef} role={embedded ? "region" : "dialog"} aria-label={`${isYolo11Selected ? "YOLO11 Seg" : isYoloSelected ? "YOLO26 Seg" : activeModel.name} assisted annotation`} className={embedded ? "ai-floating-toolkit" : undefined} style={{ ...panel, margin: embedded ? 0 : "10px 0", display: "grid", gap: 12, minWidth: 0, overflowY: "auto", ...(embedded ? { transform: `translate(${panelOffset.x}px, ${panelOffset.y}px)` } : {}) }}>
-      <div className={embedded ? "ai-toolkit-fixed" : undefined}><header className={embedded ? "ai-toolkit-header" : undefined} onPointerDown={embedded ? event => { if ((event.target as HTMLElement).closest("button")) return; event.currentTarget.setPointerCapture(event.pointerId); panelDragStart.current = { x: event.clientX, y: event.clientY, originX: panelOffset.x, originY: panelOffset.y }; } : undefined} onPointerMove={embedded ? event => { const start = panelDragStart.current; if (!start) return; const panelElement = panelRef.current; if (!panelElement) return; const parent = panelElement.parentElement; if (!parent) return; const maxX = Math.max(0, parent.clientWidth - panelElement.offsetLeft - panelElement.offsetWidth); const maxY = Math.max(0, parent.clientHeight - panelElement.offsetTop - panelElement.offsetHeight); setPanelOffset({ x: Math.min(maxX, Math.max(-panelElement.offsetLeft, start.originX + event.clientX - start.x)), y: Math.min(maxY, Math.max(-panelElement.offsetTop, start.originY + event.clientY - start.y)) }); } : undefined} onPointerUp={embedded ? () => { panelDragStart.current = null; } : undefined} onPointerCancel={embedded ? () => { panelDragStart.current = null; } : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+      <div className={embedded ? "ai-toolkit-fixed" : undefined}><header className={embedded ? "ai-toolkit-header" : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><button className="ai-toolkit-drag-handle" type="button" aria-label="Drag AI Assist toolkit" title="Drag AI Assist toolkit" onPointerDown={embedded ? handlePanelDragStart : undefined} onPointerMove={embedded ? handlePanelDragMove : undefined} onPointerUp={embedded ? handlePanelDragEnd : undefined} onPointerCancel={embedded ? handlePanelDragEnd : undefined}>{Array.from({ length: 6 }, (_, index) => <span key={index} />)}</button>
         <div className="sam2-toolkit-brand"><div><strong>AI ASSIST <span>· {isSam3Selected ? "SAM 3" : isYoloSelected ? "YOLO26 Seg" : isYolo11Selected ? "YOLO11n-seg" : isYoloESelected ? "YOLOE-26n-seg" : activeModel.name}</span></strong><small>Single-image segmentation workspace · Local inference</small></div></div>
         <div className="sam2-toolkit-head-actions">
           {embedded && <button className="sam2-toolkit-help" type="button" onClick={() => setHelpOpen(true)} aria-label="How to use AI Assist" title="How to use AI Assist"><CircleHelp size={16} /></button>}
