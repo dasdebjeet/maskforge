@@ -545,15 +545,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, replaceMaskId
           </div>
           <div className={`ai-model-status-card ai-model-phase-${phase}`} role="status">
             <div className="ai-model-status-content">
-              <div className="ai-model-status-message">{status}</div>
-              <div className="ai-model-status-metrics">
-                <span><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></span>
-                <span><small>IMAGE INPUT</small><strong>{size.width ? `${size.width} × ${size.height}` : "—"}</strong></span>
-                <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
-                <span><small>DETECTIONS</small><strong>{mask ? 1 : 0}</strong></span>
-              </div>
-              {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
-            </div>
+          <table className="ai-model-status-table"><tbody>
+            <tr><td colSpan={3} className="ai-model-status-table-message">{status}</td></tr>
+            <tr><td><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></td><td><small>IMAGE INPUT</small><strong>{size.width ? `${size.width} × ${size.height}` : "—"}</strong></td><td><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></td></tr>
+          </tbody></table>
+          {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
+        </div>
           </div>
           <AiAssistDiagnostics />
         </div>
