@@ -314,6 +314,7 @@ export function StandaloneAnnotate() {
 
   if (activeImage) {
     return <main className="standalone-annotate-editor">
+      <div className="standalone-editor-theme"><ThemeToggle /></div>
       <AnnotationCanvas
         image={activeImage}
         images={images}
