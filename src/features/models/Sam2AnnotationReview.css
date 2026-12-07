@@ -1978,14 +1978,10 @@
   font-size: 9px;
   line-height: 1.5;
 }
-.sam2-prompt-section .sam2-prompt-guidance-positive {
-  border-left: 2px solid #8fc69b;
-}
-.sam2-prompt-section .sam2-prompt-guidance-negative {
-  border-left: 2px solid #d58d82;
-}
+.sam2-prompt-section .sam2-prompt-guidance-positive,
+.sam2-prompt-section .sam2-prompt-guidance-negative,
 .sam2-prompt-section .sam2-prompt-guidance-box {
-  border-left: 2px solid var(--orange);
+  border-left: 1px solid #343a42;
 }
 @media(max-width: 420px) {
   .ai-model-status-metrics {
