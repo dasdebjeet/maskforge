@@ -214,7 +214,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       adapterRef.current = adapter;
       setPhase("idle"); setEncoded(false); setError(""); setStatus("Image ready. AI Assist will prepare " + activeModel.name + " when opened.");
     }).catch(reason => { logAiAssist(activeModel.name, "image-load-failed", { imageId: image.id, error: reason }, "error"); setError(reason instanceof Error ? reason.message : "Could not load the original image."); });
-    return () => { cancelled = true; adapter?.dispose(); adapterRef.current = null; modelInitRequested.current = false; if (url) URL.revokeObjectURL(url); setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); };
+    return () => { cancelled = true; adapter?.dispose(); adapterRef.current = null; modelInitRequested.current = false; if (url) URL.revokeObjectURL(url); setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); };
   }, [image.id, selectedModelId, isBatchModelSelected, isSam3Selected]);
 
   useEffect(() => {
@@ -250,7 +250,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = classColor; ctx.fill(); ctx.strokeStyle = p.label ? "#17191d" : "#ffffff"; ctx.stroke(); });
   }, [mask, points, box, size, embedded, open, canvasRect, viewport, classColor]);
 
-  function loadModel() { lastLoggedProgress.current = 0; loadStartedAt.current = performance.now(); setLoadingMs(null); logAiAssist(activeModel.name, "initialize-retry", { imageId: image.id }); modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
+  function loadModel() { lastLoggedProgress.current = 0; loadStartedAt.current = performance.now(); setLoadingMs(null); logAiAssist(activeModel.name, "initialize-retry", { imageId: image.id }); modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); setScore(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
   async function encode() {
     const image = imageRef.current; if (!image || !image.complete || !image.naturalWidth) return;
     logAiAssist(activeModel.name, "image-encoding-start", { width: size.width, height: size.height }, "debug"); setPhase("encoding"); setInferenceMs(null); setScore(null); setStatus("Computing image embedding…");
@@ -295,7 +295,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     promptRedoRef.current = [];
     publishPromptHistory();
   }, [selectedModelId, image.id]);
-  function clearPrompts() { logAiAssist(activeModel.name, "prompts-cleared", { pointCount: points.length, hasBox: Boolean(box) }, "debug"); promptUndoRef.current = []; promptRedoRef.current = []; setPoints([]); setBox(null); setMask(null); setScore(null); setStatus("Prompts cleared."); publishPromptHistory(); }
+  function clearPrompts() { logAiAssist(activeModel.name, "prompts-cleared", { pointCount: points.length, hasBox: Boolean(box) }, "debug"); promptUndoRef.current = []; promptRedoRef.current = []; setPoints([]); setBox(null); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); setScore(null); setStatus("Prompts cleared."); publishPromptHistory(); }
   async function reviewCurrentMask(decision: "accepted" | "rejected") {
     if (!mask || mask.length !== size.width * size.height) return;
     if (decision === "rejected") { logAiAssist(activeModel.name, "mask-rejected", { score, candidateCount: maskCandidates.length, selectedCandidateIndex }); setMask(null); setMaskCandidates([]); setScore(null); setStatus("Mask rejected."); return; }
@@ -391,7 +391,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             setSelectedModelId(value);
             setChildPreparation({ active: false, progress: null });
             setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box");
-            setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false;
+            setPoints([]); setBox(null); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false;
           }}
         />
         <p className="sam2-model-availability">{isSam3Selected ? "SAM 3 open-vocabulary text-prompt instance segmentation. Runs in the browser with WebGPU; large model files are cached when browser storage permits, and model sessions are reused while this page remains open." : isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
