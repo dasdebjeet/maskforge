@@ -30,9 +30,19 @@ export type ModelManifest = {
   models: Record<string, {
     version: string;
     source: "github-release";
-    runtime: "onnx";
+    runtime: "onnx" | "onnx-webgpu";
     release: { tag: string; url: string };
-    assets: { webgpu?: string[]; wasmEncoderParts?: string[]; wasmDecoder?: string; default?: string; profile?: string };
+    delivery?: {
+      strategy: "pages" | "github-raw-branch";
+      basePath?: string;
+      repository?: string;
+      branch?: string;
+      manifestUrl?: string;
+      cache: "persistent" | "http";
+      chunkSizeBytes: number;
+      fetchConcurrency: number;
+    };
+    assets: { webgpu?: string[]; wasmEncoderParts?: string[]; wasmDecoder?: string; default?: string; profile?: string; imageEncoder?: string; languageEncoder?: string; decoder?: string; tokenizer?: string; imageEncoderStandard?: string };
     license: string;
   }>;
 };

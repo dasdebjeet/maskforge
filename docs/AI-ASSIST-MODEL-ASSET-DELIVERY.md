@@ -1,0 +1,52 @@
+# Unified model asset delivery
+
+## Goals
+
+MaskForge uses one model registry and one browser asset manager for every ONNX model. Delivery origin may differ by model size, but download, validation, cache, assembly, progress, and diagnostics must have one contract.
+
+## Delivery strategies
+
+- `pages`: same-origin assets published under `public/models/<model-id>/`. Preferred for small and medium models.
+- `github-raw-branch`: assets split into sub-100 MB parts and published to a dedicated repository branch. Reserved for payloads that cannot fit the GitHub Pages site budget.
+
+Do not move all models to one storage tier merely for consistency. Keep the delivery strategy in manifest metadata.
+
+## Manifest contract (schemaVersion 2)
+
+Each model keeps its existing `release` and `assets` metadata and adds:
+
+- `delivery.strategy`: `pages` or `github-raw-branch`
+- `delivery.basePath`: relative Pages directory for `pages`
+- `delivery.repository`, `branch`, `manifestUrl`: required for `github-raw-branch`
+- `delivery.cache`: `persistent` or `http`
+- `delivery.chunkSizeBytes`: target maximum chunk size (90 MiB by default)
+- `delivery.fetchConcurrency`: bounded parallel part downloads (3 by default)
+
+The legacy model-specific asset fields remain during migration so existing workers continue to function. Do not remove them until every consumer uses the shared asset manager.
+
+## Runtime requirements
+
+1. Resolve and validate the manifest before fetching model data.
+2. Fetch independent chunks with bounded concurrency; do not launch an unbounded request fan-out.
+3. Cache chunks independently. A missing or invalid chunk must not invalidate already cached chunks.
+4. Validate HTTP status, expected part length, and complete assembled byte length where metadata is available.
+5. Avoid holding duplicate full-model buffers. Prefer streaming/cache-backed assembly where supported; measure peak memory before selecting an implementation.
+6. Keep ONNX session lifecycle separate from asset caching. Reuse a live worker/session across image changes where the feature lifecycle permits.
+7. Report download, cache hit, assembly, session creation, and inference timings independently.
+8. Fall back gracefully when Cache API quota is unavailable; never make persistent caching a correctness requirement.
+
+## Migration sequence
+
+1. Add schema and typed delivery metadata without changing existing download paths.
+2. Optimize SAM 3 chunk retrieval and instrument its cold/warm path.
+3. Move YOLO to the shared asset manager.
+4. Move SAM 2.1 to the shared asset manager.
+5. Standardize worker/session reuse and diagnostics.
+6. Benchmark cold and warm loads on representative devices before changing defaults.
+
+## Non-goals
+
+- Do not reduce precision or change model checkpoints as a loading-time workaround.
+- Do not add third-party proxy infrastructure.
+- Do not put large model payloads into application source branches.
+- Do not merge to `main` until the development build and browser tests pass.
