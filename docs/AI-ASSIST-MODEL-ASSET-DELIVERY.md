@@ -40,7 +40,7 @@ The legacy model-specific asset fields remain during migration so existing worke
 1. Add schema and typed delivery metadata without changing existing download paths.
 2. Optimize SAM 3 chunk retrieval with bounded parallel downloads (three workers), independent persistent chunk caching, ordered assembly, and separate download/assembly/session timing. Skip asset publication when the generated chunk manifest is unchanged.
 3. Move YOLO to the shared asset manager.
-4. Move SAM 2.1 to the shared asset manager.
+4. Move SAM 2.1 to the shared asset manager (implemented; browser validation pending).
 5. Standardize worker/session reuse and diagnostics.
 6. Benchmark cold and warm loads on representative devices before changing defaults.
 
@@ -55,6 +55,8 @@ The reusable implementation lives in `src/features/models/modelAssetManager.ts`.
 - Checks assembled byte length when the chunk manifest provides it.
 - Reports cache hits, downloads, cache-write fallbacks, progress, and asset assembly.
 - Continues without persistent caching when Cache API access or quota is unavailable.
+
+SAM 2.1 now resolves its WebGPU assets and both WASM encoder parts through the shared manager. WASM parts are cached independently and assembled in manifest order. ONNX session creation, preprocessing, prompt handling, and mask generation remain in the SAM 2.1 worker. Cache/download diagnostics and session-creation timing are exposed in AI Assist logs. Browser validation is pending.
 
 YOLO now loads both its ONNX checkpoint and the YOLOE static prompt profile through this manager. Its worker still owns ONNX Runtime session creation, preprocessing, output-contract detection, NMS, and mask generation; those inference paths are intentionally unchanged.
 
