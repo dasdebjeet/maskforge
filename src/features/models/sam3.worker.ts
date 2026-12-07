@@ -110,6 +110,24 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   return bytes.buffer;
 
 }
+async function cachedObjectUrl(url: string, label: string, id: number): Promise<string> {
+  let cache: Cache | null = null;
+  try { cache = await caches.open(CACHE_NAME); } catch { log(id, "Persistent browser cache is unavailable; using the normal HTTP cache."); }
+  let response = cache ? await cache.match(url).catch(() => undefined) : undefined;
+  if (response) {
+    log(id, label + " loaded from browser model cache.");
+  } else {
+    progress(id, "Downloading " + label + " from MaskForge GitHub Release…");
+    try { response = await fetch(url, { mode: "cors", cache: "force-cache", headers: { Accept: "application/octet-stream" } }); }
+    catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release asset API. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
+    if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
+    if (cache) await cache.put(url, response.clone()).catch(() => log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."));
+  }
+  const blob = await response.blob();
+  if (!blob.size) throw new Error(label + " download returned an empty file. URL: " + url);
+  log(id, label + " ready (" + (blob.size / 1048576).toFixed(1) + " MiB).");
+  return URL.createObjectURL(blob);
+}
 async function createTokenizer(id: number, assetUrls: Record<string, string>) {
   const gz = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer], "CLIP tokenizer vocabulary", id);
   const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -172,18 +190,20 @@ async function initialize(id: number) {
   const assetUrls = await resolveReleaseAssets();
   log(id, "Resolved all SAM 3 assets from MaskForge GitHub Release " + RELEASE_TAG + ".");
   tokenizer = await createTokenizer(id, assetUrls);
-  progress(id, "Downloading SAM 3 image encoder from MaskForge GitHub Release…");
-  const imageBytes = await cachedBytes(assetUrls[ASSET_NAMES.image], "SAM 3 FP16 fused image encoder", id);
+  const imageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.image], "SAM 3 FP16 fused image encoder", id);
   progress(id, "Creating SAM 3 image encoder session…");
-  imageSession = await ort.InferenceSession.create(imageBytes, { executionProviders: ["webgpu"], graphOptimizationLevel: "disabled", logSeverityLevel: 3 });
+  try { imageSession = await ort.InferenceSession.create(imageUrl, { executionProviders: ["webgpu"], graphOptimizationLevel: "disabled", logSeverityLevel: 3 }); }
+  finally { URL.revokeObjectURL(imageUrl); }
   log(id, "SAM 3 fused FP16 image encoder session ready.");
-  const languageBytes = await cachedBytes(assetUrls[ASSET_NAMES.language], "SAM 3 FP16 language encoder", id);
+  const languageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.language], "SAM 3 FP16 language encoder", id);
   progress(id, "Creating language encoder session…");
-  languageSession = await ort.InferenceSession.create(languageBytes, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 });
+  try { languageSession = await ort.InferenceSession.create(languageUrl, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 }); }
+  finally { URL.revokeObjectURL(languageUrl); }
   log(id, "SAM 3 language encoder session ready.");
-  const decoderBytes = await cachedBytes(assetUrls[ASSET_NAMES.decoder], "SAM 3 FP16 decoder", id);
+  const decoderUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.decoder], "SAM 3 FP16 decoder", id);
   progress(id, "Creating mask decoder session…");
-  decoderSession = await ort.InferenceSession.create(decoderBytes, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 });
+  try { decoderSession = await ort.InferenceSession.create(decoderUrl, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 }); }
+  finally { URL.revokeObjectURL(decoderUrl); }
   log(id, "SAM 3 decoder session ready.");
   reply(id, "ready", { backend: "webgpu", cached: false });
 }
