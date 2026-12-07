@@ -228,7 +228,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
       </div>
       {embedded && <div className="ai-toolkit-scroll">
-      {sharedPreparation.active && <div className={`sam2-toolkit-progress ai-toolkit-loading-progress ${sharedPreparation.progress === null ? "is-indeterminate" : ""}`} role="progressbar" aria-label={`Loading ${activeModel.name}`} aria-valuemin={0} aria-valuemax={100} {...(sharedPreparation.progress === null ? {} : { "aria-valuenow": sharedPreparation.progress })} style={{ width: "100%", margin: 0, padding: 0 }}><span style={{ width: sharedPreparation.progress === null ? "32%" : sharedPreparation.progress + "%" }} /></div>}
+      {sharedPreparation.active && <div className={`sam2-toolkit-progress ai-toolkit-loading-progress ${sharedPreparation.progress === null ? "is-indeterminate" : ""}`} role="progressbar" aria-label="Loading selected model" aria-valuemin={0} aria-valuemax={100} {...(sharedPreparation.progress === null ? {} : { "aria-valuenow": sharedPreparation.progress })} style={{ width: "100%", margin: 0, padding: 0 }}><span style={{ width: sharedPreparation.progress === null ? "32%" : sharedPreparation.progress + "%" }} /></div>}
       {embedded && <div className="sam2-model-picker" aria-label="AI Assist model selection">
         <div className="sam2-section-heading">
           <span className="sam2-toolkit-kicker">SEGMENTATION MODEL</span>
