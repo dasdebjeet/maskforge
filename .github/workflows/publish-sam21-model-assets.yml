@@ -1,4 +1,4 @@
-name: Publish SAM 2.1 Tiny Model Assets
+name: Model Assets · SAM 2.1 Tiny
 
 on:
   push:
@@ -7,6 +7,8 @@ on:
     paths:
       - .github/workflows/publish-sam21-model-assets.yml
   workflow_dispatch:
+
+run-name: Publish · SAM 2.1 Tiny · ONNX assets
 
 permissions:
   contents: write

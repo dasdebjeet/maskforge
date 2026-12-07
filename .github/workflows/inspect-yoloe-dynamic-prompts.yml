@@ -1,4 +1,4 @@
-name: Inspect YOLOE Dynamic Prompt Export
+name: Model Validation · YOLOE-26n-seg
 
 on:
   push:
@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 
-run-name: Inspect YOLOE dynamic prompt interfaces
+run-name: Validate · YOLOE-26n-seg · dynamic prompts
 
 jobs:
   inspect:

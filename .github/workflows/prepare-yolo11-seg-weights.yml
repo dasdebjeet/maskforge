@@ -1,4 +1,4 @@
-name: Prepare YOLO11n-seg Weights
+name: Model Assets · YOLO11n-seg
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 
-run-name: Prepare YOLO11n-seg ONNX Release
+run-name: Publish · YOLO11n-seg · ONNX assets
 
 jobs:
   export:

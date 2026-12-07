@@ -1,0 +1,129 @@
+name: Model Assets · SAM 3
+
+on:
+  push:
+    branches: [feat/sam3-release-assets-and-model-workflow-names]
+    paths:
+      - .github/workflows/publish-sam3-model-assets.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-sam3-model-assets
+  cancel-in-progress: false
+
+run-name: Publish · SAM 3 · ONNX v0.7.0
+
+jobs:
+  publish:
+    name: Download, verify, and publish SAM 3 browser assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Download pinned SAM 3 ONNX assets
+        shell: bash
+        env:
+          SAM3_MODEL_REPO: wkentaro/sam3-onnx-models-v0.7.0
+          SAM3_MODEL_REVISION: main
+          SAM3_UPSTREAM_COMMIT: 31cb7e624e4fe95301b1be1d4e809111593d2e45
+          SAM3_EXPORTER_COMMIT: b6aef2c706b150ebc30f10bf31f3a207a3c28977
+          OSAM_TOKENIZER_COMMIT: 4d66acdec4bb4d8a94ee56005c4c4f1c96bc0f48
+        run: |
+          set -euo pipefail
+          mkdir -p sam3-release-assets
+          model_base="https://huggingface.co/${SAM3_MODEL_REPO}/resolve/${SAM3_MODEL_REVISION}"
+          download() {
+            local url="$1"
+            local target="$2"
+            echo "Downloading ${target}"
+            curl --fail --location --retry 4 --retry-delay 3 --connect-timeout 30 "${url}" --output "sam3-release-assets/${target}"
+            test -s "sam3-release-assets/${target}"
+            local bytes
+            bytes="$(stat -c%s "sam3-release-assets/${target}")"
+            # GitHub Releases limits an individual asset to 2 GiB.
+            test "${bytes}" -lt 2000000000
+            echo "${target}: ${bytes} bytes"
+          }
+          download "${model_base}/sam3_image_encoder_fused_fp16.onnx" "sam3_image_encoder_fused_fp16.onnx"
+          download "${model_base}/sam3_image_encoder_fp16.onnx" "sam3_image_encoder_fp16.onnx"
+          download "${model_base}/sam3_language_encoder_fp16.onnx" "sam3_language_encoder_fp16.onnx"
+          download "${model_base}/sam3_decoder_fp16.onnx" "sam3_decoder_fp16.onnx"
+          download "https://raw.githubusercontent.com/wkentaro/osam/${OSAM_TOKENIZER_COMMIT}/osam/_models/_clip/bpe_simple_vocab_16e6.txt.gz" "bpe_simple_vocab_16e6.txt.gz"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/facebookresearch/sam3/${SAM3_UPSTREAM_COMMIT}/LICENSE" --output sam3-release-assets/SAM_LICENSE.txt
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/wkentaro/sam3-onnx/${SAM3_EXPORTER_COMMIT}/LICENSE" --output sam3-release-assets/SAM3_ONNX_EXPORTER_LICENSE.txt
+          test -s sam3-release-assets/SAM_LICENSE.txt
+          test -s sam3-release-assets/SAM3_ONNX_EXPORTER_LICENSE.txt
+          test "$(stat -c%s sam3-release-assets/sam3_image_encoder_fused_fp16.onnx)" -gt 500000000
+          test "$(stat -c%s sam3-release-assets/sam3_image_encoder_fp16.onnx)" -gt 500000000
+          test "$(stat -c%s sam3-release-assets/sam3_language_encoder_fp16.onnx)" -gt 500000000
+          test "$(stat -c%s sam3-release-assets/sam3_decoder_fp16.onnx)" -gt 20000000
+          test "$(stat -c%s sam3-release-assets/bpe_simple_vocab_16e6.txt.gz)" -gt 100000
+          cat > sam3-release-assets/sam3-onnx-provenance.json <<EOF
+          {
+            "model": "SAM 3",
+            "assetVersion": "sam3-onnx-v0.7.0",
+            "upstream": {
+              "repository": "https://github.com/facebookresearch/sam3",
+              "commit": "${SAM3_UPSTREAM_COMMIT}"
+            },
+            "onnxExport": {
+              "repository": "https://github.com/wkentaro/sam3-onnx",
+              "commit": "${SAM3_EXPORTER_COMMIT}"
+            },
+            "weights": {
+              "repository": "https://huggingface.co/${SAM3_MODEL_REPO}",
+              "revision": "${SAM3_MODEL_REVISION}",
+              "version": "v0.7.0"
+            },
+            "tokenizer": {
+              "repository": "https://github.com/wkentaro/osam",
+              "commit": "${OSAM_TOKENIZER_COMMIT}"
+            },
+            "licenses": {
+              "weights": "Meta SAM License",
+              "onnxExporter": "MIT"
+            }
+          }
+          EOF
+          sha256sum sam3-release-assets/*
+
+      - name: Publish versioned MaskForge release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: sam3-onnx-v0.7.0
+        run: |
+          set -euo pipefail
+          if ! gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release create "${RELEASE_TAG}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --target "${GITHUB_SHA}" \
+              --title "SAM 3 WebGPU ONNX assets v0.7.0" \
+              --notes "MaskForge-hosted mirror of the community SAM 3 ONNX v0.7.0 export for browser WebGPU inference.
+
+          Provenance:
+          - Meta SAM 3 source: https://github.com/facebookresearch/sam3/tree/31cb7e624e4fe95301b1be1d4e809111593d2e45
+          - ONNX exporter: https://github.com/wkentaro/sam3-onnx/tree/b6aef2c706b150ebc30f10bf31f3a207a3c28977
+          - Versioned ONNX weights: https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0
+          - CLIP tokenizer: https://github.com/wkentaro/osam/tree/4d66acdec4bb4d8a94ee56005c4c4f1c96bc0f48
+
+          The ONNX export implementation is MIT-licensed. The model weights remain subject to Meta's SAM License; SAM_LICENSE.txt is included with this release. This is a MaskForge asset mirror, not an official Meta release."
+          fi
+          gh release upload "${RELEASE_TAG}" sam3-release-assets/* --repo "${GITHUB_REPOSITORY}" --clobber
+
+      - name: Verify published release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: sam3-onnx-v0.7.0
+        run: |
+          set -euo pipefail
+          assets="$(gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
+          gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets \
+            --jq '.assets[] | [.name, .size, .url] | @tsv'
+          for asset in sam3_image_encoder_fused_fp16.onnx sam3_image_encoder_fp16.onnx sam3_language_encoder_fp16.onnx sam3_decoder_fp16.onnx bpe_simple_vocab_16e6.txt.gz SAM_LICENSE.txt sam3-onnx-provenance.json; do
+            if ! grep -Fxq "${asset}" <<< "${assets}"; then
+              echo "::error::Missing release asset: ${asset}"
+              exit 1
+            fi
+          done

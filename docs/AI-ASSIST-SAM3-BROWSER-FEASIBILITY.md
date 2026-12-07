@@ -30,7 +30,7 @@ The ONNX export repository documents CPU, CUDA, CoreML, and WebGPU execution. It
 
 ## Model and licensing policy
 
-The export code is MIT-licensed, while the model weights are under Meta's SAM License. MaskForge must not copy these weights into its GitHub releases or redistribute them unless the exact license obligations and access conditions have been reviewed and cleared. The diagnostic page downloads the pinned graph from the upstream host at runtime; it does not mirror or bundle the weights.
+The export code is MIT-licensed, while the model weights are governed by Meta's SAM License. The versioned MaskForge release `sam3-onnx-v0.7.0` mirrors the three FP16 ONNX graphs and CLIP tokenizer used by the browser worker. It includes `SAM_LICENSE.txt` with the redistributed model assets and a provenance record containing the pinned upstream Meta SAM 3 commit, ONNX exporter commit, and versioned Hugging Face model source. This is a MaskForge-hosted asset release, not an official Meta release. The diagnostic memory-encoder smoke test remains a separate upstream-hosted probe.
 
 ## Remaining validation gates
 
@@ -57,7 +57,7 @@ The v0.7.0 model card lists approximately 1.8 GB for the image encoder, 1.6 GB f
 
 A second isolated page, `public/sam3-text-prototype.html`, now implements the proposed browser pipeline:
 - user selects a local image and enters a text concept;
-- FP16 fused image encoder, FP16 language encoder, and FP16 decoder are fetched on demand from the pinned v0.7.0 Hugging Face release;
+- FP16 fused image encoder, FP16 language encoder, FP16 decoder, and CLIP tokenizer are fetched on demand from the pinned MaskForge GitHub Release, mirrored from the versioned v0.7.0 Hugging Face model repository;
 - CLIP BPE vocabulary is fetched from the upstream OSAM source and decoded in-browser;
 - image preprocessing resizes to 1008×1008 RGB CHW;
 - language tokens are encoded to the 32-token CLIP context;
@@ -66,6 +66,6 @@ A second isolated page, `public/sam3-text-prototype.html`, now implements the pr
 
 This is an experimental first implementation, not a validated production integration. Canvas bilinear resizing is an approximation of the upstream PIL antialiased bilinear preprocessing. Output mapping, browser ORT graph compatibility, mask thresholding, confidence interpretation, tokenizer parity, and pixel-level parity still require comparison with upstream reference outputs. Model sessions are retained in memory after initialization; a failed load may require reloading the page to release GPU allocations.
 
-The three text-pipeline graphs are much larger than the memory-encoder smoke-test graph. The user must explicitly start model initialization. The page does not silently download multi-gigabyte weights on page load. No weights are bundled in MaskForge. The upstream Meta SAM License still applies to model use.
+The three text-pipeline graphs are much larger than the memory-encoder smoke-test graph. The user must explicitly start model initialization. The page does not silently download multi-gigabyte weights on page load. The production worker and isolated text-prompt prototype fetch their ONNX assets and tokenizer from the versioned MaskForge GitHub Release rather than bundling them in the application source. The small memory-encoder smoke-test page remains an upstream-hosted diagnostic probe. The upstream Meta SAM License still applies to model use and is included with the release assets.
 
 Preview: `/dev/sam3-text-prototype.html`.
