@@ -39,7 +39,7 @@ function readAnnotationRoute() {
   try {
     const stored = window.sessionStorage.getItem(ANNOTATION_ROUTE_STORAGE_KEY);
     if (stored) {
-      const parsed = JSON.parse(stored) as Partial<typeof fromUrl>;
+      const parsed = JSON.parse(stored) as Partial<typeof fromUrl> & { pathname?: string };
       if (typeof parsed.imageId === "string" && parsed.imageId
         && parsed.pathname === window.location.pathname) {
         return {
