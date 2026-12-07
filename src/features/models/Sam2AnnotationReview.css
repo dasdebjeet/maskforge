@@ -900,6 +900,7 @@
   display:grid; grid-auto-rows:max-content; align-content:start; gap:12px;
   flex:1 1 auto; min-height:0; min-width:0; margin:0 -13px -13px;
   padding:12px 13px 13px; overflow-x:hidden; overflow-y:auto;
+  scrollbar-gutter:stable;
   overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#626872 #1b2026;
   -webkit-overflow-scrolling:touch;
 }
