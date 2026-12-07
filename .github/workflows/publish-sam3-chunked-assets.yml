@@ -68,7 +68,7 @@ jobs:
               target = output / name
               target.write_bytes((source / name).read_bytes())
               manifest["assets"][name] = {"parts": [name], "bytes": target.stat().st_size}
-          (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\\n")
+          (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
           for path in output.iterdir():
               if path.is_file() and path.stat().st_size >= 100_000_000:
                   raise SystemExit(f"Chunk exceeds GitHub's 100 MB blob limit: {path.name}")
