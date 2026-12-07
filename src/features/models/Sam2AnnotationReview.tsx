@@ -18,6 +18,8 @@ type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: Pr
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptSnapshot = { points: PromptPoint[]; box: PromptBox | null };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
+type BoxDragHandle = "move" | "n" | "s" | "e" | "w" | "nw" | "ne" | "sw" | "se";
+type BoxDrag = { handle: BoxDragHandle; start: { x: number; y: number }; initialBox: PromptBox };
 type Phase = "idle" | "loading" | "encoding" | "ready" | "decoding" | "error";
 
 registerInteractiveModelProvider(sam21InteractiveProvider);
@@ -94,6 +96,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
   const dragPoint = useRef<{ index: number; initialPoints: PromptPoint[] } | null>(null);
+  const dragBox = useRef<BoxDrag | null>(null);
   const panelDragStart = useRef<{ x: number; y: number; originX: number; originY: number } | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const [panelOffset, setPanelOffset] = useState({ x: 0, y: 0 });
@@ -248,7 +251,15 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       ctx.stroke(path);
     }
     ctx.lineWidth = Math.max(2, 2 / canvasRect.scale); ctx.strokeStyle = classColor;
-    if (box) ctx.strokeRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
+    if (box) {
+      ctx.strokeRect(box.x1, box.y1, box.x2 - box.x1, box.y2 - box.y1);
+      const handles = [
+        [box.x1, box.y1], [(box.x1 + box.x2) / 2, box.y1], [box.x2, box.y1],
+        [box.x1, (box.y1 + box.y2) / 2], [box.x2, (box.y1 + box.y2) / 2],
+        [box.x1, box.y2], [(box.x1 + box.x2) / 2, box.y2], [box.x2, box.y2],
+      ];
+      handles.forEach(([x, y]) => { ctx.beginPath(); ctx.rect(x - 4 / canvasRect.scale, y - 4 / canvasRect.scale, 8 / canvasRect.scale, 8 / canvasRect.scale); ctx.fillStyle = "#f4f1eb"; ctx.fill(); ctx.strokeStyle = classColor; ctx.lineWidth = 1.5 / canvasRect.scale; ctx.stroke(); });
+    }
     points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = classColor; ctx.fill(); ctx.strokeStyle = p.label ? "#17191d" : "#ffffff"; ctx.stroke(); });
   }, [mask, points, box, size, embedded, open, canvasRect, viewport, classColor]);
 
@@ -267,10 +278,34 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     adapterRef.current?.decode(nextPoints, nextBox, size.width, size.height);
   }
   function coordinates(event: PointerEvent<HTMLCanvasElement>) { const bounds = event.currentTarget.getBoundingClientRect(); if (embedded && canvasRect) return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left - canvasRect.x) / canvasRect.scale)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top - canvasRect.y) / canvasRect.scale)) }; return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left) * size.width / bounds.width)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top) * size.height / bounds.height)) }; }
+  function getDraggedBox(initial: PromptBox, start: { x: number; y: number }, position: { x: number; y: number }, handle: BoxDragHandle): PromptBox {
+    const dx = position.x - start.x; const dy = position.y - start.y;
+    if (handle === "move") { const width = initial.x2 - initial.x1; const height = initial.y2 - initial.y1; const x1 = Math.max(0, Math.min(size.width - width, initial.x1 + dx)); const y1 = Math.max(0, Math.min(size.height - height, initial.y1 + dy)); return { x1, y1, x2: x1 + width, y2: y1 + height }; }
+    const next = { ...initial };
+    if (handle.includes("w")) next.x1 = Math.max(0, Math.min(initial.x2 - 4, initial.x1 + dx));
+    if (handle.includes("e")) next.x2 = Math.min(size.width, Math.max(initial.x1 + 4, initial.x2 + dx));
+    if (handle.includes("n")) next.y1 = Math.max(0, Math.min(initial.y2 - 4, initial.y1 + dy));
+    if (handle.includes("s")) next.y2 = Math.min(size.height, Math.max(initial.y1 + 4, initial.y2 + dy));
+    return next;
+  }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
     if (phase !== "ready" || !encoded || !size.width) return;
+    const position = coordinates(event);
+    if (mode === "box" && promptCapabilities.boundingBox && box) {
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const hitRadius = embedded && canvasRect ? 14 / canvasRect.scale : 14 * size.width / Math.max(1, bounds.width);
+      const midX = (box.x1 + box.x2) / 2; const midY = (box.y1 + box.y2) / 2;
+      const handles: Array<{ handle: BoxDragHandle; x: number; y: number }> = [
+        { handle: "nw", x: box.x1, y: box.y1 }, { handle: "n", x: midX, y: box.y1 }, { handle: "ne", x: box.x2, y: box.y1 },
+        { handle: "w", x: box.x1, y: midY }, { handle: "e", x: box.x2, y: midY },
+        { handle: "sw", x: box.x1, y: box.y2 }, { handle: "s", x: midX, y: box.y2 }, { handle: "se", x: box.x2, y: box.y2 },
+      ];
+      const nearest = handles.map(item => ({ ...item, distance: Math.hypot(item.x - position.x, item.y - position.y) })).filter(item => item.distance <= hitRadius).sort((a, b) => a.distance - b.distance)[0];
+      const inside = position.x >= box.x1 && position.x <= box.x2 && position.y >= box.y1 && position.y <= box.y2;
+      if (nearest || inside) { dragBox.current = { handle: nearest?.handle ?? "move", start: position, initialBox: { ...box } }; event.currentTarget.setPointerCapture(event.pointerId); return; }
+    }
     if (mode === "box" && promptCapabilities.boundingBox) {
-      dragStart.current = coordinates(event);
+      dragStart.current = position;
       event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
@@ -291,12 +326,22 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     }
   }
   function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
+    const activeBoxDrag = dragBox.current;
+    if (activeBoxDrag && phase === "ready") { setBox(getDraggedBox(activeBoxDrag.initialBox, activeBoxDrag.start, coordinates(event), activeBoxDrag.handle)); return; }
     const activeDrag = dragPoint.current;
     if (!activeDrag || phase !== "ready") return;
     const position = coordinates(event);
     setPoints(current => current.map((point, index) => index === activeDrag.index ? { ...point, ...position } : point));
   }
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
+    if (dragBox.current) {
+      const activeDrag = dragBox.current; dragBox.current = null;
+      const nextBox = getDraggedBox(activeDrag.initialBox, activeDrag.start, coordinates(event), activeDrag.handle);
+      const changed = Math.abs(nextBox.x1 - activeDrag.initialBox.x1) > 0.5 || Math.abs(nextBox.y1 - activeDrag.initialBox.y1) > 0.5 || Math.abs(nextBox.x2 - activeDrag.initialBox.x2) > 0.5 || Math.abs(nextBox.y2 - activeDrag.initialBox.y2) > 0.5;
+      if (changed) { promptUndoRef.current.push({ points: points.map(point => ({ ...point })), box: { ...activeDrag.initialBox } }); promptRedoRef.current = []; publishPromptHistory(); decode(points, nextBox); }
+      else setBox(activeDrag.initialBox);
+      return;
+    }
     if (dragPoint.current) {
       const activeDrag = dragPoint.current;
       dragPoint.current = null;
