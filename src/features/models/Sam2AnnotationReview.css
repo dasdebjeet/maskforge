@@ -2536,3 +2536,7 @@
 @media(prefers-reduced-motion:reduce) {
   .sam21-prompt-chip > button { transition:none; }
 }
+
+.sam2-direct-review-actions .sam2-replace-mask { border-color:#765b45; color:#e7c8b4; background:#302720; }
+.sam2-direct-review-actions .sam2-replace-mask:hover:not(:disabled) { border-color:#a8795d; background:#403126; color:#fff0e8; }
+.sam2-direct-review-actions .sam2-replace-mask:disabled { opacity:.4; cursor:not-allowed; }
