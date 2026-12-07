@@ -1,4 +1,5 @@
-import { appConfig } from "../../config/appConfig";
+import { appConfig, getModelManifest } from "../../config/appConfig";
+import { loadModelAssetBuffer } from "./modelAssetManager";
 type Backend = "webgpu" | "wasm";
 type OrtTensor = { data: Float32Array | BigInt64Array; dims: number[] };
 type OrtSession = {
@@ -23,14 +24,10 @@ type WorkerMessage =
   | { id: number; type: "dispose" };
 
 const ORT_BASE = appConfig.onnxRuntime.baseUrl;
-const MODEL_BASE = new URL("models/sam2.1-tiny/", new URL(import.meta.env.BASE_URL.replace(/dev\/$/, ""), self.location.origin)).toString();
-const MANIFEST_URL = new URL(appConfig.modelManifestUrl.replace(/^\//, ""), new URL(import.meta.env.BASE_URL.replace(/dev\/$/, ""), self.location.origin)).toString();
 type SamModelAssets = { webgpu: string[]; wasmEncoderParts: string[]; wasmDecoder: string };
 async function loadModelAssets(): Promise<SamModelAssets> {
-  const response = await fetch(MANIFEST_URL, { cache: appConfig.modelCache });
-  if (!response.ok) throw new Error(`Model manifest request failed (${response.status}).`);
-  const manifest = await response.json() as { models?: Record<string, { assets?: Partial<SamModelAssets> }> };
-  const assets = manifest.models?.["sam2.1-tiny"]?.assets;
+  const manifest = await getModelManifest();
+  const assets = manifest.models["sam2.1-tiny"]?.assets;
   if (!assets?.webgpu?.length || assets.webgpu.length !== 2 || !assets.wasmEncoderParts?.length || !assets.wasmDecoder) {
     throw new Error("The SAM 2.1 Tiny model manifest is incomplete.");
   }
@@ -65,76 +62,68 @@ async function loadOrt(): Promise<OrtModule> {
   return loaded;
 }
 
-async function fetchModel(filename: string, id: number, fileIndex: number): Promise<ArrayBuffer> {
-  const response = await fetch(MODEL_BASE + filename, { cache: appConfig.modelCache });
-  if (!response.ok) throw new Error(`SAM model download failed (${response.status}): ${filename}`);
-  const reader = response.body?.getReader();
-  if (!reader) return response.arrayBuffer();
-  const chunks: Uint8Array[] = [];
-  let received = 0;
-  const fileBytes = Number(response.headers.get("content-length")) || 0;
-  const assetLabel = fileIndex === 0 ? "image encoder" : "prompt encoder and mask decoder";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      chunks.push(value);
-      received += value.byteLength;
-      reply(id, "progress", {
-        bytes: received,
-        totalBytes: fileBytes || 1,
-        message: fileBytes
-          ? `Downloading ${assetLabel} · ${Math.min(100, Math.round(received / fileBytes * 100))}%`
-          : `Downloading ${assetLabel}…`,
-      });
-    }
-  }
-  const bytes = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return bytes.buffer;
+function reportAssetProgress(id: number, progress: number | null, stage: string) {
+  reply(id, "progress", {
+    bytes: progress === null ? 0 : progress,
+    totalBytes: 100,
+    message: progress === null ? `Loading ${stage}…` : `Loading ${stage} · ${Math.round(progress)}%`,
+  });
 }
-// Static hosts may omit Content-Length, so validate the reconstructed byte count instead.
+
+function assetCallbacks(id: number, asset: string, stage: string, onProgress?: (progress: number | null) => void) {
+  return {
+    onProgress: (progress: number | null) => {
+      reportAssetProgress(id, progress, stage);
+      onProgress?.(progress);
+    },
+    onDiagnostic: (event: string, details: Record<string, unknown>) => {
+      reply(id, "diagnostic", { event, details: { modelId: "sam2.1-tiny", asset, ...details } });
+    },
+  };
+}
+
+async function loadAsset(id: number, filename: string, stage: string): Promise<ArrayBuffer> {
+  const buffer = await loadModelAssetBuffer("sam2.1-tiny", filename, assetCallbacks(id, filename, stage));
+  reportAssetProgress(id, 100, stage);
+  return buffer;
+}
+
 async function fetchChunkedModel(parts: readonly string[], id: number): Promise<ArrayBuffer> {
-  const responses = await Promise.all(parts.map(filename => fetch(MODEL_BASE + filename, { cache: appConfig.modelCache })));
-  const failedIndex = responses.findIndex(response => !response.ok);
-  if (failedIndex >= 0) {
-    throw new Error(`SAM model download failed (${responses[failedIndex].status}): ${parts[failedIndex]}`);
-  }
-  const chunks = await Promise.all(responses.map(response => response.arrayBuffer()));
-  const received = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+  const progress = new Array<number>(parts.length).fill(0);
+  const buffers = await Promise.all(parts.map((filename, index) =>
+    loadModelAssetBuffer("sam2.1-tiny", filename, assetCallbacks(id, filename, "image encoder", value => {
+      progress[index] = value ?? progress[index];
+      reportAssetProgress(id, progress.reduce((sum, item) => sum + item, 0) / parts.length, "image encoder");
+    })),
+  ));
+  progress.fill(100);
+  reportAssetProgress(id, 100, "image encoder");
+  const received = buffers.reduce((sum, buffer) => sum + buffer.byteLength, 0);
   if (received <= 100_000_000) {
     throw new Error(`The chunked SAM encoder is incomplete (${received} bytes).`);
   }
-  const combined = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of chunks) {
-    combined.set(new Uint8Array(chunk), offset);
-    offset += chunk.byteLength;
-  }
-  reply(id, "progress", {
-    bytes: received,
-    totalBytes: received,
-    message: "Image encoder downloaded · 100%",
-  });
-  return combined.buffer;
+  const combined = await new Blob(buffers, { type: "application/octet-stream" }).arrayBuffer();
+  return combined;
 }
 
 async function createSessions(id: number, selectedBackend: Backend, assets: SamModelAssets) {
   const runtime = await loadOrt();
   const encoderBuffer = selectedBackend === "wasm"
     ? await fetchChunkedModel(assets.wasmEncoderParts, id)
-    : await fetchModel(assets.webgpu[0], id, 0);
-  const decoderBuffer = await fetchModel(selectedBackend === "wasm" ? assets.wasmDecoder : assets.webgpu[1], id, 1);
+    : await loadAsset(id, assets.webgpu[0], "image encoder");
+  const decoderFilename = selectedBackend === "wasm" ? assets.wasmDecoder : assets.webgpu[1];
+  const decoderBuffer = await loadAsset(id, decoderFilename, "prompt encoder and mask decoder");
   // WebGPU sessions must be created sequentially to avoid provider initialization races.
   // Keep expected provider-partitioning and constant-folding diagnostics out of the
   // browser console; real session/inference failures still reject and reach the UI.
   const sessionOptions = { executionProviders: [selectedBackend], logSeverityLevel: 3 };
+  const sessionStarted = performance.now();
   const nextEncoder = await runtime.InferenceSession.create(encoderBuffer, sessionOptions);
   try {
     const nextDecoder = await runtime.InferenceSession.create(decoderBuffer, sessionOptions);
     encoderSession = nextEncoder;
     decoderSession = nextDecoder;
+    reply(id, "diagnostic", { event: "session-ready", details: { modelId: "sam2.1-tiny", backend: selectedBackend, sessionCreationMs: Number((performance.now() - sessionStarted).toFixed(1)) } });
   } catch (error) {
     await nextEncoder.release();
     throw error;
