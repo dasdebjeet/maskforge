@@ -11,7 +11,7 @@ export function AiAssistDiagnostics() {
       const time = new Date(entry.timestamp).toLocaleTimeString();
       const details = Object.keys(entry.details).length > 0 ? ` ${JSON.stringify(entry.details)}` : "";
       return `[${time}] [${entry.model}] ${entry.event}${details}`;
-    }).join("\\n");
+    }).join("\n");
 
     try {
       await navigator.clipboard.writeText(content);
