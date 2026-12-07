@@ -17,6 +17,8 @@ export type Sam21WorkerReply = {
   encoderMs?: number;
   inferenceMs?: number;
   mask?: Uint8Array;
+  masks?: Array<{ mask: Uint8Array; score: number; candidateIndex: number; nonZeroPixels: number }>;
+  selectedCandidateIndex?: number;
   width?: number;
   height?: number;
   score?: number;

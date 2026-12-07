@@ -179,6 +179,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [mode, setMode] = useState<"positive" | "negative" | "box">("positive");
   const [mask, setMask] = useState<Uint8Array | null>(null);
   const [score, setScore] = useState<number | null>(null);
+  const [maskCandidates, setMaskCandidates] = useState<Array<{ mask: Uint8Array; score: number; candidateIndex: number; nonZeroPixels: number }>>([]);
+  const [selectedCandidateIndex, setSelectedCandidateIndex] = useState(0);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
   const [loadingMs, setLoadingMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -204,7 +206,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
            else if (reply.type === "progress") { const nextProgress = reply.totalBytes ? Math.round((reply.bytes ?? 0) / reply.totalBytes * 100) : 0; if (nextProgress >= lastLoggedProgress.current + 25 || nextProgress === 100) { lastLoggedProgress.current = nextProgress; logAiAssist(activeModel.name, "model-load-progress", { progressPercent: nextProgress, message: reply.message }, "debug"); } setProgress(nextProgress); setStatus(reply.message ?? "Loading model…"); }
           else if (reply.type === "ready") { if (loadStartedAt.current !== null) { setLoadingMs(performance.now() - loadStartedAt.current); loadStartedAt.current = null; } logAiAssist(activeModel.name, "runtime-ready", { backend: reply.backend ?? "unknown" }); setBackend(reply.backend ?? null); setPhase("ready"); setProgress(100); setError(""); setStatus("Model initialized on " + (reply.backend ?? "unknown").toUpperCase() + ". Preparing image embedding…"); }
           else if (reply.type === "encoded") { logAiAssist(activeModel.name, "image-encoded", { encodingMs: reply.encoderMs ?? null }); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image encoded successfully. " + activeModel.name + " is ready for prompts."); }
-          else if (reply.type === "mask") { logAiAssist(activeModel.name, "mask-generated", { inferenceMs: reply.inferenceMs ?? null, score: reply.score ?? null }); setMask(reply.mask ?? null); setInferenceMs(reply.inferenceMs ?? null); setScore(reply.score ?? null); setPhase("ready"); setError(""); setStatus("Mask generated successfully. Review it on the canvas, then accept or reject the mask."); }
+          else if (reply.type === "mask") { const nextCandidates = reply.masks?.length ? reply.masks : reply.mask ? [{ mask: reply.mask, score: reply.score ?? 0, candidateIndex: reply.candidateIndex ?? 0, nonZeroPixels: reply.nonZeroPixels ?? 0 }] : []; const selected = nextCandidates.find(candidate => candidate.candidateIndex === (reply.candidateIndex ?? 0)) ?? nextCandidates[0]; logAiAssist(activeModel.name, "mask-generated", { inferenceMs: reply.inferenceMs ?? null, score: selected?.score ?? null, candidateCount: nextCandidates.length }); setMaskCandidates(nextCandidates); setSelectedCandidateIndex(selected?.candidateIndex ?? 0); setMask(selected?.mask ?? null); setInferenceMs(reply.inferenceMs ?? null); setScore(selected?.score ?? null); setPhase("ready"); setError(""); setStatus(nextCandidates.length > 1 ? `${nextCandidates.length} mask candidates generated. Compare them and select the best result.` : "Mask generated successfully. Review it on the canvas, then accept or reject the mask."); }
           else if (reply.type === "error") { const isPromptError = reply.stage === "decode"; logAiAssist(activeModel.name, "worker-error", { stage: reply.stage ?? "unknown", message: reply.message }, "error"); setError(reply.message ?? activeModel.name + " inference failed."); setPhase(isPromptError ? "ready" : "error"); setStatus(isPromptError ? "Prompt inference failed. Adjust the prompt and try again." : "Model setup failed. Retry initialization."); }
         },
         onError: message => { logAiAssist(activeModel.name, "worker-crashed", { message }, "error"); setError(message || "The model worker stopped unexpectedly."); setPhase("error"); setStatus("The model worker stopped. Retry model initialization."); setEncoded(false); },
@@ -212,7 +214,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       adapterRef.current = adapter;
       setPhase("idle"); setEncoded(false); setError(""); setStatus("Image ready. AI Assist will prepare " + activeModel.name + " when opened.");
     }).catch(reason => { logAiAssist(activeModel.name, "image-load-failed", { imageId: image.id, error: reason }, "error"); setError(reason instanceof Error ? reason.message : "Could not load the original image."); });
-    return () => { cancelled = true; adapter?.dispose(); adapterRef.current = null; modelInitRequested.current = false; if (url) URL.revokeObjectURL(url); setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); };
+    return () => { cancelled = true; adapter?.dispose(); adapterRef.current = null; modelInitRequested.current = false; if (url) URL.revokeObjectURL(url); setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); };
   }, [image.id, selectedModelId, isBatchModelSelected, isSam3Selected]);
 
   useEffect(() => {
@@ -248,14 +250,14 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = classColor; ctx.fill(); ctx.strokeStyle = p.label ? "#17191d" : "#ffffff"; ctx.stroke(); });
   }, [mask, points, box, size, embedded, open, canvasRect, viewport, classColor]);
 
-  function loadModel() { lastLoggedProgress.current = 0; loadStartedAt.current = performance.now(); setLoadingMs(null); logAiAssist(activeModel.name, "initialize-retry", { imageId: image.id }); modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
+  function loadModel() { lastLoggedProgress.current = 0; loadStartedAt.current = performance.now(); setLoadingMs(null); logAiAssist(activeModel.name, "initialize-retry", { imageId: image.id }); modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); setScore(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
   async function encode() {
     const image = imageRef.current; if (!image || !image.complete || !image.naturalWidth) return;
     logAiAssist(activeModel.name, "image-encoding-start", { width: size.width, height: size.height }, "debug"); setPhase("encoding"); setInferenceMs(null); setScore(null); setStatus("Computing image embedding…");
     try { const bitmap = await createImageBitmap(image); adapterRef.current?.encode(bitmap); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Could not encode the image."); setPhase("error"); }
   }
-  function decode(nextPoints: PromptPoint[], nextBox: PromptBox | null) { logAiAssist(activeModel.name, "prompt-inference-start", { pointCount: nextPoints.length, positivePoints: nextPoints.filter(point => point.label === 1).length, negativePoints: nextPoints.filter(point => point.label === 0).length, hasBox: Boolean(nextBox) }, "debug"); setPoints(nextPoints); setBox(nextBox); setMask(null); setInferenceMs(null); setScore(null); setError(""); setPhase("decoding"); setStatus("Running " + activeModel.name + " prompt decoder…"); adapterRef.current?.decode(nextPoints, nextBox, size.width, size.height); }
+  function decode(nextPoints: PromptPoint[], nextBox: PromptBox | null) { logAiAssist(activeModel.name, "prompt-inference-start", { pointCount: nextPoints.length, positivePoints: nextPoints.filter(point => point.label === 1).length, negativePoints: nextPoints.filter(point => point.label === 0).length, hasBox: Boolean(nextBox) }, "debug"); setPoints(nextPoints); setBox(nextBox); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); setInferenceMs(null); setScore(null); setError(""); setPhase("decoding"); setStatus("Running " + activeModel.name + " prompt decoder…"); adapterRef.current?.decode(nextPoints, nextBox, size.width, size.height); }
   function coordinates(event: PointerEvent<HTMLCanvasElement>) { const bounds = event.currentTarget.getBoundingClientRect(); if (embedded && canvasRect) return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left - canvasRect.x) / canvasRect.scale)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top - canvasRect.y) / canvasRect.scale)) }; return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left) * size.width / bounds.width)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top) * size.height / bounds.height)) }; }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) { if (phase !== "ready" || !encoded || !size.width) return; if (mode === "box" && promptCapabilities.boundingBox) { dragStart.current = coordinates(event); event.currentTarget.setPointerCapture(event.pointerId); } }
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
@@ -293,17 +295,17 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     promptRedoRef.current = [];
     publishPromptHistory();
   }, [selectedModelId, image.id]);
-  function clearPrompts() { logAiAssist(activeModel.name, "prompts-cleared", { pointCount: points.length, hasBox: Boolean(box) }, "debug"); promptUndoRef.current = []; promptRedoRef.current = []; setPoints([]); setBox(null); setMask(null); setScore(null); setStatus("Prompts cleared."); publishPromptHistory(); }
+  function clearPrompts() { logAiAssist(activeModel.name, "prompts-cleared", { pointCount: points.length, hasBox: Boolean(box) }, "debug"); promptUndoRef.current = []; promptRedoRef.current = []; setPoints([]); setBox(null); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); setScore(null); setStatus("Prompts cleared."); publishPromptHistory(); }
   async function reviewCurrentMask(decision: "accepted" | "rejected") {
     if (!mask || mask.length !== size.width * size.height) return;
-    if (decision === "rejected") { logAiAssist(activeModel.name, "mask-rejected", { score }); setMask(null); setScore(null); setStatus("Mask rejected."); return; }
+    if (decision === "rejected") { logAiAssist(activeModel.name, "mask-rejected", { score, candidateCount: maskCandidates.length, selectedCandidateIndex }); setMask(null); setMaskCandidates([]); setScore(null); setStatus("Mask rejected."); return; }
     setBusy(true); setError("");
     try {
       const prompts: ModelPrompt[] = [...points.map(p => ({ type: "point" as const, x: p.x, y: p.y, label: p.label ? "foreground" as const : "background" as const })), ...(box ? [{ type: "box" as const, x: box.x1, y: box.y1, width: box.x2 - box.x1, height: box.y2 - box.y1 }] : [])];
       const candidate: PredictionCandidate = { id: crypto.randomUUID(), projectId, imageId: image.id, modelId: activeModel.id, modelName: activeModel.name, modelVersion: activeModel.version, runtime: backend === "webgpu" ? "browser-webgpu" : "browser-wasm", prediction: { id: crypto.randomUUID(), task: "promptable-segmentation", mask: { width: size.width, height: size.height, data: mask.slice() }, score: score ?? undefined, metadata: { backend: backend ?? "unknown", inference: "onnx-runtime-web" } }, prompts, status: "pending", createdAt: Date.now() };
       await onAccept(candidate);
       logAiAssist(activeModel.name, "mask-accepted", { score, inferenceMs, backend });
-      setMask(null); setScore(null); setStatus("Mask accepted and added to annotations.");
+      setMask(null); setMaskCandidates([]); setScore(null); setStatus("Mask accepted and added to annotations.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not accept the mask."); }
     finally { setBusy(false); }
   }
@@ -389,7 +391,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             setSelectedModelId(value);
             setChildPreparation({ active: false, progress: null });
             setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box");
-            setPoints([]); setBox(null); setMask(null); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false;
+            setPoints([]); setBox(null); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false;
           }}
         />
         <p className="sam2-model-availability">{isSam3Selected ? "SAM 3 open-vocabulary text-prompt instance segmentation. Runs in the browser with WebGPU; large model files are cached when browser storage permits, and model sessions are reused while this page remains open." : isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
@@ -445,7 +447,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           <button className="primary" onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}>{busy ? "Accepting…" : "Accept mask"}</button>
           <button onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}>Reject</button>
         </div>
-        {error && <div role="alert" className="ai-model-status-error">{error}</div>}
+        {maskCandidates.length > 1 && <section className="sam21-candidate-comparison" aria-label="SAM 2.1 mask candidates"><div className="sam21-candidate-heading"><strong>MASK CANDIDATES</strong><span>{maskCandidates.length} OPTIONS · SELECT TO PREVIEW</span></div><div className="sam21-candidate-list">{maskCandidates.map(candidate => <button type="button" key={candidate.candidateIndex} className={`sam21-candidate-option ${selectedCandidateIndex === candidate.candidateIndex ? "is-selected" : ""}`} aria-pressed={selectedCandidateIndex === candidate.candidateIndex} onClick={() => { setSelectedCandidateIndex(candidate.candidateIndex); setMask(candidate.mask); setScore(candidate.score); setStatus(`Candidate ${candidate.candidateIndex + 1} selected. Review its boundary before accepting.`); }}><span className="sam21-candidate-option-title">Candidate {candidate.candidateIndex + 1}</span><span className="sam21-candidate-option-score">IoU {candidate.score.toFixed(3)}</span><span className="sam21-candidate-option-area">{candidate.nonZeroPixels.toLocaleString()} px</span></button>)}</div></section>}
+      {error && <div role="alert" className="ai-model-status-error">{error}</div>}
         <div className="sam2-toolkit-hint">{promptCapabilities.positivePoint || promptCapabilities.negativePoint ? "Click to add a supported point prompt. " : ""}{promptCapabilities.boundingBox ? "Switch to Bounding Box and drag to define an object region. " : ""}The generated mask appears on the image as soon as each prompt finishes. Add positive or negative points, or draw a box, to refine it before accepting or rejecting.</div>
       </>}
       </div>}

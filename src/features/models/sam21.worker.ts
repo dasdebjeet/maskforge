@@ -265,25 +265,32 @@ async function decode(id: number, points: PromptPoint[], box: PromptBox | null, 
   }
   let best = 0;
   for (let i = 1; i < maskCount; i += 1) if ((scores[i] ?? 0) > (scores[best] ?? 0)) best = i;
-  const output = new Uint8Array(width * height);
   const scale = MASK_SIZE / Math.max(width, height) * (maskWidth / MASK_SIZE);
-  const offset = best * maskWidth * maskHeight;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      output[y * width + x] = sampleBilinear(logits, offset, maskWidth, maskHeight, x * scale, y * scale) > 0 ? 1 : 0;
+  const candidates: Array<{ mask: Uint8Array; score: number; candidateIndex: number; nonZeroPixels: number }> = [];
+  for (let candidateIndex = 0; candidateIndex < maskCount; candidateIndex += 1) {
+    const output = new Uint8Array(width * height);
+    const offset = candidateIndex * maskWidth * maskHeight;
+    let nonZeroPixels = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const foreground = sampleBilinear(logits, offset, maskWidth, maskHeight, x * scale, y * scale) > 0;
+        if (foreground) { output[y * width + x] = 1; nonZeroPixels += 1; }
+      }
     }
+    if (nonZeroPixels) candidates.push({ mask: output, score: scores[candidateIndex] ?? 0, candidateIndex, nonZeroPixels });
   }
-  let nonZeroPixels = 0;
-  for (let i = 0; i < output.length; i += 1) if (output[i]) nonZeroPixels += 1;
   const inferenceMs = performance.now() - started;
-  if (!nonZeroPixels) {
-    throw new Error(`SAM decoder completed but produced an empty mask (candidate ${best + 1}/${maskCount}, score ${(scores[best] ?? 0).toFixed(3)}, output [${dims.join("×")}]). Try a point inside the object or a tighter box.`);
+  if (!candidates.length) {
+    throw new Error(`SAM decoder completed but produced no usable masks (output [${dims.join("×")}]). Try a point inside the object or a tighter box.`);
   }
+  const selectedCandidateIndex = candidates.findIndex(candidate => candidate.candidateIndex === best);
   reply(id, "mask", {
-    mask: output, width, height, score: scores[best] ?? 0, inferenceMs,
-    nonZeroPixels, candidateIndex: best, candidateCount: maskCount,
+    masks: candidates.map(({ mask, score, candidateIndex, nonZeroPixels }) => ({ mask, score, candidateIndex, nonZeroPixels })),
+    width, height, score: scores[best] ?? 0, inferenceMs,
+    nonZeroPixels: candidates[selectedCandidateIndex]?.nonZeroPixels ?? candidates[0].nonZeroPixels,
+    candidateIndex: best, candidateCount: maskCount, selectedCandidateIndex,
     decoderInputs: decoderSession.inputNames,
-  }, [output.buffer]);
+  }, candidates.map(candidate => candidate.mask.buffer));
 }
 
 async function releaseSessions() {
