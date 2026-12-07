@@ -296,13 +296,10 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       </div>
       <div className={`ai-model-status-card ${error ? "ai-model-phase-error" : running ? "ai-model-phase-decoding" : modelReady ? "ai-model-phase-ready" : "ai-model-phase-idle"}`} role="status">
         <div className="ai-model-status-content">
-          <div className="ai-model-status-message">{status}</div>
-          <div className="ai-model-status-metrics">
-            <span><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></span>
-            <span><small>IMAGE INPUT</small><strong>{modelInputSize ? `${modelInputSize.width} × ${modelInputSize.height}` : "—"}</strong></span>
-            <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
-            <span><small>DETECTIONS</small><strong>{candidates.length}</strong></span>
-          </div>
+          <table className="ai-model-status-table"><tbody>
+            <tr><td colSpan={3} className="ai-model-status-table-message">{status}</td></tr>
+            <tr><td><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></td><td><small>IMAGE INPUT</small><strong>{modelInputSize ? `${modelInputSize.width} × ${modelInputSize.height}` : "—"}</strong></td><td><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></td></tr>
+          </tbody></table>
           {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
         </div>
       </div>

@@ -2541,3 +2541,16 @@
 .sam2-direct-review-actions .sam2-replace-mask { border-color:#765b45; color:#e7c8b4; background:#302720; }
 .sam2-direct-review-actions .sam2-replace-mask:hover:not(:disabled) { border-color:#a8795d; background:#403126; color:#fff0e8; }
 .sam2-direct-review-actions .sam2-replace-mask:disabled { opacity:.4; cursor:not-allowed; }
+
+
+/* Model status: full-width custom telemetry table shared by all model providers. */
+.ai-model-status-card { width:100%; min-width:0; box-sizing:border-box; }
+.ai-model-status-content { width:100%; min-width:0; }
+.ai-model-status-table { width:100%; table-layout:fixed; border-collapse:collapse; border:1px solid #343941; background:#191d22; }
+.ai-model-status-table td { padding:8px 10px; color:#d4cfc5; text-align:left; vertical-align:middle; }
+.ai-model-status-table tr + tr td { border-top:1px solid #343941; }
+.ai-model-status-table-message { color:#dedad2 !important; font-size:10px; line-height:1.45; overflow-wrap:anywhere; }
+.ai-model-status-table tr:last-child td + td { border-left:1px solid #343941; }
+.ai-model-status-table small { display:block; margin-bottom:4px; color:#858b94; font:7px var(--mono); letter-spacing:.55px; }
+.ai-model-status-table strong { display:block; min-width:0; color:#d4cfc5; font:9px var(--mono); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+@media(max-width:420px) { .ai-model-status-table td { padding:7px 6px; } .ai-model-status-table small { font-size:6px; letter-spacing:.3px; } .ai-model-status-table strong { font-size:8px; } }

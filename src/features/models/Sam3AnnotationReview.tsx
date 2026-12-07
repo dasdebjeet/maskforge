@@ -160,15 +160,12 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
         <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"ai-model-status-indicator ai-model-phase-" + phase} aria-hidden="true" /><span className={"sam2-section-meta ai-model-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
         <div className={`ai-model-status-card ai-model-phase-${phase}`} role="status">
           <div className="ai-model-status-content">
-            <div className="ai-model-status-message">{status}</div>
-            <div className="ai-model-status-metrics">
-              <span><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></span>
-              <span><small>IMAGE INPUT</small><strong>{size.width ? `${size.width} × ${size.height}` : "—"}</strong></span>
-              <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
-              <span><small>DETECTIONS</small><strong>{candidates.length}</strong></span>
-            </div>
-            {phase === "loading" && <div className="ai-model-status-progress" role="progressbar" aria-label="Loading SAM 3" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>}
-          </div>
+          <table className="ai-model-status-table"><tbody>
+            <tr><td colSpan={3} className="ai-model-status-table-message">{status}</td></tr>
+            <tr><td><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></td><td><small>IMAGE INPUT</small><strong>{size.width ? `${size.width} × ${size.height}` : "—"}</strong></td><td><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></td></tr>
+          </tbody></table>
+          {phase === "loading" && <div className="ai-model-status-progress" role="progressbar" aria-label="Loading SAM 3" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>}
+        </div>
         </div>
         <AiAssistDiagnostics />
       </div>
