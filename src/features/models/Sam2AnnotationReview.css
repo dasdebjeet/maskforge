@@ -2240,6 +2240,7 @@
 /* Remove the extra top inset above the fixed AI Toolkit header. */
 .ai-floating-toolkit {
   padding-top:0px !important;
+  max-height: calc(100% - 100px);
 }
 
 
