@@ -47,6 +47,7 @@ jobs:
             echo "${target}: ${bytes} bytes"
           }
           download "${model_base}/sam3_image_encoder_fused_fp16.onnx" "sam3_image_encoder_fused_fp16.onnx"
+          download "${model_base}/sam3_image_encoder_fp16.onnx" "sam3_image_encoder_fp16.onnx"
           download "${model_base}/sam3_language_encoder_fp16.onnx" "sam3_language_encoder_fp16.onnx"
           download "${model_base}/sam3_decoder_fp16.onnx" "sam3_decoder_fp16.onnx"
           download "https://raw.githubusercontent.com/wkentaro/osam/${OSAM_TOKENIZER_COMMIT}/osam/_models/_clip/bpe_simple_vocab_16e6.txt.gz" "bpe_simple_vocab_16e6.txt.gz"
@@ -55,6 +56,7 @@ jobs:
           test -s sam3-release-assets/SAM_LICENSE.txt
           test -s sam3-release-assets/SAM3_ONNX_EXPORTER_LICENSE.txt
           test "$(stat -c%s sam3-release-assets/sam3_image_encoder_fused_fp16.onnx)" -gt 500000000
+          test "$(stat -c%s sam3-release-assets/sam3_image_encoder_fp16.onnx)" -gt 500000000
           test "$(stat -c%s sam3-release-assets/sam3_language_encoder_fp16.onnx)" -gt 500000000
           test "$(stat -c%s sam3-release-assets/sam3_decoder_fp16.onnx)" -gt 20000000
           test "$(stat -c%s sam3-release-assets/bpe_simple_vocab_16e6.txt.gz)" -gt 100000
@@ -119,7 +121,7 @@ jobs:
           assets="$(gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
           gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets \
             --jq '.assets[] | [.name, .size, .url] | @tsv'
-          for asset in sam3_image_encoder_fused_fp16.onnx sam3_language_encoder_fp16.onnx sam3_decoder_fp16.onnx bpe_simple_vocab_16e6.txt.gz SAM_LICENSE.txt sam3-onnx-provenance.json; do
+          for asset in sam3_image_encoder_fused_fp16.onnx sam3_image_encoder_fp16.onnx sam3_language_encoder_fp16.onnx sam3_decoder_fp16.onnx bpe_simple_vocab_16e6.txt.gz SAM_LICENSE.txt sam3-onnx-provenance.json; do
             if ! grep -Fxq "${asset}" <<< "${assets}"; then
               echo "::error::Missing release asset: ${asset}"
               exit 1
