@@ -30,7 +30,7 @@ The ONNX export repository documents CPU, CUDA, CoreML, and WebGPU execution. It
 
 ## Model and licensing policy
 
-The export code is MIT-licensed, while the model weights are governed by Meta's SAM License. The versioned MaskForge release `sam3-onnx-v0.7.0` is the sole runtime source for all three FP16 ONNX graphs and the CLIP tokenizer, alongside `SAM_LICENSE.txt` and provenance metadata. Browser code first resolves the release's asset IDs through the GitHub Releases REST API, then requests each binary from the corresponding release-asset API endpoint with `Accept: application/octet-stream`. This avoids the browser-incompatible `github.com/releases/download` URL path and does not fetch model weights or tokenizer data from Hugging Face, raw GitHub, or a same-origin copy. The GitHub Release remains the authoritative versioned distribution.
+The export code is MIT-licensed, while the model weights are governed by Meta's SAM License. The versioned MaskForge release `sam3-onnx-v0.7.0` is the sole runtime source for all three FP16 ONNX graphs and the CLIP tokenizer, alongside `SAM_LICENSE.txt` and provenance metadata. Browser code resolves each asset's `browser_download_url` from the GitHub Releases REST API metadata, then fetches the binary directly from that documented browser download URL. It does not call the release-asset API binary endpoint, which failed in the browser due to the redirected fetch/CORS path. No model weights or tokenizer data are fetched from Hugging Face, raw GitHub, or a same-origin copy. The GitHub Release remains the authoritative versioned distribution.
 
 ## Remaining validation gates
 
@@ -57,7 +57,7 @@ The v0.7.0 model card lists approximately 1.8 GB for the image encoder, 1.6 GB f
 
 A second isolated page, `public/sam3-text-prototype.html`, now implements the proposed browser pipeline:
 - user selects a local image and enters a text concept;
-- FP16 fused image encoder, FP16 language encoder, FP16 decoder, and CLIP tokenizer are fetched on demand from the MaskForge GitHub Release through the GitHub Releases REST API;
+- FP16 fused image encoder, FP16 language encoder, FP16 decoder, and CLIP tokenizer are fetched on demand from the MaskForge GitHub Release through the GitHub Releases REST API metadata and each asset's browser download URL;
 - CLIP BPE vocabulary is fetched from the same MaskForge GitHub Release and decoded in-browser;
 - image preprocessing resizes to 1008×1008 RGB CHW;
 - language tokens are encoded to the 32-token CLIP context;
