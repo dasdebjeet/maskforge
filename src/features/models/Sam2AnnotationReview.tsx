@@ -73,10 +73,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [score, setScore] = useState<number | null>(null);
   const [encodingMs, setEncodingMs] = useState<number | null>(null);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
+  const [loadingMs, setLoadingMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const modelInitRequested = useRef(false);
   const lastLoggedProgress = useRef(0);
+  const loadStartedAt = useRef<number | null>(null);
   useEffect(() => { onPreparationStateChange?.(phase === "loading" || phase === "encoding"); }, [phase, onPreparationStateChange]);
 
   useEffect(() => {
@@ -91,7 +93,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       adapter = activeProvider.createAdapter({
         onMessage: (reply: Sam21WorkerReply) => {
           if (reply.type === "progress") { const nextProgress = reply.totalBytes ? Math.round((reply.bytes ?? 0) / reply.totalBytes * 100) : 0; if (nextProgress >= lastLoggedProgress.current + 25 || nextProgress === 100) { lastLoggedProgress.current = nextProgress; logAiAssist(activeModel.name, "model-load-progress", { progressPercent: nextProgress, message: reply.message }, "debug"); } setProgress(nextProgress); setStatus(reply.message ?? "Loading model…"); }
-          else if (reply.type === "ready") { logAiAssist(activeModel.name, "runtime-ready", { backend: reply.backend ?? "unknown" }); setBackend(reply.backend ?? null); setPhase("ready"); setProgress(100); setError(""); setStatus("Model initialized on " + (reply.backend ?? "unknown").toUpperCase() + ". Preparing image embedding…"); }
+          else if (reply.type === "ready") { if (loadStartedAt.current !== null) { setLoadingMs(performance.now() - loadStartedAt.current); loadStartedAt.current = null; } logAiAssist(activeModel.name, "runtime-ready", { backend: reply.backend ?? "unknown" }); setBackend(reply.backend ?? null); setPhase("ready"); setProgress(100); setError(""); setStatus("Model initialized on " + (reply.backend ?? "unknown").toUpperCase() + ". Preparing image embedding…"); }
           else if (reply.type === "encoded") { logAiAssist(activeModel.name, "image-encoded", { encodingMs: reply.encoderMs ?? null }); setEncodingMs(reply.encoderMs ?? null); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image encoded successfully. " + activeModel.name + " is ready for prompts."); }
           else if (reply.type === "mask") { logAiAssist(activeModel.name, "mask-generated", { inferenceMs: reply.inferenceMs ?? null, score: reply.score ?? null }); setMask(reply.mask ?? null); setInferenceMs(reply.inferenceMs ?? null); setScore(reply.score ?? null); setPhase("ready"); setError(""); setStatus("Mask generated successfully. Review it on the canvas, then accept or reject the mask."); }
           else if (reply.type === "error") { const isPromptError = reply.stage === "decode"; logAiAssist(activeModel.name, "worker-error", { stage: reply.stage ?? "unknown", message: reply.message }, "error"); setError(reply.message ?? activeModel.name + " inference failed."); setPhase(isPromptError ? "ready" : "error"); setStatus(isPromptError ? "Prompt inference failed. Adjust the prompt and try again." : "Model setup failed. Retry initialization."); }
@@ -106,7 +108,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
   useEffect(() => {
     if (isBatchModelSelected || isSam3Selected || !open || !imageUrl || !adapterRef.current || modelInitRequested.current || phase !== "idle") return;
-    modelInitRequested.current = true; lastLoggedProgress.current = 0; logAiAssist(activeModel.name, "initialize-start", { imageId: image.id }); setError(""); setPhase("loading"); setProgress(0); setStatus("Loading " + activeModel.name + " in the background…"); adapterRef.current?.initialize();
+    modelInitRequested.current = true; lastLoggedProgress.current = 0; loadStartedAt.current = performance.now(); setLoadingMs(null); logAiAssist(activeModel.name, "initialize-start", { imageId: image.id }); setError(""); setPhase("loading"); setProgress(0); setStatus("Loading " + activeModel.name + " in the background…"); adapterRef.current?.initialize();
   }, [open, imageUrl, phase, activeModel.name, isBatchModelSelected, isSam3Selected]);
 
   useEffect(() => {
@@ -137,7 +139,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     points.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(5, 5 / canvasRect.scale), 0, Math.PI * 2); ctx.fillStyle = classColor; ctx.fill(); ctx.strokeStyle = p.label ? "#17191d" : "#ffffff"; ctx.stroke(); });
   }, [mask, points, box, size, embedded, open, canvasRect, viewport, classColor]);
 
-  function loadModel() { lastLoggedProgress.current = 0; logAiAssist(activeModel.name, "initialize-retry", { imageId: image.id }); modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setEncodingMs(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
+  function loadModel() { lastLoggedProgress.current = 0; loadStartedAt.current = performance.now(); setLoadingMs(null); logAiAssist(activeModel.name, "initialize-retry", { imageId: image.id }); modelInitRequested.current = true; setError(""); setEncoded(false); setMask(null); setScore(null); setEncodingMs(null); setInferenceMs(null); setPhase("loading"); setProgress(0); setStatus("Retrying " + activeModel.name + " initialization…"); adapterRef.current?.initialize(); }
   async function encode() {
     const image = imageRef.current; if (!image || !image.complete || !image.naturalWidth) return;
     logAiAssist(activeModel.name, "image-encoding-start", { width: size.width, height: size.height }, "debug"); setPhase("encoding"); setEncodingMs(null); setInferenceMs(null); setScore(null); setStatus("Computing image embedding…");
@@ -258,17 +260,17 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         <div className="sam2-model-status">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">MODEL STATUS</span>
+            <span className={`sam2-status-indicator sam2-phase-${phase}`} aria-hidden="true" />
             <span className={`sam2-section-meta sam2-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
           </div>
           <div className={`sam2-status-card sam2-phase-${phase}`} role="status">
-            <span className="sam2-status-indicator" aria-hidden="true" />
             <div className="sam2-status-content">
               <div className="sam2-status-message">{status}</div>
               <div className="sam2-status-metrics">
-                <span><small>RUNTIME</small><strong>{backend ? backend.toUpperCase() : "—"}</strong></span>
-                <span><small>ENCODING</small><strong>{encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`}</strong></span>
+                <span><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></span>
+                <span><small>IMAGE INPUT</small><strong>{size.width ? `${size.width} × ${size.height}` : "—"}</strong></span>
                 <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
-                <span><small>SCORE</small><strong>{score === null ? "—" : score.toFixed(3)}</strong></span>
+                <span><small>DETECTIONS</small><strong>{mask ? 1 : 0}</strong></span>
               </div>
               {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
             </div>
