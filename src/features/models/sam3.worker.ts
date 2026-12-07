@@ -112,29 +112,45 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   return bytes.buffer;
 
 }
+/** Fetch at most three chunks concurrently, preserve their order, and cache each part independently. */
 async function cachedObjectUrl(urls: string[], label: string, id: number): Promise<string> {
-  const cache = await caches.open(CACHE_NAME).catch(() => null);
-  const blobs: BlobPart[] = [];
+  let cache: Cache | null = null;
+  try { cache = await caches.open(CACHE_NAME); }
+  catch { log(id, "Persistent browser cache is unavailable; continuing without it."); }
+
+  const parts = new Array<ArrayBuffer>(urls.length);
+  let nextIndex = 0;
+  let completed = 0;
   let received = 0;
-  for (let index = 0; index < urls.length; index++) {
-    const url = urls[index];
-    let response = cache ? await cache.match(url).catch(() => undefined) : undefined;
-    if (!response) {
-      progress(id, "Downloading " + label + " · part " + (index + 1) + "/" + urls.length + "…");
-      try { response = await fetch(url, { mode: "cors", cache: "force-cache" }); }
-      catch (error) { throw new Error(label + " part " + (index + 1) + " could not be fetched. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
-      if (!response.ok) throw new Error(label + " part " + (index + 1) + " download failed (HTTP " + response.status + ").");
-      if (cache) await cache.put(url, response.clone()).catch(() => log(id, label + " part could not be persisted because browser cache quota is limited."));
+  const started = performance.now();
+  const downloadWorker = async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= urls.length) return;
+      const url = urls[index];
+      let response = cache ? await cache.match(url).catch(() => undefined) : undefined;
+      if (response) {
+        log(id, label + " part " + (index + 1) + "/" + urls.length + " cache hit.");
+      } else {
+        progress(id, "Downloading " + label + " · part " + (index + 1) + "/" + urls.length + "…");
+        try { response = await fetch(url, { mode: "cors", cache: "force-cache" }); }
+        catch (error) { throw new Error(label + " part " + (index + 1) + " could not be fetched: " + (error instanceof Error ? error.message : String(error))); }
+        if (!response.ok) throw new Error(label + " part " + (index + 1) + " download failed (HTTP " + response.status + ").");
+        if (cache) await cache.put(url, response.clone()).catch(() => log(id, label + " part " + (index + 1) + " could not be cached; continuing without persistent caching."));
+      }
+      const bytes = await response.arrayBuffer();
+      if (!bytes.byteLength) throw new Error(label + " part " + (index + 1) + " is empty.");
+      parts[index] = bytes;
+      completed++;
+      received += bytes.byteLength;
+      progress(id, "Loading " + label + " · " + completed + "/" + urls.length + " parts (" + (received / 1048576).toFixed(0) + " MiB)", Math.round(completed / urls.length * 100));
     }
-    const part = await response.arrayBuffer();
-    if (!part.byteLength) throw new Error(label + " part " + (index + 1) + " is empty.");
-    blobs.push(part);
-    received += part.byteLength;
-    progress(id, "Downloading " + label + " · " + (received / 1048576).toFixed(0) + " MiB", Math.round((index + 1) / urls.length * 100));
-  }
-  const blob = new Blob(blobs, { type: "application/octet-stream" });
-  if (!blob.size) throw new Error(label + " download returned an empty file.");
-  log(id, label + " ready (" + (blob.size / 1048576).toFixed(1) + " MiB across " + urls.length + " part(s)).");
+  };
+  await Promise.all(Array.from({ length: Math.min(3, urls.length) }, () => downloadWorker()));
+  const totalBytes = parts.reduce((sum, part) => sum + part.byteLength, 0);
+  if (!totalBytes) throw new Error(label + " download returned an empty file.");
+  const blob = new Blob(parts, { type: "application/octet-stream" });
+  log(id, label + " ready · " + (blob.size / 1048576).toFixed(1) + " MiB across " + urls.length + " parts · " + (performance.now() - started).toFixed(0) + " ms.");
   return URL.createObjectURL(blob);
 }
 async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
