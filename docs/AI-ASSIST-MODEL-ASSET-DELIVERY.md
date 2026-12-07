@@ -44,6 +44,22 @@ The legacy model-specific asset fields remain during migration so existing worke
 5. Standardize worker/session reuse and diagnostics.
 6. Benchmark cold and warm loads on representative devices before changing defaults.
 
+## Shared browser asset manager
+
+The reusable implementation lives in `src/features/models/modelAssetManager.ts`.
+
+- Resolves model assets from the application manifest.
+- Supports same-origin Pages assets and raw-branch chunk manifests.
+- Uses a versioned Cache API key so a model version change does not reuse stale bytes.
+- Downloads chunked assets with bounded concurrency and restores manifest order.
+- Checks assembled byte length when the chunk manifest provides it.
+- Reports cache hits, downloads, cache-write fallbacks, progress, and asset assembly.
+- Continues without persistent caching when Cache API access or quota is unavailable.
+
+YOLO now loads both its ONNX checkpoint and the YOLOE static prompt profile through this manager. Its worker still owns ONNX Runtime session creation, preprocessing, output-contract detection, NMS, and mask generation; those inference paths are intentionally unchanged.
+
+SAM 3 currently retains its proven worker-local chunk loader. The shared manager supports the same Pages/raw-branch delivery shapes, but SAM 3 will only be migrated after the common implementation has been validated with the smaller YOLO assets.
+
 ## Non-goals
 
 - Do not reduce precision or change model checkpoints as a loading-time workaround.
