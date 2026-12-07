@@ -2552,7 +2552,7 @@
   width: 100%;
 }
 .ai-floating-toolkit .ai-model-status .ai-model-status-card.ai-model-phase-ready {
-  padding: 0;
+  padding: 0 !important;
 }
 .ai-model-status-table td { padding:8px 10px; color:#d4cfc5; text-align:left; vertical-align:middle; }
 .ai-model-status-table tr + tr td { border-top:1px solid #343941; }
@@ -2585,4 +2585,10 @@
 
 .sam2-toolkit-actions.sam2-direct-review-actions.sam2-two-review-actions > button:last-child {
   grid-column: auto;
+}
+
+
+/* Keep model status cards flush in every phase to prevent padding flicker on refresh. */
+.ai-floating-toolkit .ai-model-status .ai-model-status-card {
+  padding: 0 !important;
 }
