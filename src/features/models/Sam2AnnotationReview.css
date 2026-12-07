@@ -2541,3 +2541,63 @@
 .sam2-direct-review-actions .sam2-replace-mask { border-color:#765b45; color:#e7c8b4; background:#302720; }
 .sam2-direct-review-actions .sam2-replace-mask:hover:not(:disabled) { border-color:#a8795d; background:#403126; color:#fff0e8; }
 .sam2-direct-review-actions .sam2-replace-mask:disabled { opacity:.4; cursor:not-allowed; }
+
+
+/* Full-width tabular telemetry for the AI model status panel. */
+.ai-floating-toolkit .ai-model-status .ai-model-status-card {
+  display:block;
+  width:100%;
+  min-width:0;
+  padding:0 11px;
+  overflow:hidden;
+}
+.ai-model-status-table {
+  width:100%;
+  table-layout:fixed;
+  border-collapse:collapse;
+  border-spacing:0;
+  color:inherit;
+}
+.ai-model-status-table-message td {
+  padding:10px 0;
+  color:#e1ded7;
+  font:10px/1.5 var(--ai-font-sans);
+  overflow-wrap:anywhere;
+  border-bottom:1px solid #343d46;
+}
+.ai-model-status-table-metrics td {
+  width:25%;
+  padding:9px 8px 10px;
+  vertical-align:middle;
+  white-space:normal;
+}
+.ai-model-status-table-metrics td:first-child { padding-left:0; }
+.ai-model-status-table-metrics td + td { border-left:1px solid #414a53; }
+.ai-model-status-table-metrics small {
+  display:block;
+  margin-bottom:4px;
+  color:#89949e;
+  font:7px/1.3 var(--ai-font-mono);
+  letter-spacing:.45px;
+  white-space:nowrap;
+}
+.ai-model-status-table-metrics strong {
+  display:block;
+  color:#d9d5cc;
+  font:9px/1.35 var(--ai-font-mono);
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.ai-model-status-card.ai-model-phase-error {
+  border-color:#69443f;
+  background:#282322;
+}
+.ai-model-status-card > button {
+  margin:0 0 10px;
+}
+@media(max-width:420px) {
+  .ai-floating-toolkit .ai-model-status .ai-model-status-card { padding-inline:8px; }
+  .ai-model-status-table-metrics td { padding-right:5px; padding-left:5px; }
+  .ai-model-status-table-metrics small { font-size:6px; letter-spacing:.2px; }
+  .ai-model-status-table-metrics strong { font-size:8px; }
+}
