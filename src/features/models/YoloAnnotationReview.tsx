@@ -307,10 +307,18 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         <span className="sam2-toolkit-kicker">MODEL STATUS</span>
         <span className={`sam2-section-meta ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`}>{error ? "ERROR" : running ? "RUNNING" : modelReady ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
       </div>
-      <div className="sam2-toolkit-runtime" role="status">
-        <span>{status}</span>
-        <span className="sam2-toolkit-runtime-meta">{modelReady ? "Model loaded" : "Model not initialized"} · {modelLabel}</span>
-        {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
+      <div className={`sam2-status-card ${error ? "sam2-phase-error" : running ? "sam2-phase-decoding" : modelReady ? "sam2-phase-ready" : "sam2-phase-idle"}`} role="status">
+        <span className="sam2-status-indicator" aria-hidden="true" />
+        <div className="sam2-status-content">
+          <div className="sam2-status-message">{status}</div>
+          <div className="sam2-status-metrics">
+            <span><small>RUNTIME</small><strong>{backend ? backend.toUpperCase() : "—"}</strong></span>
+            <span><small>MODEL</small><strong>{modelReady ? "Loaded" : "Not ready"}</strong></span>
+            <span><small>CONFIDENCE</small><strong>{Math.round(threshold * 100)}%</strong></span>
+            <span><small>DETECTIONS</small><strong>{candidates.length}</strong></span>
+          </div>
+          {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
+        </div>
       </div>
       {running && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
       {error && <div className="sam2-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
