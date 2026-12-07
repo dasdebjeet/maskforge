@@ -535,7 +535,7 @@ export async function deleteImageData(imageIds: string[]): Promise<void> {
   if (!imageIds.length) return;
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["images", "imageOriginals", "projectAnnotations", "projectImageWorkflow", "annotations", "datasets"], "readwrite");
+    const tx = db.transaction(["images", "imageOriginals", "projectAnnotations", "projectImageWorkflow", "annotations", "datasets", "modelPredictions"], "readwrite");
     const images = tx.objectStore("images"), originals = tx.objectStore("imageOriginals");
     const selected = new Set(imageIds);
     const imageRequest = images.getAll();
@@ -568,6 +568,13 @@ export async function deleteImageData(imageIds: string[]): Promise<void> {
     const workflowCursor = tx.objectStore("projectImageWorkflow").openCursor();
     workflowCursor.onsuccess = () => {
       const cursor = workflowCursor.result;
+      if (!cursor) return;
+      if (selected.has((cursor.value as { imageId: string }).imageId)) cursor.delete();
+      cursor.continue();
+    };
+    const predictionCursor = tx.objectStore("modelPredictions").openCursor();
+    predictionCursor.onsuccess = () => {
+      const cursor = predictionCursor.result;
       if (!cursor) return;
       if (selected.has((cursor.value as { imageId: string }).imageId)) cursor.delete();
       cursor.continue();

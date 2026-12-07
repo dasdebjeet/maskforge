@@ -1,0 +1,330 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowUpRight, Check, ChevronDown, CloudUpload, FileImage, ImagePlus, LoaderCircle,
+  Search, Trash2, Upload, X,
+} from "lucide-react";
+import { AnnotationCanvas } from "../annotation/AnnotationCanvas";
+import {
+  deleteImageData, getAnnotation, getDatasets, getImageWorkflow, getImages, getProjects,
+  saveDataset, saveProject,
+} from "../../storage/database";
+import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "../datasets/imageIngestion";
+import type { DatasetRecord, ImportedImage, RejectedFile, StoredAnnotationRecord } from "../datasets/types";
+
+const QUICK_PROJECT_ID = "maskforge-quick-annotations";
+const QUICK_DATASET_ID = "maskforge-quick-images";
+const ROUTE_STORAGE_KEY = "maskforge.annotation-route.v1";
+type ImageStatus = "unannotated" | "in-progress" | "annotated" | "needs-review";
+type SortMode = "recent" | "oldest" | "name" | "largest";
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function hasSavedAnnotations(record?: StoredAnnotationRecord) {
+  return Boolean(record && (
+    (record.vectorObjects?.length ?? 0) > 0
+    || (record.polygons?.length ?? 0) > 0
+    || (record.rasterMasks?.length ?? 0) > 0
+    || record.mask
+    || record.instanceMask
+  ));
+}
+
+function readImageRoute() {
+  const params = new URLSearchParams(window.location.search);
+  const imageId = params.get("image") ?? "";
+  if (imageId) return imageId;
+  try {
+    const stored = window.sessionStorage.getItem(ROUTE_STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored) as { imageId?: string; pathname?: string };
+      if (parsed.imageId && parsed.pathname === window.location.pathname) return parsed.imageId;
+    }
+  } catch {
+    // The URL remains the primary source when session storage is unavailable.
+  }
+  return "";
+}
+
+function writeImageRoute(image: ImportedImage | null, replace = false) {
+  const url = new URL(window.location.href);
+  if (image) {
+    url.searchParams.set("image", image.id);
+    url.searchParams.set("project", QUICK_PROJECT_ID);
+    url.searchParams.set("dataset", QUICK_DATASET_ID);
+    try {
+      window.sessionStorage.setItem(ROUTE_STORAGE_KEY, JSON.stringify({
+        imageId: image.id, projectId: QUICK_PROJECT_ID, datasetId: QUICK_DATASET_ID,
+        pathname: window.location.pathname,
+      }));
+    } catch {
+      // URL-based restoration remains available.
+    }
+  } else {
+    url.searchParams.delete("image");
+    url.searchParams.delete("project");
+    url.searchParams.delete("dataset");
+    try { window.sessionStorage.removeItem(ROUTE_STORAGE_KEY); } catch { /* Ignore storage restrictions. */ }
+  }
+  const nextUrl = url.pathname + url.search + url.hash;
+  if (replace) window.history.replaceState({ maskforgeAnnotation: Boolean(image) }, "", nextUrl);
+  else window.history.pushState({ maskforgeAnnotation: Boolean(image) }, "", nextUrl);
+}
+
+const statusLabel: Record<ImageStatus, string> = {
+  unannotated: "Not annotated",
+  "in-progress": "In progress",
+  annotated: "Annotated",
+  "needs-review": "Needs review",
+};
+
+export function StandaloneAnnotate() {
+  const [images, setImages] = useState<ImportedImage[]>([]);
+  const [activeImage, setActiveImage] = useState<ImportedImage | null>(null);
+  const [dataset, setDataset] = useState<DatasetRecord | null>(null);
+  const [statuses, setStatuses] = useState<Record<string, ImageStatus>>({});
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortMode>("recent");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [isReady, setIsReady] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const dragDepth = useRef(0);
+
+  const refreshImages = useCallback(async () => {
+    const storedImages = await getImages();
+    const nextImages = storedImages.filter(item => item.projectId === QUICK_PROJECT_ID).map(item => ({
+      id: item.id, projectId: item.projectId, datasetId: item.datasetId,
+      projectIds: item.projectIds, datasetIds: item.datasetIds, splitByDataset: item.splitByDataset,
+      name: item.name, mimeType: item.mimeType, size: item.size, width: item.width,
+      height: item.height, createdAt: item.createdAt, workflowStatus: item.workflowStatus,
+      workflowUpdatedAt: item.workflowUpdatedAt, thumbnailUrl: URL.createObjectURL(item.thumbnail),
+    }));
+    setImages(nextImages);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [projects, datasets] = await Promise.all([getProjects(), getDatasets()]);
+        let project = projects.find(item => item.id === QUICK_PROJECT_ID);
+        if (!project) {
+          const now = Date.now();
+          project = { id: QUICK_PROJECT_ID, name: "Quick annotations", description: "Private image workspace for standalone annotation", createdAt: now, updatedAt: now };
+          await saveProject(project);
+        }
+        let quickDataset = datasets.find(item => item.id === QUICK_DATASET_ID);
+        if (!quickDataset) {
+          quickDataset = { id: QUICK_DATASET_ID, projectId: QUICK_PROJECT_ID, name: "Quick images", imageCount: 0, createdAt: Date.now() };
+          await saveDataset(quickDataset);
+        }
+        if (cancelled) return;
+        setDataset(quickDataset);
+        await refreshImages();
+        if (!cancelled) setIsReady(true);
+      } catch (error) {
+        if (!cancelled) {
+          setNotice(error instanceof Error ? error.message : "Could not prepare the local image library.");
+          setIsReady(true);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [refreshImages]);
+
+  useEffect(() => () => images.forEach(image => URL.revokeObjectURL(image.thumbnailUrl)), [images]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!images.length) { setStatuses({}); return; }
+    void Promise.all(images.map(async image => {
+      const [annotation, workflow] = await Promise.all([
+        getAnnotation(image.id, QUICK_PROJECT_ID),
+        getImageWorkflow(image.id, QUICK_PROJECT_ID),
+      ]);
+      const explicit = workflow ?? image.workflowStatus;
+      const status: ImageStatus = explicit ?? (hasSavedAnnotations(annotation) ? "in-progress" : "unannotated");
+      return [image.id, status] as const;
+    })).then(entries => {
+      if (!cancelled) setStatuses(Object.fromEntries(entries));
+    }).catch(error => {
+      if (!cancelled) setNotice(error instanceof Error ? error.message : "Could not load annotation status.");
+    });
+    return () => { cancelled = true; };
+  }, [images]);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      const imageId = new URLSearchParams(window.location.search).get("image") ?? "";
+      if (!imageId) { setActiveImage(null); return; }
+      const image = images.find(item => item.id === imageId);
+      if (image) setActiveImage(image);
+    };
+    window.addEventListener("popstate", syncRoute);
+    return () => window.removeEventListener("popstate", syncRoute);
+  }, [images]);
+
+  useEffect(() => {
+    const imageId = readImageRoute();
+    if (!imageId) return;
+    const image = images.find(item => item.id === imageId);
+    if (image) setActiveImage(image);
+  }, [images]);
+
+  const visibleImages = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    const result = images.filter(image => !term || image.name.toLowerCase().includes(term));
+    result.sort((a, b) => {
+      if (sort === "oldest") return a.createdAt - b.createdAt;
+      if (sort === "name") return a.name.localeCompare(b.name);
+      if (sort === "largest") return b.size - a.size;
+      return b.createdAt - a.createdAt;
+    });
+    return result;
+  }, [images, query, sort]);
+
+  const selectedVisible = visibleImages.filter(image => selected.includes(image.id)).length;
+  const allVisibleSelected = visibleImages.length > 0 && selectedVisible === visibleImages.length;
+
+  async function handleFiles(fileList: FileList | File[] | null) {
+    const files = fileList ? Array.from(fileList) : [];
+    if (!files.length || !dataset || isImporting) return;
+    setIsImporting(true);
+    setNotice("");
+    setRejectedFiles([]);
+    try {
+      const result = await importImageFiles(QUICK_PROJECT_ID, QUICK_DATASET_ID, files);
+      if (result.imported.length) {
+        const nextDataset = { ...dataset, imageCount: dataset.imageCount + result.imported.length };
+        await saveDataset(nextDataset);
+        setDataset(nextDataset);
+        await refreshImages();
+        setNotice(`Added ${result.imported.length} image${result.imported.length === 1 ? "" : "s"} to your library.`);
+      } else {
+        setNotice("No images were added. Check the file format and size.");
+      }
+      setRejectedFiles(result.rejected);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Image import failed.");
+    } finally {
+      setIsImporting(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+
+  async function removeSelected() {
+    if (!selected.length || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      const count = selected.length;
+      await deleteImageData(selected);
+      setImages(current => current.filter(image => !selected.includes(image.id)));
+      setSelected([]);
+      setConfirmDelete(false);
+      setNotice(`Deleted ${count} image${count === 1 ? "" : "s"} and their associated annotation data.`);
+      const nextDatasets = await getDatasets();
+      setDataset(nextDatasets.find(item => item.id === QUICK_DATASET_ID) ?? dataset);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not delete the selected images.");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  function openImage(image: ImportedImage) {
+    writeImageRoute(image);
+    setActiveImage(image);
+  }
+
+  function closeEditor() {
+    writeImageRoute(null, true);
+    setActiveImage(null);
+  }
+
+  if (activeImage) {
+    return <main className="standalone-annotate-editor">
+      <AnnotationCanvas
+        image={activeImage}
+        images={images}
+        onNavigate={image => { writeImageRoute(image, true); setActiveImage(image); }}
+        onClose={closeEditor}
+        backLabel="Back to images"
+      />
+    </main>;
+  }
+
+  return <main
+    className={`standalone-annotate-page standalone-library-page${isDragging ? " is-dragging" : ""}`}
+    onDragEnter={event => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); dragDepth.current += 1; setIsDragging(true); } }}
+    onDragOver={event => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }}
+    onDragLeave={event => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setIsDragging(false); } }}
+    onDrop={event => { if (event.dataTransfer.files.length) { event.preventDefault(); dragDepth.current = 0; setIsDragging(false); void handleFiles(event.dataTransfer.files); } }}
+  >
+    <div className="standalone-annotate-shell standalone-library-shell">
+      <header className="standalone-annotate-header">
+        <a className="standalone-brand-link" href={window.location.pathname.replace(/annotate\/?$/, "") || "/"} aria-label="maskforge home">
+          <div className="brand-lockup"><div className="brand-mark" aria-hidden="true"><span/><span/><span/><span/></div><span className="brand-name">mask<span>forge</span></span></div>
+        </a>
+        <div className="standalone-library-header-actions"><span className="standalone-local-note">YOUR IMAGES STAY IN THIS BROWSER</span><button className="create-button" type="button" onClick={() => fileRef.current?.click()} disabled={!isReady || isImporting}><Upload size={14}/>{isImporting ? "Adding…" : "Add images"}</button></div>
+      </header>
+
+      <section className="standalone-library-heading">
+        <div><span className="section-kicker">STANDALONE WORKSPACE · NO PROJECT SETUP</span><h1>Image <em>library.</em></h1><p>Manage your images here. Open any image to annotate it with MaskForge tools and AI Assist.</p></div>
+        <div className="standalone-library-count"><strong>{images.length.toString().padStart(2, "0")}</strong><span>IMAGES</span></div>
+      </section>
+
+      <section className={`standalone-dropzone${isDragging ? " is-active" : ""}`} aria-label="Upload images">
+        <div className="standalone-dropzone-icon"><CloudUpload size={22}/></div>
+        <div><strong>{isImporting ? "Adding images to your library…" : "Drag and drop images here"}</strong><span>or <button type="button" onClick={() => fileRef.current?.click()} disabled={!isReady || isImporting}>browse files</button></span></div>
+        <small>JPG · PNG · WebP · GIF · BMP · AVIF · Up to {formatBytes(MAX_IMAGE_SIZE_BYTES)} per image</small>
+        {isImporting && <LoaderCircle className="standalone-upload-spinner" size={18}/>}
+      </section>
+
+      {notice && <div className="standalone-library-notice" role="status"><Check size={14}/><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Dismiss notice"><X size={14}/></button></div>}
+      {rejectedFiles.length > 0 && <div className="standalone-rejected"><strong>{rejectedFiles.length} file{rejectedFiles.length === 1 ? "" : "s"} skipped</strong>{rejectedFiles.map(file => <span key={file.name}>{file.name} — {file.reason}</span>)}</div>}
+
+      <section className="standalone-library-content">
+        <div className="standalone-library-toolbar">
+          <div className="standalone-library-title"><div><span className="section-kicker">THIS BROWSER</span><h2>Your images <span className="heading-count">{images.length}</span></h2></div></div>
+          <div className="standalone-library-controls">
+            <label className="standalone-library-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search filenames…" aria-label="Search images"/></label>
+            <label className="standalone-library-sort"><span>Sort</span><select value={sort} onChange={event => setSort(event.target.value as SortMode)} aria-label="Sort images"><option value="recent">Recently added</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="largest">Largest files</option></select><ChevronDown size={13}/></label>
+          </div>
+        </div>
+
+        {selected.length > 0 && <div className="standalone-selection-bar"><span><strong>{selected.length}</strong> selected</span><button type="button" onClick={() => setSelected([])}>Clear selection</button><button type="button" className="standalone-delete-action" onClick={() => setConfirmDelete(true)}><Trash2 size={13}/>Delete selected</button></div>}
+
+        {!isReady ? <div className="standalone-library-empty"><LoaderCircle size={24}/><strong>Loading your image library…</strong></div>
+          : visibleImages.length ? <>
+            <div className="standalone-selection-row"><span>{visibleImages.length} image{visibleImages.length === 1 ? "" : "s"}{query ? " found" : ""}</span><button type="button" onClick={() => setSelected(current => allVisibleSelected ? current.filter(id => !visibleImages.some(image => image.id === id)) : [...new Set([...current, ...visibleImages.map(image => image.id)])])}>{allVisibleSelected ? "Clear visible selection" : "Select all"}</button></div>
+            <div className="standalone-library-grid">{visibleImages.map(image => {
+              const imageStatus = statuses[image.id] ?? "unannotated";
+              return <article className={`standalone-library-card${selected.includes(image.id) ? " is-selected" : ""}`} key={image.id}>
+                <div className="standalone-library-thumb">
+                  <button className="standalone-library-open" type="button" onClick={() => openImage(image)} aria-label={`Open ${image.name} for annotation`}><img src={image.thumbnailUrl} alt=""/><span className="standalone-open-overlay"><ArrowUpRight size={17}/> Open in canvas</span></button>
+                  <label className="standalone-image-select" title={`Select ${image.name}`}><input type="checkbox" checked={selected.includes(image.id)} onChange={() => setSelected(current => current.includes(image.id) ? current.filter(id => id !== image.id) : [...current, image.id])} aria-label={`Select ${image.name}`}/><span><Check size={12}/></span></label>
+                  <button className="standalone-image-delete" type="button" onClick={() => { setSelected([image.id]); setConfirmDelete(true); }} aria-label={`Delete ${image.name}`} title="Delete image"><Trash2 size={14}/></button>
+                </div>
+                <div className="standalone-library-card-info"><strong title={image.name}>{image.name}</strong><span>{image.width} × {image.height} · {formatBytes(image.size)}</span><div className="standalone-library-card-footer"><span className={`standalone-image-status status-${imageStatus}`}><i/>{statusLabel[imageStatus]}</span><span>{new Date(image.createdAt).toLocaleDateString()}</span></div></div>
+              </article>;
+            })}</div>
+          </> : <div className="standalone-library-empty"><FileImage size={27}/><strong>{images.length ? "No images match your search" : "Your image library is empty"}</strong><span>{images.length ? "Try another filename." : "Drop images anywhere on this page, or browse your device to add the first ones."}</span>{!images.length && <button className="create-button" onClick={() => fileRef.current?.click()} disabled={!isReady}><ImagePlus size={14}/>Choose images</button>}</div>}
+      </section>
+
+      <footer className="standalone-annotate-footer"><span>MASKFORGE · STANDALONE IMAGE ANNOTATION</span><span>LOCAL-FIRST BY DESIGN</span></footer>
+      <input ref={fileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={event => void handleFiles(event.target.files)}/>
+    </div>
+
+    {isDragging && <div className="standalone-drag-overlay" aria-hidden="true"><div><CloudUpload size={34}/><strong>Drop images to add them</strong><span>They’ll appear in your image library</span></div></div>}
+
+    {confirmDelete && <div className="standalone-delete-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !isDeleting) setConfirmDelete(false); }}><section className="standalone-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="standalone-delete-title"><div className="standalone-delete-dialog-top"><span className="section-kicker">DELETE IMAGES</span><button type="button" className="icon-button small" onClick={() => setConfirmDelete(false)} disabled={isDeleting} aria-label="Close"><X size={15}/></button></div><div className="standalone-delete-icon"><Trash2 size={19}/></div><h2 id="standalone-delete-title">Delete {selected.length} image{selected.length === 1 ? "" : "s"}?</h2><p>This permanently removes the original files, thumbnails and all annotations associated with {selected.length === 1 ? "this image" : "these images"}. This cannot be undone.</p><div className="standalone-delete-dialog-actions"><button type="button" className="cancel-button" onClick={() => setConfirmDelete(false)} disabled={isDeleting}>Cancel</button><button type="button" className="standalone-delete-confirm" onClick={() => void removeSelected()} disabled={isDeleting}>{isDeleting ? "Deleting…" : "Delete permanently"}</button></div></section></div>}
+  </main>;
+}
