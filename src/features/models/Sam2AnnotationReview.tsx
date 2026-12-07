@@ -33,10 +33,6 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const isYoloESelected = selectedModelId === "yoloe-26n-seg";
   const isSam3Selected = selectedModelId === "sam3";
   const isBatchModelSelected = isYoloSelected || isYolo11Selected || isYoloESelected;
-  const [childPreparation, setChildPreparation] = useState<{ active: boolean; progress: number | null }>({ active: false, progress: null });
-  const sharedPreparation = isSam3Selected || isBatchModelSelected
-    ? childPreparation
-    : { active: phase === "loading" || phase === "encoding", progress: phase === "loading" ? progress : null };
   const promptCapabilities = activeModel.capabilities;
   const availablePromptModes = ([
     ...(promptCapabilities.positivePoint ? ["positive" as const] : []),
@@ -64,6 +60,10 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [encoded, setEncoded] = useState(false);
   const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
   const [progress, setProgress] = useState(0);
+  const [childPreparation, setChildPreparation] = useState<{ active: boolean; progress: number | null }>({ active: false, progress: null });
+  const sharedPreparation = isSam3Selected || isBatchModelSelected
+    ? childPreparation
+    : { active: phase === "loading" || phase === "encoding", progress: phase === "loading" ? progress : null };
   const [status, setStatus] = useState("Open AI Assist to load " + activeModel.name + ".");
   const [error, setError] = useState("");
   const [points, setPoints] = useState<PromptPoint[]>([]);
