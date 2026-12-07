@@ -1,55 +1,49 @@
-# SAM 3 streaming asset proxy
+# SAM 3 chunked model assets
 
-SAM 3 browser inference needs multi-hundred-megabyte ONNX files. GitHub Release
-downloads are not readable cross-origin from GitHub Pages, and mirroring the
-complete model set into the Pages site would be unnecessarily large. This
-Cloudflare Worker streams the pinned MaskForge Release assets and adds explicit
-CORS headers without buffering model files in memory.
+SAM 3 browser inference uses multi-hundred-megabyte ONNX files. GitHub Release
+browser download URLs are not CORS-readable from the GitHub Pages application,
+and the complete model set is too large to mirror into the Pages site.
 
-## One-time Cloudflare setup
+MaskForge publishes the required files to a dedicated `sam3-assets` branch.
+GitHub Actions downloads the pinned MaskForge Release, splits the two large
+ONNX files into 90 MiB chunks, and force-publishes a clean snapshot to that
+branch. The application reads the chunk manifest and fetches the parts from
+`raw.githubusercontent.com`, then reconstructs each ONNX file as a Blob URL
+before creating its ONNX Runtime Web session.
 
-Create a Cloudflare API token with permission to edit/deploy Workers for the
-target account. Find the Cloudflare Account ID in the account dashboard.
+## Asset pipeline
 
-In GitHub, open **Settings → Secrets and variables → Actions → Secrets** and
-add these repository secrets:
+1. Source assets come from the pinned MaskForge Release
+   `sam3-onnx-v0.7.0`.
+2. The image encoder and language encoder are split into chunks below GitHub's
+   100 MB per-file Git blob limit.
+3. The decoder and tokenizer are published as single files.
+4. A generated `manifest.json` records each asset's ordered chunk list and
+   original byte size.
+5. The browser fetches chunks sequentially, caches individual parts where
+   browser quota permits, and assembles the ONNX file.
 
-- `CLOUDFLARE_API_TOKEN`
-- `CLOUDFLARE_ACCOUNT_ID`
+The assets branch is intentionally separate from `development`, `main`, and
+`gh-pages`. The large model payload therefore does not inflate GitHub Pages
+deployments or the normal application checkout.
 
-No Wrangler installation, terminal login, or manual Pages variable setup is
-required after these two secrets are saved.
+## Publish
 
-## Deploy from GitHub Actions
+The **Publish SAM 3 Chunked Model Assets** workflow runs on changes to its
+workflow or the model manifest on `development`, and can also be started
+manually from GitHub Actions. It requires the repository's standard
+`GITHUB_TOKEN` with Contents: write permission; no Cloudflare account,
+external proxy, or additional secret is needed.
 
-1. Open the repository's **Actions** tab.
-2. Select **Deploy SAM 3 Asset Proxy**.
-3. Choose **Run workflow**, branch `development`, then confirm.
-4. The workflow deploys the Worker, discovers its `workers.dev` URL, updates
-   the repository variable `SAM3_ASSET_BASE_URL`, and triggers the development
-   GitHub Pages deployment.
+## Verify
 
-The default allowed origins are the MaskForge GitHub Pages origin and
-`http://localhost:5173`. If either origin changes, update
-`ALLOWED_ORIGINS` in `wrangler.toml` and redeploy.
+After the workflow succeeds, verify that these public files return HTTP 200:
 
-## Verify streaming and CORS
+- `https://raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets/manifest.json`
+- `https://raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets/sam3_image_encoder_fused_fp16.onnx.part-000`
+- `https://raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets/sam3_language_encoder_fp16.onnx.part-000`
 
-After the workflow completes, check the Worker deployment URL in the workflow
-log and verify these requests from the deployed preview:
-
-- Tokenizer: HTTP 200 with
-  `Access-Control-Allow-Origin: https://dasdebjeet.github.io`.
-- Encoder range request: HTTP 206 with a `Content-Range` header.
-
-The Worker forwards range requests and streams upstream response bodies. It
-does not use the Workers Cache API, whose per-object limit is smaller than the
-large SAM 3 encoders.
-
-## Runtime configuration
-
-The Pages workflow reads the repository variable `SAM3_ASSET_BASE_URL` at
-build time. The deployment workflow maintains this variable automatically.
-If it is not configured, SAM 3 reports a clear setup error rather than
-attempting the known-broken direct GitHub Release browser download. SAM 2.1
-and YOLO delivery are unchanged.
+The workflow checks that no published file reaches 100 MB. Browser validation
+must still confirm CORS access, successful reconstruction, ONNX session
+creation, and SAM 3 inference. The original release remains the canonical
+source; the assets branch is a delivery mirror.
