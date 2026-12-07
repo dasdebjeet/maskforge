@@ -314,8 +314,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       </div>
       {running && <div className="sam2-toolkit-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
       {error && <div className="sam2-model-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
+      <AiAssistDiagnostics />
     </div>
-    <AiAssistDiagnostics />
 
     {isYoloE && <div className="sam2-yolo-prompt-controls">
       <div className="sam2-yolo-prompt-title-row">
