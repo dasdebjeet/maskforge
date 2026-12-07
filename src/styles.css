@@ -5551,7 +5551,16 @@ body {
 
 
 /* AI Assist header and prompt control alignment */
-.studio-ai-assist-trigger { max-width:160px; box-sizing:border-box; white-space:nowrap; overflow:hidden; }
+.studio-header-actions .studio-ai-assist-trigger,
+.studio-header-actions .studio-save {
+  height:32px;
+  min-height:32px;
+  box-sizing:border-box;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+.studio-ai-assist-trigger { max-width:160px; white-space:nowrap; overflow:hidden; }
 .sam2-clear-prompts { width:100%; min-height:34px; height:34px; box-sizing:border-box; justify-self:stretch; }
 .sam2-floating-toolkit > p { margin:0 13px; }
 
