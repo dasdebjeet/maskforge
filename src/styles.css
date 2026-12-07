@@ -6060,3 +6060,36 @@ body {
   .standalone-image-delete { opacity: 1; }
   .standalone-library-sort { flex: 0 0 auto; }
 }
+
+
+/* Restore the original standalone annotation introduction above the image manager. */
+.standalone-library-hero {
+  width: min(720px, 100%);
+  margin: clamp(42px, 7vh, 72px) auto 30px;
+  text-align: center;
+}
+.standalone-library-hero h1 {
+  margin: 18px 0 14px;
+  color: var(--bone);
+  font: 500 clamp(42px, 7vw, 68px)/.98 var(--display);
+  letter-spacing: -3px;
+}
+.standalone-library-hero h1 em {
+  color: var(--orange);
+  font-style: normal;
+}
+.standalone-library-hero p {
+  max-width: 510px;
+  margin: 0 auto;
+  color: #9a9fa7;
+  font-size: 13px;
+  line-height: 1.75;
+}
+.standalone-library-hero + .standalone-dropzone {
+  margin-top: 0;
+}
+@media (max-width: 600px) {
+  .standalone-library-hero { margin-top: 38px; }
+  .standalone-dropzone { align-items: flex-start; flex-wrap: wrap; }
+  .standalone-dropzone > small { width: 100%; margin-left: 57px; text-align: left; }
+}
