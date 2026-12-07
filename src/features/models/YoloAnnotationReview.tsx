@@ -300,7 +300,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
           {hoveredCandidate && <path d={hoveredCandidatePath} fill="#ff7048" fillOpacity={0.08} stroke="#ff7048" strokeWidth={3} vectorEffect="non-scaling-stroke" />}
         </g>
       </svg>, canvasHost)}
-    <section className="sam2-toolkit-section sam2-yolo-section" aria-label="YOLO segmentation controls">
+    <section className={`sam2-toolkit-section sam2-yolo-section ${isYoloE ? "is-yoloe" : ""}`} aria-label="YOLO segmentation controls">
 
     <div className="sam2-model-status">
       <div className="sam2-section-heading">
