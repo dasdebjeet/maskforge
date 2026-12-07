@@ -30,7 +30,7 @@ The ONNX export repository documents CPU, CUDA, CoreML, and WebGPU execution. It
 
 ## Model and licensing policy
 
-The export code is MIT-licensed, while the model weights are governed by Meta's SAM License. The versioned MaskForge release `sam3-onnx-v0.7.0` archives the three FP16 ONNX graphs and CLIP tokenizer, with `SAM_LICENSE.txt` and provenance metadata. However, GitHub Release download URLs do not provide the CORS headers required by browser `fetch()` from GitHub Pages. Therefore the browser worker fetches the model graphs from the upstream Hugging Face model repository and the tokenizer from the pinned `raw.githubusercontent.com` source. The MaskForge release remains an archival mirror, not the browser-serving origin and not an official Meta release.
+The export code is MIT-licensed, while the model weights are governed by Meta's SAM License. The versioned MaskForge release `sam3-onnx-v0.7.0` archives the three FP16 ONNX graphs and CLIP tokenizer, with `SAM_LICENSE.txt` and provenance metadata. However, GitHub Release download URLs do not provide the CORS headers required by browser `fetch()` from GitHub Pages. The browser worker therefore fetches the ONNX model graphs from the upstream Hugging Face model repository and the tokenizer from a same-origin copy at `public/models/sam3/bpe_simple_vocab_16e6.txt.gz`. The exact tokenizer bytes are pinned to the OSAM source commit and retained in the MaskForge `sam3-onnx-v0.7.0` release as the archival source. The release remains the versioned asset archive, while GitHub Pages serves the small tokenizer copy with same-origin access.
 
 ## Remaining validation gates
 
@@ -57,8 +57,8 @@ The v0.7.0 model card lists approximately 1.8 GB for the image encoder, 1.6 GB f
 
 A second isolated page, `public/sam3-text-prototype.html`, now implements the proposed browser pipeline:
 - user selects a local image and enters a text concept;
-- FP16 fused image encoder, FP16 language encoder, and FP16 decoder are fetched on demand from the versioned Hugging Face model repository; the tokenizer is fetched from the pinned `raw.githubusercontent.com` OSAM source;
-- CLIP BPE vocabulary is fetched from the upstream OSAM source and decoded in-browser;
+- FP16 fused image encoder, FP16 language encoder, and FP16 decoder are fetched on demand from the versioned Hugging Face model repository; the tokenizer is fetched from the same-origin MaskForge deployment;
+- CLIP BPE vocabulary is fetched from the same-origin MaskForge deployment and decoded in-browser;
 - image preprocessing resizes to 1008×1008 RGB CHW;
 - language tokens are encoded to the 32-token CLIP context;
 - image features and language features are passed into the text decoder;
@@ -66,6 +66,6 @@ A second isolated page, `public/sam3-text-prototype.html`, now implements the pr
 
 This is an experimental first implementation, not a validated production integration. Canvas bilinear resizing is an approximation of the upstream PIL antialiased bilinear preprocessing. Output mapping, browser ORT graph compatibility, mask thresholding, confidence interpretation, tokenizer parity, and pixel-level parity still require comparison with upstream reference outputs. Model sessions are retained in memory after initialization; a failed load may require reloading the page to release GPU allocations.
 
-The three text-pipeline graphs are much larger than the memory-encoder smoke-test graph. The user must explicitly start model initialization. The page does not silently download multi-gigabyte weights on page load. The production worker and isolated text-prompt prototype use the upstream CORS-enabled Hugging Face/raw GitHub endpoints for browser fetches. The MaskForge GitHub Release is retained as an archival mirror because its download host does not grant cross-origin browser access. The small memory-encoder smoke-test page remains an upstream-hosted diagnostic probe. The upstream Meta SAM License still applies to model use and is included with the release assets.
+The three text-pipeline graphs are much larger than the memory-encoder smoke-test graph. The user must explicitly start model initialization. The page does not silently download multi-gigabyte weights on page load. The production worker and isolated text-prompt prototype use the upstream CORS-enabled Hugging Face endpoint for ONNX graph downloads and the same-origin MaskForge deployment for the tokenizer. The GitHub Release remains the versioned archival source for all model assets. The small memory-encoder smoke-test page remains an upstream-hosted diagnostic probe. The upstream Meta SAM License still applies to model use and is included with the release assets.
 
 Preview: `/dev/sam3-text-prototype.html`.

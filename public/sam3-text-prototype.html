@@ -12,7 +12,7 @@
 <section class="panel"><h2>1. Prepare an image and prompt</h2>
 <div class="row"><input id="imageFile" type="file" accept="image/*"><input id="prompt" type="text" value="person" maxlength="120" placeholder="e.g. person, dog, red car"></div>
 <div class="row"><label for="runtimeVersion" class="status">ONNX Runtime Web</label><select id="runtimeVersion" style="background:#080d14;color:#edf4ff;border:1px solid #405574;border-radius:8px;padding:10px"><option value="1.23.2">1.23.2 (baseline)</option><option value="1.31.1" selected>1.31.1 (stable)</option></select><label for="imageEncoderVariant" class="status">Image encoder</label><select id="imageEncoderVariant" style="background:#080d14;color:#edf4ff;border:1px solid #405574;border-radius:8px;padding:10px"><option value="fused">Fused FP16</option><option value="standard">Non-fused FP16</option></select></div><div class="row"><button id="loadModels" class="primary">Download and initialize SAM 3 models</button><span id="modelStatus" class="status">Models not loaded</span></div>
-<div class="warning">The FP16 image encoder, language encoder, and decoder are large GPU models. Loading and initializing them can take several minutes and substantial RAM/VRAM. The image encoder uses direct URL loading and disabled graph optimization to reduce peak session-load memory. Run this on a desktop browser with WebGPU. The MaskForge GitHub Release is an archival mirror; browser downloads use the upstream CORS-enabled Hugging Face and raw GitHub endpoints. Meta's SAM License still applies.</div>
+<div class="warning">The FP16 image encoder, language encoder, and decoder are large GPU models. Loading and initializing them can take several minutes and substantial RAM/VRAM. The image encoder uses direct URL loading and disabled graph optimization to reduce peak session-load memory. Run this on a desktop browser with WebGPU. The MaskForge GitHub Release is an archival mirror; browser downloads use the upstream CORS-enabled Hugging Face model endpoint and same-origin MaskForge tokenizer asset. Meta's SAM License still applies.</div>
 </section>
 <section class="panel"><h2>2. Run text-prompt segmentation</h2>
 <p class="muted">The image is resized to 1008×1008 for the encoder. The original image dimensions are used to scale returned boxes and masks back for display.</p>
@@ -21,13 +21,13 @@
 </section>
 <section class="panel"><h2>3. Segmentation result</h2><canvas id="result"></canvas><p id="resultInfo" class="muted">No result yet.</p></section>
 <section class="panel"><h2>Diagnostic log</h2><div id="log" class="log">Ready. Choose an image, then initialize the models.</div></section>
-<p class="small">Prototype only. Browser inference must be validated against upstream reference outputs before production integration. The versioned MaskForge release is an archival mirror; browser inference fetches from the upstream CORS-enabled model and tokenizer endpoints.</p>
+<p class="small">Prototype only. Browser inference must be validated against upstream reference outputs before production integration. The versioned MaskForge release is an archival mirror; browser inference fetches from the upstream CORS-enabled model endpoint and same-origin MaskForge tokenizer asset.</p>
 </main>
 <script type="module">
 const $=id=>document.getElementById(id), logEl=$("log");
 const BASE="https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0/resolve/main/";
 const URLS={image:{fused:BASE+"sam3_image_encoder_fused_fp16.onnx",standard:BASE+"sam3_image_encoder_fp16.onnx"},language:BASE+"sam3_language_encoder_fp16.onnx",decoder:BASE+"sam3_decoder_fp16.onnx"};
-const BPE_URL="https://raw.githubusercontent.com/wkentaro/osam/4d66acdec4bb4d8a94ee56005c4c4f1c96bc0f48/osam/_models/_clip/bpe_simple_vocab_16e6.txt.gz";
+const BPE_URL=new URL("../models/sam3/bpe_simple_vocab_16e6.txt.gz",location.href).toString();
 let ort=null,sessions={},imageBitmap=null,features=null,tokenizer=null,initStage="startup",activeRuntimeVersion=null,webgpuLimitsPatched=false;
 const log=m=>{logEl.textContent+="\n["+new Date().toLocaleTimeString()+"] "+m;logEl.scrollTop=logEl.scrollHeight};
 function status(id,s){$(id).textContent=s}

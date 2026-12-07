@@ -7,7 +7,7 @@ const BASE = "https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0/resolve/ma
 const IMAGE_URL = BASE + "sam3_image_encoder_fused_fp16.onnx";
 const LANGUAGE_URL = BASE + "sam3_language_encoder_fp16.onnx";
 const DECODER_URL = BASE + "sam3_decoder_fp16.onnx";
-const BPE_URL = "https://raw.githubusercontent.com/wkentaro/osam/4d66acdec4bb4d8a94ee56005c4c4f1c96bc0f48/osam/_models/_clip/bpe_simple_vocab_16e6.txt.gz";
+const BPE_URL = new URL(`${import.meta.env.BASE_URL}models/sam3/bpe_simple_vocab_16e6.txt.gz`, self.location.origin).toString();
 const CACHE_NAME = "maskforge-sam3-models-v3";
 const worker = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<Message>) => void) | null };
 let ort: Ort | null = null;
