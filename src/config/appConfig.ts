@@ -7,7 +7,6 @@ function readNumber(value: string | undefined, fallback: number, min: number, ma
 
 const runtimeVersion = import.meta.env.VITE_ONNX_RUNTIME_VERSION?.trim() || "1.31.1";
 const runtimeCdn = (import.meta.env.VITE_ONNX_RUNTIME_CDN?.trim() || "https://cdn.jsdelivr.net/npm/onnxruntime-web").replace(/\/$/, "");
-const sam3AssetBaseUrl = (import.meta.env.VITE_SAM3_ASSET_BASE_URL?.trim() || "").replace(/\/$/, "");
 
 /** Central defaults shared by browser features. VITE_* values are public build-time configuration. */
 export const appConfig = {
@@ -18,10 +17,6 @@ export const appConfig = {
     version: runtimeVersion,
     packageUrl: `${runtimeCdn}@${runtimeVersion}`,
     baseUrl: `${runtimeCdn}@${runtimeVersion}/dist/`,
-  },
-  sam3: {
-    /** Cloudflare Worker endpoint ending in /sam3, configured at build time. */
-    assetBaseUrl: sam3AssetBaseUrl,
   },
   yolo: {
     confidenceThreshold: readNumber(import.meta.env.VITE_YOLO_CONFIDENCE_THRESHOLD, 0.35, 0.05, 0.95),
