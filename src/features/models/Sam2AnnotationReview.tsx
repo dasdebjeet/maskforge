@@ -14,7 +14,7 @@ import { AiAssistDiagnostics } from "./AiAssistDiagnostics";
 
 type CanvasRect = { x: number; y: number; scale: number };
 type PromptHistoryHandlers = { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
-type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; onPromptHistoryHandlers?: (handlers: PromptHistoryHandlers | null) => void; onPromptPointAdded?: () => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
+type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate, replaceMaskId?: string) => Promise<string>; replaceMaskId?: string | null; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; onPromptHistoryHandlers?: (handlers: PromptHistoryHandlers | null) => void; onPromptPointAdded?: () => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptSnapshot = { points: PromptPoint[]; box: PromptBox | null };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
@@ -28,7 +28,7 @@ const DEFAULT_INTERACTIVE_MODEL_ID = sam21InteractiveProvider.descriptor.id;
 const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
 const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
 
-export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, onPromptHistoryHandlers, onPromptPointAdded, canvasRect, viewport, promptEnabled = true }: Props) {
+export function Sam2AnnotationReview({ image, projectId, onAccept, replaceMaskId = null, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, onPromptHistoryHandlers, onPromptPointAdded, canvasRect, viewport, promptEnabled = true }: Props) {
   const [selectedModelId, setSelectedModelId] = useState(DEFAULT_INTERACTIVE_MODEL_ID);
   const activeProvider = getInteractiveModelProvider(selectedModelId) ?? sam21InteractiveProvider;
   const activeModel = activeProvider.descriptor;
@@ -435,14 +435,14 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     publishPromptHistory();
   }, [selectedModelId, image.id]);
   function clearPrompts() { adapterRef.current?.resetMaskInput(); logAiAssist(activeModel.name, "prompts-cleared", { pointCount: points.length, hasBox: Boolean(box) }, "debug"); promptUndoRef.current = []; promptRedoRef.current = []; setPoints([]); setBox(null); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); setScore(null); setStatus("Prompts cleared."); publishPromptHistory(); }
-  async function reviewCurrentMask(decision: "accepted" | "rejected") {
+  async function reviewCurrentMask(decision: "accepted" | "rejected", replaceSelected = false) {
     if (!mask || mask.length !== size.width * size.height) return;
     if (decision === "rejected") { adapterRef.current?.resetMaskInput(); logAiAssist(activeModel.name, "mask-rejected", { score, candidateCount: maskCandidates.length, selectedCandidateIndex }); setMask(null); setMaskCandidates([]); setScore(null); setStatus("Mask rejected."); return; }
     setBusy(true); setError("");
     try {
       const prompts: ModelPrompt[] = [...points.map(p => ({ type: "point" as const, x: p.x, y: p.y, label: p.label ? "foreground" as const : "background" as const })), ...(box ? [{ type: "box" as const, x: box.x1, y: box.y1, width: box.x2 - box.x1, height: box.y2 - box.y1 }] : [])];
       const candidate: PredictionCandidate = { id: crypto.randomUUID(), projectId, imageId: image.id, modelId: activeModel.id, modelName: activeModel.name, modelVersion: activeModel.version, runtime: backend === "webgpu" ? "browser-webgpu" : "browser-wasm", prediction: { id: crypto.randomUUID(), task: "promptable-segmentation", mask: { width: size.width, height: size.height, data: mask.slice() }, score: score ?? undefined, metadata: { backend: backend ?? "unknown", inference: "onnx-runtime-web" } }, prompts, status: "pending", createdAt: Date.now() };
-      await onAccept(candidate);
+      await onAccept(candidate, replaceSelected ? replaceMaskId ?? undefined : undefined);
       adapterRef.current?.resetMaskInput();
       logAiAssist(activeModel.name, "mask-accepted", { score, inferenceMs, backend });
       setMask(null); setMaskCandidates([]); setScore(null); setStatus("Mask accepted and added to annotations.");
@@ -600,6 +600,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         {maskCandidates.length > 1 && <section className="sam21-candidate-comparison" aria-label="SAM 2.1 mask candidates"><div className="sam21-candidate-heading"><strong>MASK CANDIDATES</strong><span>{maskCandidates.length} OPTIONS · SELECT TO PREVIEW</span></div><div className="sam21-candidate-list">{maskCandidates.map(candidate => <button type="button" key={candidate.candidateIndex} className={`sam21-candidate-option ${selectedCandidateIndex === candidate.candidateIndex ? "is-selected" : ""}`} aria-pressed={selectedCandidateIndex === candidate.candidateIndex} onClick={() => { adapterRef.current?.selectCandidate(candidate.candidateIndex); setSelectedCandidateIndex(candidate.candidateIndex); setMask(candidate.mask); setScore(candidate.score); setStatus(`Candidate ${candidate.candidateIndex + 1} selected. Add another prompt to refine from this candidate, or accept it.`); }}><span className="sam21-candidate-option-title">Candidate {candidate.candidateIndex + 1}</span><span className="sam21-candidate-option-score">IoU {candidate.score.toFixed(3)}</span><span className="sam21-candidate-option-area">{candidate.nonZeroPixels.toLocaleString()} px</span></button>)}</div></section>}
         <div className="sam2-toolkit-actions sam2-direct-review-actions">
           <button className="primary" onClick={() => void reviewCurrentMask("accepted")} disabled={!mask || busy}>{busy ? "Accepting…" : "Accept mask"}</button>
+          {replaceMaskId && <button className="sam2-replace-mask" onClick={() => void reviewCurrentMask("accepted", true)} disabled={!mask || busy}>{busy ? "Replacing…" : "Replace selected mask"}</button>}
           <button onClick={() => void reviewCurrentMask("rejected")} disabled={!mask || busy}>Reject</button>
         </div>
       {error && <div role="alert" className="ai-model-status-error">{error}</div>}
