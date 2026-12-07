@@ -64,7 +64,8 @@
     },
     "sam3": {
       "version": "v0.7.0",
-      "source": "huggingface-cors",
+      "source": "github-release",
+      "assetDelivery": "github-release-assets-api",
       "runtime": "onnx-webgpu",
       "assetMirror": {
         "tag": "sam3-onnx-v0.7.0",
