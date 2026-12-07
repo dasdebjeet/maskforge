@@ -23,13 +23,35 @@ const ANNOTATION_IMAGE_PARAM = "image";
 const ANNOTATION_PROJECT_PARAM = "project";
 const ANNOTATION_DATASET_PARAM = "dataset";
 
+const ANNOTATION_ROUTE_STORAGE_KEY = "maskforge.annotation-route.v1";
+
 function readAnnotationRoute() {
   const params = new URLSearchParams(window.location.search);
-  return {
+  const fromUrl = {
     imageId: params.get(ANNOTATION_IMAGE_PARAM) ?? "",
     projectId: params.get(ANNOTATION_PROJECT_PARAM) ?? "",
     datasetId: params.get(ANNOTATION_DATASET_PARAM) ?? "",
   };
+  if (fromUrl.imageId) return fromUrl;
+
+  // Keep a same-tab recovery copy as a fallback for static hosts or browser
+  // refreshes that restore the app shell without preserving the query string.
+  try {
+    const stored = window.sessionStorage.getItem(ANNOTATION_ROUTE_STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored) as Partial<typeof fromUrl>;
+      if (typeof parsed.imageId === "string" && parsed.imageId) {
+        return {
+          imageId: parsed.imageId,
+          projectId: typeof parsed.projectId === "string" ? parsed.projectId : "",
+          datasetId: typeof parsed.datasetId === "string" ? parsed.datasetId : "",
+        };
+      }
+    }
+  } catch {
+    // The URL remains the primary route source when session storage is unavailable.
+  }
+  return fromUrl;
 }
 
 function writeAnnotationRoute(image: ImportedImage | null, context?: { projectId?: string; datasetId?: string }, replace = false) {
@@ -38,10 +60,24 @@ function writeAnnotationRoute(image: ImportedImage | null, context?: { projectId
     url.searchParams.set(ANNOTATION_IMAGE_PARAM, image.id);
     if (context?.projectId) url.searchParams.set(ANNOTATION_PROJECT_PARAM, context.projectId);
     if (context?.datasetId) url.searchParams.set(ANNOTATION_DATASET_PARAM, context.datasetId);
+    try {
+      window.sessionStorage.setItem(ANNOTATION_ROUTE_STORAGE_KEY, JSON.stringify({
+        imageId: image.id,
+        projectId: context?.projectId ?? "",
+        datasetId: context?.datasetId ?? "",
+      }));
+    } catch {
+      // URL-based restoration still works when session storage is unavailable.
+    }
   } else {
     url.searchParams.delete(ANNOTATION_IMAGE_PARAM);
     url.searchParams.delete(ANNOTATION_PROJECT_PARAM);
     url.searchParams.delete(ANNOTATION_DATASET_PARAM);
+    try {
+      window.sessionStorage.removeItem(ANNOTATION_ROUTE_STORAGE_KEY);
+    } catch {
+      // Route cleanup must not prevent leaving the annotation canvas.
+    }
   }
   const nextUrl = url.pathname + url.search + url.hash;
   if (replace) window.history.replaceState({ maskforgeAnnotation: Boolean(image) }, "", nextUrl);
