@@ -79,7 +79,7 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   progress(id, "Downloading " + label + "…");
   let response: Response;
   try { response = await fetch(url, { mode: "cors", cache: "force-cache",  }); }
-  catch (error) { throw new Error(label + " could not be fetched from the MaskForge SAM 3 asset proxy URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
+  catch (error) { throw new Error(label + " could not be fetched from the MaskForge chunked asset branch URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
   if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
   const total = Number(response.headers.get("content-length")) || 0;
   // Cache the response stream in parallel instead of copying the 771 MiB model
@@ -137,7 +137,7 @@ async function cachedObjectUrl(urls: string[], label: string, id: number): Promi
   log(id, label + " ready (" + (blob.size / 1048576).toFixed(1) + " MiB across " + urls.length + " part(s)).");
   return URL.createObjectURL(blob);
 }
-async function createTokenizer(id: number, assetUrls: Record<string, string>) {
+async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
   const gz = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer][0], "CLIP tokenizer vocabulary", id);
   const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
   const text = await new Response(stream).text();
