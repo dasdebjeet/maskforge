@@ -61,9 +61,12 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [backend, setBackend] = useState<"webgpu" | "wasm" | null>(null);
   const [progress, setProgress] = useState(0);
   const [childPreparation, setChildPreparation] = useState<{ active: boolean; progress: number | null }>({ active: false, progress: null });
+  // The shared header bar tracks model weight/runtime initialization only.
+  // Image encoding and segmentation inference are reflected in Model Status,
+  // not in the model-download loader.
   const sharedPreparation = isSam3Selected || isBatchModelSelected
     ? childPreparation
-    : { active: phase === "loading" || phase === "encoding", progress: phase === "loading" ? progress : null };
+    : { active: phase === "loading", progress: phase === "loading" ? progress : null };
   const [status, setStatus] = useState("Open AI Assist to load " + activeModel.name + ".");
   const [error, setError] = useState("");
   const [points, setPoints] = useState<PromptPoint[]>([]);

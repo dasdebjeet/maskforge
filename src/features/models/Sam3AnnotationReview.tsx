@@ -48,9 +48,11 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const loadStartedAt = useRef<number | null>(null);
 
   useEffect(() => {
-    const active = phase === "loading" || phase === "encoding" || (phase === "ready" && !encoded);
-    onPreparationProgressChange?.({ active, progress: phase === "loading" ? progress : active && phase === "ready" ? 100 : null });
-  }, [phase, progress, encoded, onPreparationProgressChange]);
+    // Only model initialization/download owns the shared loader.
+    // Image encoding and prompt inference must not reactivate it.
+    const active = phase === "loading";
+    onPreparationProgressChange?.({ active, progress: active ? progress : null });
+  }, [phase, progress, onPreparationProgressChange]);
 
   useEffect(() => {
     if (!embedded || !open) { setCanvasHost(null); return; }
