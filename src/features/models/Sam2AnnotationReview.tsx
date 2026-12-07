@@ -265,10 +265,11 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
             <span className="sam2-toolkit-runtime-meta">Encoding {encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`} · Inference {inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`} · Score {score === null ? "—" : score.toFixed(3)}</span>
             {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
           </div>
+          <AiAssistDiagnostics />
         </div>
       )}
         {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" canvasRect={canvasRect} viewport={viewport} onPreparationProgressChange={setChildPreparation} /> : <>
-        <AiAssistDiagnostics />
+        {!embedded && <AiAssistDiagnostics />}
         <div className="sam2-toolkit-section sam2-prompt-section">
           <div className="sam2-section-heading">
             <span className="sam2-toolkit-kicker">PROMPT</span>
