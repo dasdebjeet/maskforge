@@ -4,37 +4,38 @@ type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<
 type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
 type Message = { id: number; type: "init" } | { id: number; type: "encode"; bitmap: ImageBitmap } | { id: number; type: "segment"; prompt: string; width: number; height: number } | { id: number; type: "dispose" };
 const RELEASE_TAG = "sam3-onnx-v0.7.0";
+const ASSET_BASE = "https://raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets";
 const ASSET_NAMES = {
   image: "sam3_image_encoder_fused_fp16.onnx",
   language: "sam3_language_encoder_fp16.onnx",
   decoder: "sam3_decoder_fp16.onnx",
   tokenizer: "bpe_simple_vocab_16e6.txt.gz",
 };
-let releaseAssetsPromise: Promise<Record<string, string>> | null = null;
+let releaseAssetsPromise: Promise<Record<string, string[]>> | null = null;
 
-/** Build asset URLs served by the configured CORS-enabled streaming proxy. */
-async function resolveReleaseAssets(): Promise<Record<string, string>> {
+/** Resolve the chunk list published on the dedicated, CORS-readable assets branch. */
+async function resolveReleaseAssets(): Promise<Record<string, string[]>> {
   if (!releaseAssetsPromise) {
     releaseAssetsPromise = (async () => {
-      const baseUrl = appConfig.sam3.assetBaseUrl;
-      if (!baseUrl) {
-        throw new Error("SAM 3 asset proxy is not configured. Set VITE_SAM3_ASSET_BASE_URL to the deployed MaskForge asset Worker URL ending in /sam3.");
-      }
-      const base = new URL(baseUrl);
-      if (base.protocol !== "https:" && base.hostname !== "localhost") {
-        throw new Error("SAM 3 asset proxy URL must use HTTPS.");
-      }
-      const resolved: Record<string, string> = {};
+      const response = await fetch(ASSET_BASE + "/manifest.json", { mode: "cors", cache: "no-cache" });
+      if (!response.ok) throw new Error("SAM 3 chunk manifest request failed (HTTP " + response.status + ").");
+      const manifest = await response.json() as { release?: string; assets?: Record<string, { parts?: string[]; bytes?: number }> };
+      if (manifest.release !== RELEASE_TAG || !manifest.assets) throw new Error("SAM 3 chunk manifest does not match the pinned release " + RELEASE_TAG + ".");
+      const resolved: Record<string, string[]> = {};
       for (const name of Object.values(ASSET_NAMES)) {
-        resolved[name] = base.toString().replace(/\/$/, "") + "/" + encodeURIComponent(name);
+        const parts = manifest.assets[name]?.parts;
+        if (!Array.isArray(parts) || !parts.length || parts.some(part => typeof part !== "string" || part.includes("/") || part.includes(".."))) {
+          throw new Error("SAM 3 chunk manifest is missing valid parts for " + name + ".");
+        }
+        resolved[name] = parts.map(part => ASSET_BASE + "/" + encodeURIComponent(part));
       }
       return resolved;
     })().catch(error => { releaseAssetsPromise = null; throw error; });
   }
   try { return await releaseAssetsPromise; }
-  catch (error) { throw new Error("Could not resolve SAM 3 assets from the MaskForge streaming asset proxy: " + (error instanceof Error ? error.message : String(error))); }
+  catch (error) { throw new Error("Could not resolve SAM 3 chunk assets: " + (error instanceof Error ? error.message : String(error))); }
 }
-const CACHE_NAME = "maskforge-sam3-models-v6";
+const CACHE_NAME = "maskforge-sam3-models-v7";
 const worker = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<Message>) => void) | null };
 let ort: Ort | null = null;
 let imageSession: Session | null = null;
@@ -111,26 +112,33 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   return bytes.buffer;
 
 }
-async function cachedObjectUrl(url: string, label: string, id: number): Promise<string> {
-  let cache: Cache | null = null;
-  try { cache = await caches.open(CACHE_NAME); } catch { log(id, "Persistent browser cache is unavailable; using the normal HTTP cache."); }
-  let response = cache ? await cache.match(url).catch(() => undefined) : undefined;
-  if (response) {
-    log(id, label + " loaded from browser model cache.");
-  } else {
-    progress(id, "Downloading " + label + " from the MaskForge asset proxy…");
-    try { response = await fetch(url, { mode: "cors", cache: "force-cache",  }); }
-    catch (error) { throw new Error(label + " could not be fetched from the MaskForge SAM 3 asset proxy URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
-    if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
-    if (cache) await cache.put(url, response.clone()).catch(() => log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."));
+async function cachedObjectUrl(urls: string[], label: string, id: number): Promise<string> {
+  const cache = await caches.open(CACHE_NAME).catch(() => null);
+  const blobs: BlobPart[] = [];
+  let received = 0;
+  for (let index = 0; index < urls.length; index++) {
+    const url = urls[index];
+    let response = cache ? await cache.match(url).catch(() => undefined) : undefined;
+    if (!response) {
+      progress(id, "Downloading " + label + " · part " + (index + 1) + "/" + urls.length + "…");
+      try { response = await fetch(url, { mode: "cors", cache: "force-cache" }); }
+      catch (error) { throw new Error(label + " part " + (index + 1) + " could not be fetched. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
+      if (!response.ok) throw new Error(label + " part " + (index + 1) + " download failed (HTTP " + response.status + ").");
+      if (cache) await cache.put(url, response.clone()).catch(() => log(id, label + " part could not be persisted because browser cache quota is limited."));
+    }
+    const part = await response.arrayBuffer();
+    if (!part.byteLength) throw new Error(label + " part " + (index + 1) + " is empty.");
+    blobs.push(part);
+    received += part.byteLength;
+    progress(id, "Downloading " + label + " · " + (received / 1048576).toFixed(0) + " MiB", Math.round((index + 1) / urls.length * 100));
   }
-  const blob = await response.blob();
-  if (!blob.size) throw new Error(label + " download returned an empty file. URL: " + url);
-  log(id, label + " ready (" + (blob.size / 1048576).toFixed(1) + " MiB).");
+  const blob = new Blob(blobs, { type: "application/octet-stream" });
+  if (!blob.size) throw new Error(label + " download returned an empty file.");
+  log(id, label + " ready (" + (blob.size / 1048576).toFixed(1) + " MiB across " + urls.length + " part(s)).");
   return URL.createObjectURL(blob);
 }
 async function createTokenizer(id: number, assetUrls: Record<string, string>) {
-  const gz = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer], "CLIP tokenizer vocabulary", id);
+  const gz = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer][0], "CLIP tokenizer vocabulary", id);
   const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
   const text = await new Response(stream).text();
   const lines = text.split("\n").slice(1, 49152 - 256 - 2 + 1);
@@ -189,7 +197,7 @@ async function initialize(id: number) {
   if (ort.env.webgpu) { ort.env.webgpu.adapter = adapter; ort.env.webgpu.powerPreference = "high-performance"; }
   log(id, "ONNX Runtime Web 1.31.1 loaded; high-performance WebGPU adapter selected.");
   const assetUrls = await resolveReleaseAssets();
-  log(id, "Resolved SAM 3 assets through the MaskForge streaming proxy for release " + RELEASE_TAG + ".");
+  log(id, "Resolved chunked SAM 3 assets from the MaskForge sam3-assets branch for release " + RELEASE_TAG + ".");
   tokenizer = await createTokenizer(id, assetUrls);
   const imageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.image], "SAM 3 FP16 fused image encoder", id);
   progress(id, "Creating SAM 3 image encoder session…");
