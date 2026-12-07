@@ -766,21 +766,41 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
   function pasteCopied(){const payload=readVectorClipboard(),bitmap=bitmapRef.current;if(!payload||!bitmapReady||!bitmap||saving)return;let nextValue=instances.reduce((max,item)=>Math.max(max,item.value),0)+1;const newInstances:AnnotationInstance[]=[];const now=Date.now();const copies=payload.annotations.map(annotation=>{const className=payload.classNames[annotation.classId]??"Foreground";const cls=classes.find(item=>item.id===annotation.classId)??classes.find(item=>item.name.toLocaleLowerCase()===className.toLocaleLowerCase())??activeClass;const instanceId=crypto.randomUUID();const scaled=fitClipboardVectorToImage(annotation,payload.sourceWidth,payload.sourceHeight,bitmap.width,bitmap.height);const copy:VectorAnnotation={...structuredClone(scaled),id:crypto.randomUUID(),classId:cls.id,classValue:cls.value,instanceId,createdAt:now,updatedAt:now};const value=nextValue++;newInstances.push({id:instanceId,value,classValue:cls.value,name:"Object "+value});return copy;});const bounds=copies.map(item=>getVectorBounds(item.geometry));const minX=Math.min(...bounds.map(item=>item.x)),minY=Math.min(...bounds.map(item=>item.y)),maxX=Math.max(...bounds.map(item=>item.x+item.width)),maxY=Math.max(...bounds.map(item=>item.y+item.height));const deltaX=Math.max(0,Math.min(Math.max(0,bitmap.width-(maxX-minX)),minX+12))-minX;const deltaY=Math.max(0,Math.min(Math.max(0,bitmap.height-(maxY-minY)),minY+12))-minY;const pasted=copies.map(item=>translateVectorAnnotation(item,{x:deltaX,y:deltaY}));setInstances(current=>[...current,...newInstances]);updateAnnotations([...annotationsRef.current,...pasted]);setSelectedIds(pasted.map(item=>item.id));setSelectedId(pasted[pasted.length-1]?.id??null);setSaveMessage(pasted.length+" VECTOR"+(pasted.length===1?"":"S")+" PASTED · UNSAVED");}
   function deleteSelected(){
     if(!selectedIds.length&&!selectedRasterMaskId)return;
-    const selectedMask=rasterMasksRef.current.find(mask=>mask.id===selectedRasterMaskId);
-    if(selectedMask){
+    const selectedVectorIds = new Set(selectedIds);
+    const selectedInstanceIds = new Set(
+      annotationsRef.current
+        .filter(annotation => selectedVectorIds.has(annotation.id) && annotation.instanceId)
+        .map(annotation => annotation.instanceId as string),
+    );
+    const masksToDelete = rasterMasksRef.current.filter(mask =>
+      mask.id === selectedRasterMaskId || selectedInstanceIds.has(mask.instanceId),
+    );
+
+    if(masksToDelete.length){
+      // AI-generated vectors are contours linked to a source raster mask.
+      // Remove both layers in one history entry so undo restores the full mask.
       pushRasterHistory();
-      const ids=new Set(selectedIds);
-      const nextAnnotations=annotationsRef.current.filter(item=>!ids.has(item.id)&&item.instanceId!==selectedMask.instanceId);
-      const nextMasks=rasterMasksRef.current.filter(mask=>mask.id!==selectedMask.id);
-      annotationsRef.current=nextAnnotations;setAnnotations(nextAnnotations);
-      rasterMasksRef.current=nextMasks;setRasterMasks(nextMasks);
-      setSelectedRasterMaskId(null);setSelectedIds([]);setSelectedId(null);setSaveMessage("UNSAVED CHANGES");
+      const maskIds = new Set(masksToDelete.map(mask => mask.id));
+      const maskInstanceIds = new Set(masksToDelete.map(mask => mask.instanceId));
+      const nextAnnotations = annotationsRef.current.filter(item =>
+        !selectedVectorIds.has(item.id) && !maskInstanceIds.has(item.instanceId ?? ""),
+      );
+      const nextMasks = rasterMasksRef.current.filter(mask => !maskIds.has(mask.id));
+      annotationsRef.current = nextAnnotations;
+      setAnnotations(nextAnnotations);
+      rasterMasksRef.current = nextMasks;
+      setRasterMasks(nextMasks);
+      setSelectedRasterMaskId(null);
+      setSelectedIds([]);
+      setSelectedId(null);
+      setSaveMessage("UNSAVED CHANGES");
       return;
     }
+
     if(!selectedIds.length)return;
-    const ids=new Set(selectedIds);
-    updateAnnotations(annotationsRef.current.filter(a=>!ids.has(a.id)));
-    setSelectedId(null);setSelectedIds([]);
+    updateAnnotations(annotationsRef.current.filter(annotation => !selectedVectorIds.has(annotation.id)));
+    setSelectedId(null);
+    setSelectedIds([]);
   }
   function clearAll(){if(!annotationsRef.current.length&&!rasterMasksRef.current.length)return;pushRasterHistory();updateAnnotations([],false);commitRasterMasks([],false);setSelectedRasterMaskId(null);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
   function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
