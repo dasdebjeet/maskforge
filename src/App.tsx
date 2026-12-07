@@ -19,6 +19,35 @@ const QUICK_DATASET_ID = "maskforge-quick-images";
 const GLOBAL_LIBRARY_PROJECT_ID = "maskforge-global-library";
 const GLOBAL_LIBRARY_DATASET_ID = "maskforge-library-inbox";
 
+const ANNOTATION_IMAGE_PARAM = "image";
+const ANNOTATION_PROJECT_PARAM = "project";
+const ANNOTATION_DATASET_PARAM = "dataset";
+
+function readAnnotationRoute() {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    imageId: params.get(ANNOTATION_IMAGE_PARAM) ?? "",
+    projectId: params.get(ANNOTATION_PROJECT_PARAM) ?? "",
+    datasetId: params.get(ANNOTATION_DATASET_PARAM) ?? "",
+  };
+}
+
+function writeAnnotationRoute(image: ImportedImage | null, context?: { projectId?: string; datasetId?: string }, replace = false) {
+  const url = new URL(window.location.href);
+  if (image) {
+    url.searchParams.set(ANNOTATION_IMAGE_PARAM, image.id);
+    if (context?.projectId) url.searchParams.set(ANNOTATION_PROJECT_PARAM, context.projectId);
+    if (context?.datasetId) url.searchParams.set(ANNOTATION_DATASET_PARAM, context.datasetId);
+  } else {
+    url.searchParams.delete(ANNOTATION_IMAGE_PARAM);
+    url.searchParams.delete(ANNOTATION_PROJECT_PARAM);
+    url.searchParams.delete(ANNOTATION_DATASET_PARAM);
+  }
+  const nextUrl = url.pathname + url.search + url.hash;
+  if (replace) window.history.replaceState({ maskforgeAnnotation: Boolean(image) }, "", nextUrl);
+  else window.history.pushState({ maskforgeAnnotation: Boolean(image) }, "", nextUrl);
+}
+
 function isStandaloneAnnotateRoute() {
   const pathname = window.location.pathname.split("/").filter(Boolean).join("/");
   return pathname.split("/").pop() === "annotate";
@@ -55,7 +84,7 @@ function DashboardApp() {
   const [images, setImages] = useState<ImportedImage[]>([]);
   const [projectDatasetLinks, setProjectDatasetLinks] = useState<ProjectDatasetLink[]>([]);
   const [activeImage, setActiveImage] = useState<ImportedImage | null>(null);
-  const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [selectedProjectId, setSelectedProjectId] = useState(() => readAnnotationRoute().projectId);
   const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
   const [isImporting, setIsImporting] = useState(false);
   const [storageUsage, setStorageUsage] = useState(0);
@@ -104,6 +133,35 @@ function DashboardApp() {
     // Initial database hydration only; mutations call refreshWorkspace explicitly.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    const syncRoute = () => {
+      const route = readAnnotationRoute();
+      if (route.projectId) setSelectedProjectId(route.projectId);
+      if (!route.imageId) {
+        setActiveImage(null);
+        return;
+      }
+      const image = images.find(item => item.id === route.imageId);
+      if (!image) return;
+      const projectId = route.projectId || selectedProjectId || image.projectId;
+      const linkedDatasetIds = projectDatasetLinks.filter(link => link.projectId === projectId).map(link => link.datasetId);
+      const datasetId = route.datasetId || (image.datasetIds ?? [image.datasetId]).find(id => linkedDatasetIds.includes(id)) || image.datasetId;
+      setActiveImage({ ...image, projectId, datasetId });
+    };
+    window.addEventListener("popstate", syncRoute);
+    return () => window.removeEventListener("popstate", syncRoute);
+  }, [images, projectDatasetLinks, selectedProjectId]);
+  useEffect(() => {
+    const route = readAnnotationRoute();
+    if (!route.imageId || !images.length) return;
+    const image = images.find(item => item.id === route.imageId);
+    if (!image) return;
+    const projectId = route.projectId || selectedProjectId || image.projectId;
+    const linkedDatasetIds = projectDatasetLinks.filter(link => link.projectId === projectId).map(link => link.datasetId);
+    const datasetId = route.datasetId || (image.datasetIds ?? [image.datasetId]).find(id => linkedDatasetIds.includes(id)) || image.datasetId;
+    if (projectId) setSelectedProjectId(projectId);
+    setActiveImage({ ...image, projectId, datasetId });
+  }, [images, projectDatasetLinks, selectedProjectId]);
   useEffect(() => () => images.forEach((image) => URL.revokeObjectURL(image.thumbnailUrl)), [images]);
   // Lock the document behind every accessible modal, including nested dialogs.
   useEffect(() => {
@@ -261,7 +319,7 @@ function DashboardApp() {
         <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="crumb-slash">/</span><strong>{activeNav}</strong></div><div className="topbar-actions"><div className="system-status"><span className="status-dot" /> Browser storage ready</div><button className="icon-button" aria-label="Search" onClick={() => document.getElementById("project-search")?.focus()}><Search size={17} /></button><button className="icon-button notification-button" aria-label="Notifications"><Bell size={17} /></button><div className="topbar-divider" /><button className="help-shortcut"><Command size={13} /> <span>K</span></button></div></header>
         <div className="content-wrap">
           {activeImage ? (
-            <AnnotationCanvas image={activeImage} images={selectedImages} onNavigate={setActiveImage} onClose={() => { setActiveImage(null); if (resumeGuidedAfterAnnotation) { setResumeGuidedAfterAnnotation(false); setGuidedOpen(true); } }} />
+            <AnnotationCanvas image={activeImage} images={selectedImages} onNavigate={(image) => { writeAnnotationRoute(image, { projectId: selectedProjectId, datasetId: image.datasetId }, true); setActiveImage(image); }} onClose={() => { writeAnnotationRoute(null, undefined, true); setActiveImage(null); if (resumeGuidedAfterAnnotation) { setResumeGuidedAfterAnnotation(false); setGuidedOpen(true); } }} />
           ) : activeNav === "Projects" ? (
             <ProjectManagement
               projects={projects}
@@ -284,7 +342,9 @@ function DashboardApp() {
               onOpenImage={(image) => {
                 const datasetId = (image.datasetIds ?? [image.datasetId]).find(id => selectedDatasetIds.includes(id));
                 if (!datasetId || !selectedProjectId) return;
-                setActiveImage({ ...image, projectId: selectedProjectId, datasetId });
+                const nextImage = { ...image, projectId: selectedProjectId, datasetId };
+                writeAnnotationRoute(nextImage, { projectId: selectedProjectId, datasetId });
+                setActiveImage(nextImage);
               }}
               onRefresh={refreshWorkspace}
               onNotice={setNotice}
@@ -296,7 +356,7 @@ function DashboardApp() {
               images={images}
               links={projectDatasetLinks}
               onRefresh={refreshWorkspace}
-              onOpenImage={(image, projectId) => { setSelectedProjectId(projectId); setActiveImage({ ...image, projectId }); }}
+              onOpenImage={(image, projectId) => { const nextImage = { ...image, projectId }; setSelectedProjectId(projectId); writeAnnotationRoute(nextImage, { projectId, datasetId: nextImage.datasetId }); setActiveImage(nextImage); }}
               onNotice={setNotice}
             />
           ) : activeNav === "Experiments" ? (
@@ -334,7 +394,7 @@ function DashboardApp() {
         onClose={() => setGuidedOpen(false)}
         onRefresh={refreshWorkspace}
         onNavigate={(page) => { setSelectedProjectId(guidedProjectId); setActiveNav(page); }}
-        onOpenImage={(image) => { setResumeGuidedAfterAnnotation(true); setGuidedOpen(false); setActiveImage(image); }}
+        onOpenImage={(image) => { setResumeGuidedAfterAnnotation(true); setGuidedOpen(false); writeAnnotationRoute(image, { projectId: image.projectId, datasetId: image.datasetId }); setActiveImage(image); }}
         onNotice={setNotice}
       />}
       {showCreate && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}><div className="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title"><div className="modal-top"><span className="section-kicker">NEW WORKSPACE / 01</span><button className="icon-button" onClick={() => setShowCreate(false)} aria-label="Close"><X size={17} /></button></div><div className="modal-symbol"><Plus size={22} /></div><h2 id="create-title">Start with a<br /><em>blank canvas.</em></h2><p>Give this project a name. You can configure classes and annotation settings next.</p><label className="field-label" htmlFor="project-name">PROJECT NAME</label><input id="project-name" autoFocus value={projectName} onChange={(event) => setProjectName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void createProject(); }} placeholder="e.g. Aerial imagery v1" /><div className="modal-actions"><button className="cancel-button" onClick={() => setShowCreate(false)}>Cancel</button><button className="create-button" onClick={() => void createProject()} disabled={!projectName.trim()}>Create project <ArrowRight size={15} /></button></div></div></div>}
@@ -352,6 +412,26 @@ function StandaloneAnnotate() {
   const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const objectUrls = useRef<string[]>([]);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      const { imageId } = readAnnotationRoute();
+      if (!imageId) setActiveImage(null);
+      else {
+        const image = images.find(item => item.id === imageId);
+        if (image) setActiveImage(image);
+      }
+    };
+    window.addEventListener("popstate", syncRoute);
+    return () => window.removeEventListener("popstate", syncRoute);
+  }, [images]);
+
+  useEffect(() => {
+    const { imageId } = readAnnotationRoute();
+    if (!imageId) return;
+    const image = images.find(item => item.id === imageId);
+    if (image) setActiveImage(image);
+  }, [images]);
 
   useEffect(() => {
     let cancelled = false;
@@ -381,6 +461,9 @@ function StandaloneAnnotate() {
         }
         objectUrls.current.push(...urls);
         setImages(quickImages);
+        const requestedImageId = readAnnotationRoute().imageId;
+        const requestedImage = quickImages.find(item => item.id === requestedImageId);
+        if (requestedImage) setActiveImage(requestedImage);
         setDataset(quickDataset);
         setIsReady(true);
       } catch (error) {
@@ -433,7 +516,7 @@ function StandaloneAnnotate() {
 
   if (activeImage) {
     return <main className="standalone-annotate-editor">
-      <AnnotationCanvas image={activeImage} images={images} onNavigate={setActiveImage} onClose={() => setActiveImage(null)} backLabel="Back to images" />
+      <AnnotationCanvas image={activeImage} images={images} onNavigate={(image) => { writeAnnotationRoute(image, undefined, true); setActiveImage(image); }} onClose={() => { writeAnnotationRoute(null, undefined, true); setActiveImage(null); }} backLabel="Back to images" />
     </main>;
   }
 
@@ -461,7 +544,7 @@ function StandaloneAnnotate() {
       </section>
       {images.length > 0 && <section className="standalone-recent">
         <div className="section-heading"><div><span className="section-kicker">THIS BROWSER</span><h2>Recent images <span className="heading-count">{images.length.toString().padStart(2, "0")}</span></h2></div><button className="text-button" onClick={() => fileRef.current?.click()}><Plus size={14} /> Add images</button></div>
-        <div className="standalone-image-grid">{images.map((image) => <button className="standalone-image-card" key={image.id} onClick={() => setActiveImage(image)}>
+        <div className="standalone-image-grid">{images.map((image) => <button className="standalone-image-card" key={image.id} onClick={() => { writeAnnotationRoute(image); setActiveImage(image); }}>
           <img src={image.thumbnailUrl} alt="" /><span><strong>{image.name}</strong><small>{image.width} × {image.height} · {formatBytes(image.size)}</small></span><ArrowUpRight size={16} />
         </button>)}</div>
       </section>}
