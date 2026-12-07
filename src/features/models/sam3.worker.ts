@@ -118,8 +118,8 @@ async function cachedObjectUrl(url: string, label: string, id: number): Promise<
     log(id, label + " loaded from browser model cache.");
   } else {
     progress(id, "Downloading " + label + " from MaskForge GitHub Release…");
-    try { response = await fetch(url, { mode: "cors", cache: "force-cache", headers: { Accept: "application/octet-stream" } }); }
-    catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release asset API. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
+    try { response = await fetch(url, { mode: "cors", cache: "force-cache",  }); }
+    catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release download URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
     if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
     if (cache) await cache.put(url, response.clone()).catch(() => log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."));
   }
