@@ -16,6 +16,7 @@ type CanvasRect = { x: number; y: number; scale: number };
 type PromptHistoryHandlers = { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
 type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; onPromptHistoryHandlers?: (handlers: PromptHistoryHandlers | null) => void; onPromptPointAdded?: () => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
+type PromptSnapshot = { points: PromptPoint[]; box: PromptBox | null };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
 type Phase = "idle" | "loading" | "encoding" | "ready" | "decoding" | "error";
 
@@ -173,8 +174,8 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const [status, setStatus] = useState("Open AI Assist to load " + activeModel.name + ".");
   const [error, setError] = useState("");
   const [points, setPoints] = useState<PromptPoint[]>([]);
-  const promptUndoRef = useRef<PromptPoint[][]>([]);
-  const promptRedoRef = useRef<PromptPoint[][]>([]);
+  const promptUndoRef = useRef<PromptSnapshot[]>([]);
+  const promptRedoRef = useRef<PromptSnapshot[]>([]);
   const [box, setBox] = useState<PromptBox | null>(null);
   const [mode, setMode] = useState<"positive" | "negative" | "box">("positive");
   const [mask, setMask] = useState<Uint8Array | null>(null);
@@ -268,33 +269,47 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) { if (phase !== "ready" || !encoded || !size.width) return; if (mode === "box" && promptCapabilities.boundingBox) { dragStart.current = coordinates(event); event.currentTarget.setPointerCapture(event.pointerId); } }
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
     if (phase !== "ready" || !encoded || !size.width) return; const p = coordinates(event);
-    if (mode === "box" && promptCapabilities.boundingBox && dragStart.current) { const s = dragStart.current; dragStart.current = null; const b = { x1: Math.min(s.x, p.x), y1: Math.min(s.y, p.y), x2: Math.max(s.x, p.x), y2: Math.max(s.y, p.y) }; if (b.x2 - b.x1 > 4 && b.y2 - b.y1 > 4) decode(points, b); return; }
+    if (mode === "box" && promptCapabilities.boundingBox && dragStart.current) { const s = dragStart.current; dragStart.current = null; const b = { x1: Math.min(s.x, p.x), y1: Math.min(s.y, p.y), x2: Math.max(s.x, p.x), y2: Math.max(s.y, p.y) }; if (b.x2 - b.x1 > 4 && b.y2 - b.y1 > 4) { recordPromptChange(); decode(points, b); } return; }
     if (mode !== "box" && ((mode === "positive" && promptCapabilities.positivePoint) || (mode === "negative" && promptCapabilities.negativePoint))) addPoint({ ...p, label: mode === "negative" || event.button === 2 ? 0 : 1 });
   }
   function publishPromptHistory() {
     onPromptHistoryHandlers?.({ canUndo: promptUndoRef.current.length > 0, canRedo: promptRedoRef.current.length > 0, undo: undoPrompt, redo: redoPrompt });
   }
-  function addPoint(point: PromptPoint) {
-    promptUndoRef.current.push(points.map(item => ({ ...item })));
+  function recordPromptChange() {
+    promptUndoRef.current.push({ points: points.map(item => ({ ...item })), box: box ? { ...box } : null });
     promptRedoRef.current = [];
+    publishPromptHistory();
+  }
+  function addPoint(point: PromptPoint) {
+    recordPromptChange();
     onPromptPointAdded?.();
     decode([...points, point], box);
-    publishPromptHistory();
+  }
+  function removePoint(index: number) {
+    if (!points[index]) return;
+    recordPromptChange();
+    decode(points.filter((_, pointIndex) => pointIndex !== index), box);
+  }
+  function removeBox() {
+    if (!box) return;
+    recordPromptChange();
+    adapterRef.current?.resetMaskInput();
+    decode(points, null, false);
   }
   function undoPrompt() {
     const previous = promptUndoRef.current.pop();
     if (!previous) return;
-    promptRedoRef.current.push(points.map(item => ({ ...item })));
+    promptRedoRef.current.push({ points: points.map(item => ({ ...item })), box: box ? { ...box } : null });
     adapterRef.current?.resetMaskInput();
-    decode(previous, box, false);
+    decode(previous.points, previous.box, false);
     publishPromptHistory();
   }
   function redoPrompt() {
     const next = promptRedoRef.current.pop();
     if (!next) return;
-    promptUndoRef.current.push(points.map(item => ({ ...item })));
+    promptUndoRef.current.push({ points: points.map(item => ({ ...item })), box: box ? { ...box } : null });
     adapterRef.current?.resetMaskInput();
-    decode(next, box, false);
+    decode(next.points, next.box, false);
     publishPromptHistory();
   }
   useEffect(() => { publishPromptHistory(); }, [points, onPromptHistoryHandlers]);
@@ -451,6 +466,20 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
           <div className={`sam2-prompt-guidance sam2-prompt-guidance-${mode}`} role="status">
             {mode === "positive" ? "Click the object to add a positive point and include that region in the mask." : mode === "negative" ? "Click an unwanted region to add a negative point and exclude it from the mask." : "Drag a rectangle around the object or region you want to segment."}
           </div>
+          {(points.length > 0 || box) && <div className="sam21-prompt-history" aria-label="Current prompts">
+            <div className="sam21-prompt-history-heading"><span>ACTIVE PROMPTS</span><span>{points.length + (box ? 1 : 0)} TOTAL</span></div>
+            <div className="sam21-prompt-history-list">
+              {points.map((point, index) => <div className={`sam21-prompt-chip ${point.label ? "is-positive" : "is-negative"}`} key={`point-${index}`}>
+                <span className="sam21-prompt-chip-marker">{point.label ? "+" : "−"}</span>
+                <span>{point.label ? "Positive" : "Negative"} point {index + 1}</span>
+                <button type="button" onClick={() => removePoint(index)} disabled={phase === "decoding"} aria-label={`Remove ${point.label ? "positive" : "negative"} point ${index + 1}`} title="Remove prompt"><X size={11} /></button>
+              </div>)}
+              {box && <div className="sam21-prompt-chip is-box">
+                <Scan size={12} /><span>Bounding box</span>
+                <button type="button" onClick={removeBox} disabled={phase === "decoding"} aria-label="Remove bounding box prompt" title="Remove prompt"><X size={11} /></button>
+              </div>}
+            </div>
+          </div>}
         </div>
         {maskCandidates.length > 1 && <section className="sam21-candidate-comparison" aria-label="SAM 2.1 mask candidates"><div className="sam21-candidate-heading"><strong>MASK CANDIDATES</strong><span>{maskCandidates.length} OPTIONS · SELECT TO PREVIEW</span></div><div className="sam21-candidate-list">{maskCandidates.map(candidate => <button type="button" key={candidate.candidateIndex} className={`sam21-candidate-option ${selectedCandidateIndex === candidate.candidateIndex ? "is-selected" : ""}`} aria-pressed={selectedCandidateIndex === candidate.candidateIndex} onClick={() => { adapterRef.current?.selectCandidate(candidate.candidateIndex); setSelectedCandidateIndex(candidate.candidateIndex); setMask(candidate.mask); setScore(candidate.score); setStatus(`Candidate ${candidate.candidateIndex + 1} selected. Add another prompt to refine from this candidate, or accept it.`); }}><span className="sam21-candidate-option-title">Candidate {candidate.candidateIndex + 1}</span><span className="sam21-candidate-option-score">IoU {candidate.score.toFixed(3)}</span><span className="sam21-candidate-option-area">{candidate.nonZeroPixels.toLocaleString()} px</span></button>)}</div></section>}
         <div className="sam2-toolkit-actions sam2-direct-review-actions">
