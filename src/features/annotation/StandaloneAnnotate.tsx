@@ -87,6 +87,7 @@ export function StandaloneAnnotate() {
   const [statuses, setStatuses] = useState<Record<string, ImageStatus>>({});
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortMode>("recent");
+  const [sortOpen, setSortOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -96,6 +97,7 @@ export function StandaloneAnnotate() {
   const [notice, setNotice] = useState("");
   const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const sortMenuRef = useRef<HTMLDivElement>(null);
   const dragDepth = useRef(0);
 
   const refreshImages = useCallback(async () => {
@@ -141,6 +143,22 @@ export function StandaloneAnnotate() {
   }, [refreshImages]);
 
   useEffect(() => () => images.forEach(image => URL.revokeObjectURL(image.thumbnailUrl)), [images]);
+
+  useEffect(() => {
+    if (!sortOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (event.target instanceof Node && !sortMenuRef.current?.contains(event.target)) setSortOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSortOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [sortOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -301,7 +319,19 @@ export function StandaloneAnnotate() {
           <div className="standalone-library-title"><div><span className="section-kicker">THIS BROWSER</span><h2>Your images <span className="heading-count">{images.length}</span></h2></div></div>
           <div className="standalone-library-controls">
             <label className="standalone-library-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search filenames…" aria-label="Search images"/></label>
-            <label className="standalone-library-sort"><span>Sort</span><select value={sort} onChange={event => setSort(event.target.value as SortMode)} aria-label="Sort images"><option value="recent">Recently added</option><option value="oldest">Oldest first</option><option value="name">Name A–Z</option><option value="largest">Largest files</option></select><ChevronDown size={13}/></label>
+            <div className={`standalone-library-sort${sortOpen ? " is-open" : ""}`} ref={sortMenuRef}>
+              <span className="standalone-library-sort-label">Sort</span>
+              <button className="standalone-library-sort-trigger" type="button" aria-label="Sort images" aria-haspopup="listbox" aria-expanded={sortOpen} onClick={() => setSortOpen(open => !open)}>
+                <span>{({ recent: "Recently added", oldest: "Oldest first", name: "Name A–Z", largest: "Largest files" })[sort]}</span><ChevronDown size={13}/>
+              </button>
+              {sortOpen && <div className="standalone-library-sort-menu" role="listbox" aria-label="Sort images">
+                {([{ value: "recent", label: "Recently added" }, { value: "oldest", label: "Oldest first" }, { value: "name", label: "Name A–Z" }, { value: "largest", label: "Largest files" }] as const).map(option => (
+                  <button key={option.value} type="button" role="option" aria-selected={sort === option.value} className={`standalone-library-sort-option${sort === option.value ? " is-selected" : ""}`} onClick={() => { setSort(option.value); setSortOpen(false); }}>
+                    <span>{option.label}</span>{sort === option.value && <Check size={13}/>}
+                  </button>
+                ))}
+              </div>}
+            </div>
           </div>
         </div>
 
