@@ -1672,3 +1672,220 @@
 .ai-floating-toolkit .sam2-model-status .ai-diagnostic-entry small {
   font-size:8px;
 }
+
+
+/* SAM 2.1 — refined model status and prompt workspace */
+.ai-floating-toolkit > .sam2-model-status {
+  gap: 9px;
+}
+.sam2-model-status > .sam2-section-heading {
+  align-items: center;
+  min-height: 20px;
+}
+.sam2-model-status .sam2-section-meta {
+  padding: 4px 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  background: #20242a;
+  font-size: 8px;
+  letter-spacing: .45px;
+}
+.sam2-status-card {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid #343a42;
+  border-radius: 6px;
+  background: linear-gradient(110deg, #22262c 0%, #1d2127 72%);
+  color: #d5d1c9;
+}
+.sam2-status-indicator {
+  width: 7px;
+  height: 7px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: #858b94;
+  box-shadow: 0 0 0 3px #858b9418;
+}
+.sam2-status-card.sam2-phase-ready .sam2-status-indicator {
+  background: #8fc69b;
+  box-shadow: 0 0 0 3px #8fc69b1b;
+}
+.sam2-status-card.sam2-phase-loading .sam2-status-indicator,
+.sam2-status-card.sam2-phase-encoding .sam2-status-indicator,
+.sam2-status-card.sam2-phase-decoding .sam2-status-indicator {
+  background: var(--orange);
+  box-shadow: 0 0 0 3px #ff70481c;
+}
+.sam2-status-card.sam2-phase-error {
+  border-color: #68413d;
+  background: #282120;
+}
+.sam2-status-card.sam2-phase-error .sam2-status-indicator {
+  background: #df887d;
+  box-shadow: 0 0 0 3px #df887d1c;
+}
+.sam2-status-content {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.sam2-status-message {
+  color: #dedad2;
+  font-size: 10px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.sam2-status-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.sam2-status-metrics > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  padding: 6px 7px;
+  border: 1px solid #343941;
+  border-radius: 4px;
+  background: #191d22;
+}
+.sam2-status-metrics small {
+  color: #858b94;
+  font: 7px var(--mono);
+  letter-spacing: .55px;
+}
+.sam2-status-metrics strong {
+  min-width: 0;
+  color: #d4cfc5;
+  font: 9px var(--mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sam2-status-content > button {
+  justify-self: start;
+  min-height: 27px;
+  padding: 5px 9px;
+  border: 1px solid #725344;
+  border-radius: 4px;
+  color: #f0c2ad;
+  background: #30241f;
+  font-size: 9px;
+  font-weight: 600;
+}
+.ai-floating-toolkit > .sam2-prompt-section {
+  gap: 12px;
+  padding: 12px;
+  border-color: #343a42;
+  background: #1c2026;
+}
+.sam2-prompt-heading {
+  align-items: center;
+}
+.sam2-prompt-heading-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.sam2-prompt-subtitle {
+  color: #858b94;
+  font-size: 9px;
+  line-height: 1.35;
+}
+.sam2-prompt-heading-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+}
+.sam2-prompt-heading-actions .sam2-section-meta {
+  font-size: 8px;
+}
+.sam2-prompt-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 25px;
+  padding: 4px 7px;
+  border: 1px solid #3a4048;
+  border-radius: 4px;
+  color: #aaa69e;
+  background: #22262c;
+  font-size: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.sam2-prompt-clear svg { color: #c18b70; }
+.sam2-prompt-clear:hover:not(:disabled) {
+  border-color: #705342;
+  color: #e4ded4;
+  background: #292724;
+}
+.sam2-prompt-clear:disabled {
+  opacity: .38;
+  cursor: not-allowed;
+}
+.sam2-prompt-section .sam2-prompt-modes {
+  gap: 7px;
+}
+.sam2-prompt-section .sam2-prompt-modes button.sam2-prompt-control {
+  min-height: 43px;
+  padding: 8px 6px;
+  border-color: #383e46;
+  border-radius: 5px;
+  background: #23272e;
+  font-size: 9px;
+}
+.sam2-prompt-section .sam2-prompt-modes button.sam2-prompt-control.active {
+  border-color: var(--orange);
+  background: #35251f;
+  color: #f0e9df;
+  box-shadow: inset 0 0 0 1px #ff70481c;
+}
+.sam2-prompt-section .sam2-prompt-modes button.sam2-prompt-control:focus-visible,
+.sam2-prompt-clear:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+.sam2-prompt-section .sam2-prompt-guidance {
+  min-height: 34px;
+  padding: 8px 10px;
+  border: 1px solid #343a42;
+  border-radius: 4px;
+  background: #20242a;
+  color: #b9b6ae;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.sam2-prompt-section .sam2-prompt-guidance-positive {
+  border-left: 2px solid #8fc69b;
+}
+.sam2-prompt-section .sam2-prompt-guidance-negative {
+  border-left: 2px solid #d58d82;
+}
+.sam2-prompt-section .sam2-prompt-guidance-box {
+  border-left: 2px solid var(--orange);
+}
+@media(max-width: 420px) {
+  .sam2-status-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sam2-prompt-heading {
+    align-items: flex-start;
+  }
+  .sam2-prompt-heading-actions {
+    flex-wrap: wrap;
+  }
+  .sam2-prompt-section .sam2-prompt-modes {
+    grid-template-columns: 1fr;
+  }
+  .sam2-prompt-section .sam2-prompt-modes button.sam2-prompt-control {
+    justify-content: flex-start;
+    min-height: 37px;
+    padding-inline: 10px;
+  }
+}
