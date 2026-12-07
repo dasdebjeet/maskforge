@@ -109,7 +109,7 @@ async function loadPagesAsset(
 ): Promise<ArrayBuffer> {
   const basePath = model.delivery?.basePath ?? `models/${modelId}`;
   const appBase = import.meta.env.BASE_URL.replace(/dev\/$/, "");
-  const url = new URL(`${basePath.replace(/^\/+|\/+$/g, "")}/${assetName}`, new URL(appBase, window.location.origin)).toString();
+  const url = new URL(`${basePath.replace(/^\/+|\/+$/g, "")}/${assetName}`, new URL(appBase, globalThis.location.origin)).toString();
   const cache = model.delivery?.cache === "persistent" ? await openPersistentCache(callbacks) : null;
   const { response, cached, persist } = await getCachedOrFetch(url, model.version, cache, callbacks, assetName);
   if (cached) callbacks.onProgress?.(100);

@@ -53,7 +53,7 @@ let manifestPromise: Promise<ModelManifest> | null = null;
 export function getModelManifest(): Promise<ModelManifest> {
   if (!manifestPromise) {
     const base = import.meta.env.BASE_URL.replace(/dev\/$/, "");
-    const url = new URL(appConfig.modelManifestUrl.replace(/^\//, ""), new URL(base, window.location.origin)).toString();
+    const url = new URL(appConfig.modelManifestUrl.replace(/^\//, ""), new URL(base, globalThis.location.origin)).toString();
     manifestPromise = fetch(url, { cache: appConfig.modelCache })
       .then(async response => {
         if (!response.ok) throw new Error(`Model manifest request failed (HTTP ${response.status}).`);
