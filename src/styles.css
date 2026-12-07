@@ -5933,3 +5933,9 @@ body {
 @media(max-width:380px) {
   .sam2-yolo-class-list { grid-template-columns:1fr; max-height:170px; }
 }
+
+/* Ensure the image counter uses the requested muted color across all of its text. */
+.annotation-studio .studio-image-position,
+.annotation-studio .studio-image-position > span {
+  color: #858b94;
+}
