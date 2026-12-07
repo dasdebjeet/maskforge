@@ -224,21 +224,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
       </div>
       {embedded && <div className="ai-toolkit-scroll">
-
-          {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"} style={{ width: "100%", margin: 0, padding: 0 }}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
-      {embedded && !isSam3Selected && !isBatchModelSelected && (
-        <div className="sam2-model-status">        <div className="sam2-model-status">
-          <div className="sam2-section-heading">
-            <span className="sam2-toolkit-kicker">MODEL STATUS</span>
-            <span className={`sam2-section-meta sam2-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
-          </div>
-          <div className="sam2-toolkit-runtime" role="status">
-            <span>{status}</span>
-            <span className="sam2-toolkit-runtime-meta">Encoding {encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`} · Inference {inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`} · Score {score === null ? "—" : score.toFixed(3)}</span>
-            {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
-          </div>
-        </div>
-      )}
+      {(phase === "loading" || phase === "encoding") && <div className="sam2-toolkit-progress" role="progressbar" aria-label={phase === "loading" ? "Loading AI model" : "Preparing image"} style={{ width: "100%", margin: 0, padding: 0 }}><span style={{ width: phase === "loading" ? progress + "%" : "65%" }} /></div>}
       {embedded && <div className="sam2-model-picker" aria-label="AI Assist model selection">
         <div className="sam2-section-heading">
           <span className="sam2-toolkit-kicker">SEGMENTATION MODEL</span>
@@ -263,6 +249,19 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
         />
         <p className="sam2-model-availability">{isSam3Selected ? "SAM 3 open-vocabulary text-prompt instance segmentation. Runs in the browser with WebGPU; large model files are cached when browser storage permits, and model sessions are reused while this page remains open." : isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
       </div>}
+      {embedded && !isSam3Selected && !isBatchModelSelected && (
+        <div className="sam2-model-status">
+          <div className="sam2-section-heading">
+            <span className="sam2-toolkit-kicker">MODEL STATUS</span>
+            <span className={`sam2-section-meta sam2-phase-${phase}`}>{phase === "loading" ? "LOADING" : phase === "encoding" ? "PREPARING" : phase === "decoding" ? "RUNNING" : phase === "error" ? "ERROR" : phase === "ready" ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
+          </div>
+          <div className="sam2-toolkit-runtime" role="status">
+            <span>{status}</span>
+            <span className="sam2-toolkit-runtime-meta">Encoding {encodingMs === null ? "—" : `${encodingMs.toFixed(0)} ms`} · Inference {inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`} · Score {score === null ? "—" : score.toFixed(3)}</span>
+            {phase === "error" && <button type="button" onClick={loadModel}>Retry model setup</button>}
+          </div>
+        </div>
+      )}
         {isSam3Selected ? <Sam3AnnotationReview key="sam3" image={image} projectId={projectId} onAccept={onAccept} classColor={classColor} open={open} embedded canvasRect={canvasRect} viewport={viewport} /> : isYoloSelected ? <YoloAnnotationReview key="yolo26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded canvasRect={canvasRect} viewport={viewport} /> : isYolo11Selected ? <YoloAnnotationReview key="yolo11n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yolo11n-seg" canvasRect={canvasRect} viewport={viewport} /> : isYoloESelected ? <YoloAnnotationReview key="yoloe-26n-seg" image={image} projectId={projectId} onAccept={onAccept} open embedded modelId="yoloe-26n-seg" canvasRect={canvasRect} viewport={viewport} /> : <>
         <AiAssistDiagnostics />
         <div className="sam2-toolkit-section sam2-prompt-section">
