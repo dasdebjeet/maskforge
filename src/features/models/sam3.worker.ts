@@ -3,12 +3,37 @@ type Tensor = { data: Float32Array | Uint8Array | BigInt64Array; dims: number[] 
 type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<string, Tensor>, fetches?: string[]): Promise<Record<string, Tensor>>; release(): Promise<void> };
 type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
 type Message = { id: number; type: "init" } | { id: number; type: "encode"; bitmap: ImageBitmap } | { id: number; type: "segment"; prompt: string; width: number; height: number } | { id: number; type: "dispose" };
-const BASE = "https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0/resolve/main/";
-const IMAGE_URL = BASE + "sam3_image_encoder_fused_fp16.onnx";
-const LANGUAGE_URL = BASE + "sam3_language_encoder_fp16.onnx";
-const DECODER_URL = BASE + "sam3_decoder_fp16.onnx";
-const BPE_URL = "https://raw.githubusercontent.com/wkentaro/osam/4d66acdec4bb4d8a94ee56005c4c4f1c96bc0f48/osam/_models/_clip/bpe_simple_vocab_16e6.txt.gz";
-const CACHE_NAME = "maskforge-sam3-models-v3";
+const RELEASE_TAG = "sam3-onnx-v0.7.0";
+const RELEASE_API = "https://api.github.com/repos/dasdebjeet/maskforge/releases/tags/" + RELEASE_TAG;
+const RELEASE_ASSET_API = "https://api.github.com/repos/dasdebjeet/maskforge/releases/assets/";
+const ASSET_NAMES = {
+  image: "sam3_image_encoder_fused_fp16.onnx",
+  language: "sam3_language_encoder_fp16.onnx",
+  decoder: "sam3_decoder_fp16.onnx",
+  tokenizer: "bpe_simple_vocab_16e6.txt.gz",
+};
+let releaseAssetsPromise: Promise<Record<string, string>> | null = null;
+async function resolveReleaseAssets(): Promise<Record<string, string>> {
+  if (!releaseAssetsPromise) {
+    releaseAssetsPromise = (async () => {
+      const response = await fetch(RELEASE_API, { headers: { Accept: "application/vnd.github+json" }, mode: "cors", cache: "no-cache" });
+      if (!response.ok) throw new Error("SAM 3 GitHub Release metadata request failed (HTTP " + response.status + "). URL: " + RELEASE_API);
+      const release = await response.json() as { assets?: Array<{ name: string; id: number; size: number; state?: string }> };
+      const assets = release.assets ?? [];
+      const resolved: Record<string, string> = {};
+      for (const name of Object.values(ASSET_NAMES)) {
+        const asset = assets.find(item => item.name === name && item.state !== "starter");
+        if (!asset) throw new Error("SAM 3 GitHub Release " + RELEASE_TAG + " is missing asset: " + name);
+        if (!Number.isFinite(asset.size) || asset.size <= 0) throw new Error("SAM 3 GitHub Release asset has an invalid size: " + name);
+        resolved[name] = RELEASE_ASSET_API + asset.id;
+      }
+      return resolved;
+    })().catch(error => { releaseAssetsPromise = null; throw error; });
+  }
+  try { return await releaseAssetsPromise; }
+  catch (error) { throw new Error("Could not resolve SAM 3 assets from MaskForge GitHub Release: " + (error instanceof Error ? error.message : String(error))); }
+}
+const CACHE_NAME = "maskforge-sam3-models-v4";
 const worker = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<Message>) => void) | null };
 let ort: Ort | null = null;
 let imageSession: Session | null = null;
@@ -50,8 +75,10 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   const cached = cache ? await cache.match(url).catch(() => undefined) : undefined;
   if (cached) { log(id, label + " loaded from browser model cache."); return cached.arrayBuffer(); }
   progress(id, "Downloading " + label + "…");
-  const response = await fetch(url, { mode: "cors", cache: "force-cache" });
-  if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + ").");
+  let response: Response;
+  try { response = await fetch(url, { mode: "cors", cache: "force-cache", headers: { Accept: "application/octet-stream" } }); }
+  catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release asset API. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
+  if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
   const total = Number(response.headers.get("content-length")) || 0;
   // Cache the response stream in parallel instead of copying the 771 MiB model
   // buffer a second time just to persist it.
@@ -83,8 +110,26 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   return bytes.buffer;
 
 }
-async function createTokenizer(id: number) {
-  const gz = await cachedBytes(BPE_URL, "CLIP tokenizer vocabulary", id);
+async function cachedObjectUrl(url: string, label: string, id: number): Promise<string> {
+  let cache: Cache | null = null;
+  try { cache = await caches.open(CACHE_NAME); } catch { log(id, "Persistent browser cache is unavailable; using the normal HTTP cache."); }
+  let response = cache ? await cache.match(url).catch(() => undefined) : undefined;
+  if (response) {
+    log(id, label + " loaded from browser model cache.");
+  } else {
+    progress(id, "Downloading " + label + " from MaskForge GitHub Release…");
+    try { response = await fetch(url, { mode: "cors", cache: "force-cache", headers: { Accept: "application/octet-stream" } }); }
+    catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release asset API. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
+    if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
+    if (cache) await cache.put(url, response.clone()).catch(() => log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."));
+  }
+  const blob = await response.blob();
+  if (!blob.size) throw new Error(label + " download returned an empty file. URL: " + url);
+  log(id, label + " ready (" + (blob.size / 1048576).toFixed(1) + " MiB).");
+  return URL.createObjectURL(blob);
+}
+async function createTokenizer(id: number, assetUrls: Record<string, string>) {
+  const gz = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer], "CLIP tokenizer vocabulary", id);
   const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
   const text = await new Response(stream).text();
   const lines = text.split("\n").slice(1, 49152 - 256 - 2 + 1);
@@ -142,17 +187,23 @@ async function initialize(id: number) {
   if (!adapter) throw new Error("No WebGPU adapter is available.");
   if (ort.env.webgpu) { ort.env.webgpu.adapter = adapter; ort.env.webgpu.powerPreference = "high-performance"; }
   log(id, "ONNX Runtime Web 1.31.1 loaded; high-performance WebGPU adapter selected.");
-  tokenizer = await createTokenizer(id);
+  const assetUrls = await resolveReleaseAssets();
+  log(id, "Resolved all SAM 3 assets from MaskForge GitHub Release " + RELEASE_TAG + ".");
+  tokenizer = await createTokenizer(id, assetUrls);
+  const imageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.image], "SAM 3 FP16 fused image encoder", id);
   progress(id, "Creating SAM 3 image encoder session…");
-  imageSession = await ort.InferenceSession.create(IMAGE_URL, { executionProviders: ["webgpu"], graphOptimizationLevel: "disabled", logSeverityLevel: 3 });
+  try { imageSession = await ort.InferenceSession.create(imageUrl, { executionProviders: ["webgpu"], graphOptimizationLevel: "disabled", logSeverityLevel: 3 }); }
+  finally { URL.revokeObjectURL(imageUrl); }
   log(id, "SAM 3 fused FP16 image encoder session ready.");
-  const languageBytes = await cachedBytes(LANGUAGE_URL, "SAM 3 FP16 language encoder", id);
+  const languageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.language], "SAM 3 FP16 language encoder", id);
   progress(id, "Creating language encoder session…");
-  languageSession = await ort.InferenceSession.create(languageBytes, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 });
+  try { languageSession = await ort.InferenceSession.create(languageUrl, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 }); }
+  finally { URL.revokeObjectURL(languageUrl); }
   log(id, "SAM 3 language encoder session ready.");
-  const decoderBytes = await cachedBytes(DECODER_URL, "SAM 3 FP16 decoder", id);
+  const decoderUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.decoder], "SAM 3 FP16 decoder", id);
   progress(id, "Creating mask decoder session…");
-  decoderSession = await ort.InferenceSession.create(decoderBytes, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 });
+  try { decoderSession = await ort.InferenceSession.create(decoderUrl, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 }); }
+  finally { URL.revokeObjectURL(decoderUrl); }
   log(id, "SAM 3 decoder session ready.");
   reply(id, "ready", { backend: "webgpu", cached: false });
 }
