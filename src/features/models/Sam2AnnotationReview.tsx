@@ -519,7 +519,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, replaceMaskId
         <CustomDropdown className="ai-model-dropdown" ariaLabel="Segmentation model" value={selectedModelId}
           options={[
             ...registeredInteractiveModels.map(model => ({ value: model.descriptor.id, label: "SAM 2.1 Tiny · Point/Box · 76 MB WebGPU / 151.5 MB WASM" })),
-            { value: "sam3", label: "SAM 3 · Text · ≈1.81 GB" },
+            { value: "sam3", label: "SAM 3 · Text · 1.81 GB (requires 5–6 GB VRAM)" },
             { value: "yolo-seg", label: "YOLO26n-seg · 11.2 MB" },
             { value: "yoloe-26n-seg", label: "YOLOE-26n-seg · Text · 11.2 MB" },
             { value: "yolo11n-seg", label: "YOLO11n-seg · 12.2 MB" },
