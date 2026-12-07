@@ -316,10 +316,10 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     <div className="ai-model-status">
       <div className="sam2-section-heading">
         <span className="sam2-toolkit-kicker">MODEL STATUS</span>
-        <span className={`ai-model-status-indicator ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`} aria-hidden="true" />
-        <span className={`sam2-section-meta ${error ? "sam2-phase-error" : modelReady ? "sam2-phase-ready" : running ? "sam2-phase-decoding" : "sam2-phase-idle"}`}>{error ? "ERROR" : running ? "RUNNING" : modelReady ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
+        <span className={`ai-model-status-indicator ${error ? "ai-model-phase-error" : modelReady ? "ai-model-phase-ready" : running ? "ai-model-phase-decoding" : "ai-model-phase-idle"}`} aria-hidden="true" />
+        <span className={`sam2-section-meta ${error ? "ai-model-phase-error" : modelReady ? "ai-model-phase-ready" : running ? "ai-model-phase-decoding" : "ai-model-phase-idle"}`}>{error ? "ERROR" : running ? "RUNNING" : modelReady ? "READY" : "IDLE"}{backend ? ` · ${backend.toUpperCase()}` : ""}</span>
       </div>
-      <div className={`ai-model-status-card ${error ? "sam2-phase-error" : running ? "sam2-phase-decoding" : modelReady ? "sam2-phase-ready" : "sam2-phase-idle"}`} role="status">
+      <div className={`ai-model-status-card ${error ? "ai-model-phase-error" : running ? "ai-model-phase-decoding" : modelReady ? "ai-model-phase-ready" : "ai-model-phase-idle"}`} role="status">
         <div className="ai-model-status-content">
           <div className="ai-model-status-message">{status}</div>
           <div className="ai-model-status-metrics">
@@ -331,7 +331,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
           {error && <button type="button" onClick={() => void loadModel()}>Retry model setup</button>}
         </div>
       </div>
-      {running && <div className="ai-toolkit-loading-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
+      {running && <div className="ai-model-status-progress" role="progressbar" aria-label="Running segmentation"><span style={{ width: "65%" }} /></div>}
       {error && <div className="ai-model-status-error" role="alert"><AlertCircle size={14}/><span>{error}</span></div>}
       <AiAssistDiagnostics />
     </div>
