@@ -82,6 +82,13 @@ jobs:
         run: |
           set -euo pipefail
           publish_dir="$RUNNER_TEMP/sam3-publish"
+          existing_manifest="$RUNNER_TEMP/sam3-existing-manifest.json"
+          if curl --fail --silent --show-error "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/sam3-assets/manifest.json" -o "$existing_manifest"; then
+            if cmp -s "$publish_dir/manifest.json" "$existing_manifest"; then
+              echo "SAM 3 asset manifest is unchanged; skipping the full binary republish."
+              exit 0
+            fi
+          fi
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mkdir -p "$RUNNER_TEMP/sam3-branch"
