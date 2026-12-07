@@ -137,11 +137,20 @@ function DashboardApp() {
     const syncRoute = () => {
       const route = readAnnotationRoute();
       if (route.projectId) setSelectedProjectId(route.projectId);
-      if (!route.imageId) setActiveImage(null);
+      if (!route.imageId) {
+        setActiveImage(null);
+        return;
+      }
+      const image = images.find(item => item.id === route.imageId);
+      if (!image) return;
+      const projectId = route.projectId || selectedProjectId || image.projectId;
+      const linkedDatasetIds = projectDatasetLinks.filter(link => link.projectId === projectId).map(link => link.datasetId);
+      const datasetId = route.datasetId || (image.datasetIds ?? [image.datasetId]).find(id => linkedDatasetIds.includes(id)) || image.datasetId;
+      setActiveImage({ ...image, projectId, datasetId });
     };
     window.addEventListener("popstate", syncRoute);
     return () => window.removeEventListener("popstate", syncRoute);
-  }, []);
+  }, [images, projectDatasetLinks, selectedProjectId]);
   useEffect(() => {
     const route = readAnnotationRoute();
     if (!route.imageId || !images.length) return;
