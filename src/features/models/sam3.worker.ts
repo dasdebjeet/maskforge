@@ -5,7 +5,6 @@ type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; p
 type Message = { id: number; type: "init" } | { id: number; type: "encode"; bitmap: ImageBitmap } | { id: number; type: "segment"; prompt: string; width: number; height: number } | { id: number; type: "dispose" };
 const RELEASE_TAG = "sam3-onnx-v0.7.0";
 const RELEASE_API = "https://api.github.com/repos/dasdebjeet/maskforge/releases/tags/" + RELEASE_TAG;
-const RELEASE_ASSET_API = "https://api.github.com/repos/dasdebjeet/maskforge/releases/assets/";
 const ASSET_NAMES = {
   image: "sam3_image_encoder_fused_fp16.onnx",
   language: "sam3_language_encoder_fp16.onnx",
@@ -18,14 +17,15 @@ async function resolveReleaseAssets(): Promise<Record<string, string>> {
     releaseAssetsPromise = (async () => {
       const response = await fetch(RELEASE_API, { headers: { Accept: "application/vnd.github+json" }, mode: "cors", cache: "no-cache" });
       if (!response.ok) throw new Error("SAM 3 GitHub Release metadata request failed (HTTP " + response.status + "). URL: " + RELEASE_API);
-      const release = await response.json() as { assets?: Array<{ name: string; id: number; size: number; state?: string }> };
+      const release = await response.json() as { assets?: Array<{ name: string; browser_download_url: string; size: number; state?: string }> };
       const assets = release.assets ?? [];
       const resolved: Record<string, string> = {};
       for (const name of Object.values(ASSET_NAMES)) {
         const asset = assets.find(item => item.name === name && item.state !== "starter");
         if (!asset) throw new Error("SAM 3 GitHub Release " + RELEASE_TAG + " is missing asset: " + name);
         if (!Number.isFinite(asset.size) || asset.size <= 0) throw new Error("SAM 3 GitHub Release asset has an invalid size: " + name);
-        resolved[name] = RELEASE_ASSET_API + asset.id;
+        if (!asset.browser_download_url) throw new Error("SAM 3 GitHub Release asset has no browser download URL: " + name);
+        resolved[name] = asset.browser_download_url;
       }
       return resolved;
     })().catch(error => { releaseAssetsPromise = null; throw error; });
@@ -33,7 +33,7 @@ async function resolveReleaseAssets(): Promise<Record<string, string>> {
   try { return await releaseAssetsPromise; }
   catch (error) { throw new Error("Could not resolve SAM 3 assets from MaskForge GitHub Release: " + (error instanceof Error ? error.message : String(error))); }
 }
-const CACHE_NAME = "maskforge-sam3-models-v4";
+const CACHE_NAME = "maskforge-sam3-models-v5";
 const worker = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<Message>) => void) | null };
 let ort: Ort | null = null;
 let imageSession: Session | null = null;
@@ -76,8 +76,8 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   if (cached) { log(id, label + " loaded from browser model cache."); return cached.arrayBuffer(); }
   progress(id, "Downloading " + label + "…");
   let response: Response;
-  try { response = await fetch(url, { mode: "cors", cache: "force-cache", headers: { Accept: "application/octet-stream" } }); }
-  catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release asset API. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
+  try { response = await fetch(url, { mode: "cors", cache: "force-cache",  }); }
+  catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release download URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
   if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
   const total = Number(response.headers.get("content-length")) || 0;
   // Cache the response stream in parallel instead of copying the 771 MiB model
@@ -118,8 +118,8 @@ async function cachedObjectUrl(url: string, label: string, id: number): Promise<
     log(id, label + " loaded from browser model cache.");
   } else {
     progress(id, "Downloading " + label + " from MaskForge GitHub Release…");
-    try { response = await fetch(url, { mode: "cors", cache: "force-cache", headers: { Accept: "application/octet-stream" } }); }
-    catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release asset API. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
+    try { response = await fetch(url, { mode: "cors", cache: "force-cache",  }); }
+    catch (error) { throw new Error(label + " could not be fetched from the MaskForge GitHub Release download URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
     if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
     if (cache) await cache.put(url, response.clone()).catch(() => log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."));
   }
