@@ -3,51 +3,53 @@
 SAM 3 browser inference needs multi-hundred-megabyte ONNX files. GitHub Release
 downloads are not readable cross-origin from GitHub Pages, and mirroring the
 complete model set into the Pages site would be unnecessarily large. This
-Worker streams the pinned MaskForge Release assets and adds explicit CORS
-headers without buffering model files in memory.
+Cloudflare Worker streams the pinned MaskForge Release assets and adds explicit
+CORS headers without buffering model files in memory.
 
-## Deploy the Worker
+## One-time Cloudflare setup
 
-Requirements: a Cloudflare account with Workers enabled, Node.js, and npm.
+Create a Cloudflare API token with permission to edit/deploy Workers for the
+target account. Find the Cloudflare Account ID in the account dashboard.
 
-1. From this directory, run `npx wrangler login`.
-2. Run `npx wrangler deploy`.
-3. Copy the deployed `https://<worker-name>.<account-subdomain>.workers.dev`
-   URL. The application asset base must end in `/sam3`, for example:
-   `https://maskforge-sam3-assets.<account-subdomain>.workers.dev/sam3`.
-4. In GitHub repository settings, add a repository variable named
-   `SAM3_ASSET_BASE_URL` with that exact URL.
-5. For local Vite development, set
-   `VITE_SAM3_ASSET_BASE_URL=<worker-url>/sam3` in `.env.local`.
+In GitHub, open **Settings → Secrets and variables → Actions → Secrets** and
+add these repository secrets:
+
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
+No Wrangler installation, terminal login, or manual Pages variable setup is
+required after these two secrets are saved.
+
+## Deploy from GitHub Actions
+
+1. Open the repository's **Actions** tab.
+2. Select **Deploy SAM 3 Asset Proxy**.
+3. Choose **Run workflow**, branch `development`, then confirm.
+4. The workflow deploys the Worker, discovers its `workers.dev` URL, updates
+   the repository variable `SAM3_ASSET_BASE_URL`, and triggers the development
+   GitHub Pages deployment.
 
 The default allowed origins are the MaskForge GitHub Pages origin and
-`http://localhost:5173`. If either origin changes, update `ALLOWED_ORIGINS`
-in `wrangler.toml` and redeploy.
+`http://localhost:5173`. If either origin changes, update
+`ALLOWED_ORIGINS` in `wrangler.toml` and redeploy.
 
 ## Verify streaming and CORS
 
-Replace the URL below with the deployed Worker URL:
+After the workflow completes, check the Worker deployment URL in the workflow
+log and verify these requests from the deployed preview:
 
-```bash
-curl -i -H "Origin: https://dasdebjeet.github.io" \
-  "https://<worker-host>/sam3/bpe_simple_vocab_16e6.txt.gz"
+- Tokenizer: HTTP 200 with
+  `Access-Control-Allow-Origin: https://dasdebjeet.github.io`.
+- Encoder range request: HTTP 206 with a `Content-Range` header.
 
-curl -i -H "Origin: https://dasdebjeet.github.io" \
-  -H "Range: bytes=0-1023" \
-  "https://<worker-host>/sam3/sam3_image_encoder_fused_fp16.onnx" \
-  -o /dev/null
-```
-
-The tokenizer request should return HTTP 200 with
-`Access-Control-Allow-Origin: https://dasdebjeet.github.io`. The range request
-should return HTTP 206 with a `Content-Range` header. The Worker forwards range
-requests and streams upstream response bodies. It deliberately does not use
-the Workers Cache API, whose per-object limit is smaller than the large SAM 3
-encoders.
+The Worker forwards range requests and streams upstream response bodies. It
+does not use the Workers Cache API, whose per-object limit is smaller than the
+large SAM 3 encoders.
 
 ## Runtime configuration
 
-The app reads `VITE_SAM3_ASSET_BASE_URL` at build time. GitHub Pages deployment
-reads the repository variable `SAM3_ASSET_BASE_URL`. If it is not configured,
-SAM 3 reports a clear setup error rather than attempting the known-broken
-direct GitHub Release browser download. SAM 2.1 and YOLO delivery are unchanged.
+The Pages workflow reads the repository variable `SAM3_ASSET_BASE_URL` at
+build time. The deployment workflow maintains this variable automatically.
+If it is not configured, SAM 3 reports a clear setup error rather than
+attempting the known-broken direct GitHub Release browser download. SAM 2.1
+and YOLO delivery are unchanged.
