@@ -1970,7 +1970,8 @@
   outline-offset: 2px;
 }
 .sam2-prompt-section .sam2-prompt-guidance {
-  min-height: 34px;
+  display: block;
+  min-height: 0;
   padding: 8px 10px;
   border: 1px solid #343a42;
   border-radius: 4px;
@@ -1978,6 +1979,9 @@
   color: #b9b6ae;
   font-size: 9px;
   line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sam2-prompt-section .sam2-prompt-guidance-positive,
 .sam2-prompt-section .sam2-prompt-guidance-negative,
