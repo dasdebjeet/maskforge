@@ -33,6 +33,54 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const isYoloESelected = selectedModelId === "yoloe-26n-seg";
   const isSam3Selected = selectedModelId === "sam3";
   const isBatchModelSelected = isYoloSelected || isYolo11Selected || isYoloESelected;
+  const selectedModelLabel = isSam3Selected ? "SAM 3" : isYoloSelected ? "YOLO26n-seg" : isYolo11Selected ? "YOLO11n-seg" : isYoloESelected ? "YOLOE-26n-seg" : activeModel.name;
+  const helpGuide = isSam3Selected
+    ? {
+        mode: "TEXT-PROMPT INSTANCE SEGMENTATION",
+        summary: "Find objects by describing them in natural language. One prompt can return several instance masks.",
+        steps: [
+          ["01", "Prepare SAM 3", "Wait for Model Status to show READY. The model initializes and prepares the current image automatically."],
+          ["02", "Describe what to find", "Enter a concise object or concept, such as “person”, “dog” or “red car”, then select Segment. Try a more specific phrase if the results are too broad."],
+          ["03", "Inspect each detection", "Hover or focus an Accept / Reject control to preview that candidate’s outline on the canvas. Check its confidence and mask boundary before deciding."],
+          ["04", "Review and refine", "Accept useful masks individually or reject unwanted candidates. Accepted masks are added to the annotation workflow, where you can refine them with the canvas tools."]
+        ],
+        tip: "A prompt can return multiple objects. Review each candidate separately; confidence is a detection score, not a guarantee of boundary quality."
+      }
+    : isYoloESelected
+      ? {
+          mode: "CLASS-CONDITIONED TEXT PROMPTS",
+          summary: "YOLOE uses a fixed built-in vocabulary. Select supported classes or enter their names to request instance masks.",
+          steps: [
+            ["01", "Prepare the model", "Wait for Model Status to show READY before running segmentation on the current image."],
+            ["02", "Choose supported classes", "Type comma-separated class names or open Browse Model Classes and select from the built-in vocabulary. Arbitrary descriptions are not supported by this profile; check the supported / not supported feedback."],
+            ["03", "Set the confidence threshold", "Move the threshold lower to keep more proposals, or higher to keep only stronger predictions. Select Run Segmentation to generate masks."],
+            ["04", "Review and refine", "Inspect each detection and its quality advisory, if shown. Accept useful masks or reject unwanted ones, then refine accepted annotations with the canvas tools."]
+          ],
+          tip: "Use the model’s built-in class names. If a term is marked Not supported, choose a matching supported class instead."
+        }
+      : isYoloSelected || isYolo11Selected
+        ? {
+            mode: "OBJECT-CLASS INSTANCE SEGMENTATION",
+            summary: "Run the model on the current image to find supported object classes and generate an instance mask for each detection.",
+            steps: [
+              ["01", "Prepare the model", "Wait for Model Status to show READY. The selected YOLO checkpoint is initialized locally in your browser."],
+              ["02", "Set the confidence threshold", "Move the threshold lower to keep more proposals, or higher to reduce weaker detections. The threshold affects which predictions are returned."],
+              ["03", "Run segmentation", "Select Run Segmentation and wait for the detections to appear. Inspect the class, confidence and mask preview for each result."],
+              ["04", "Review and refine", "Accept useful masks or reject unwanted detections. If a quality advisory appears, inspect the mask carefully before accepting. Refine accepted annotations with the canvas tools."]
+            ],
+            tip: "A lower threshold can reveal missed objects but may also add false positives. Raise it when results are too noisy."
+          }
+        : {
+            mode: "INTERACTIVE POINT & BOX PROMPTS",
+            summary: "Guide the model directly on the image. Each prompt updates the mask preview so you can refine the result before accepting it.",
+            steps: [
+              ["01", "Prepare the image", "Wait for Model Status to show READY. AI Assist loads the model and computes an image embedding before prompts can be used."],
+              ["02", "Guide the target", "Choose Positive Point and click the object to include it. Add Negative Points on unwanted regions, or choose Bounding Box and drag around the target."],
+              ["03", "Inspect the live mask", "Review the mask overlay after each prompt. Add or adjust prompts to include missed regions and exclude background spill."],
+              ["04", "Accept and refine", "Select Accept Mask to add the result to annotations, or Reject to discard it. Use the canvas tools to refine the accepted mask."]
+            ],
+            tip: "Start with one clear positive point. Add a negative point only where the mask spills into the background; use a bounding box when the object is difficult to isolate."
+          };
   const promptCapabilities = activeModel.capabilities;
   const availablePromptModes = ([
     ...(promptCapabilities.positivePoint ? ["positive" as const] : []),
@@ -186,31 +234,30 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       </header>
       {embedded && helpOpen && <div className="sam2-help-overlay" role="dialog" aria-modal="true" aria-labelledby="sam2-help-title">
         <div className="sam2-help-panel">
-          <div className="sam2-help-heading">
-            <div><span className="sam2-toolkit-kicker">QUICK GUIDE</span><h2 id="sam2-help-title">Using AI Assist</h2></div>
+          <header className="sam2-help-heading">
+            <div className="sam2-help-title-copy">
+              <span className="sam2-toolkit-kicker">MODEL-SPECIFIC USER GUIDE</span>
+              <h2 id="sam2-help-title">Using {selectedModelLabel}</h2>
+              <p>{helpGuide.mode}</p>
+            </div>
             <button type="button" className="sam2-toolkit-close" onClick={() => setHelpOpen(false)} aria-label="Close guide"><X size={16} /></button>
+          </header>
+          <p className="sam2-help-intro">{helpGuide.summary}</p>
+          <div className="sam2-help-workflow">
+            <div className="sam2-help-workflow-heading"><span>WORKFLOW</span><span>4 STEPS</span></div>
+            {helpGuide.steps.map(([number, title, description]) => <section className="sam2-help-step" key={number}>
+              <span className="sam2-help-step-number">{number}</span>
+              <div><strong>{title}</strong><p>{description}</p></div>
+            </section>)}
           </div>
-          <p className="sam2-help-intro">Choose a model, prepare the image, generate masks, accept or reject them, then refine accepted annotations.</p>
-          <p className="sam2-help-step"><span>Step 01</span><strong>Prepare the image</strong> Open AI Assist and wait until Model Status shows READY. The selected model prepares the image or loads its inference runtime automatically.</p>
-
-          <p className="sam2-help-step"><span>Step 02</span><strong>Generate a mask</strong>{isSam3Selected ? "Enter a text description such as person, dog, or car, then run segmentation and inspect the returned instance candidates." : isBatchModelSelected ? "Choose supported object classes, adjust the confidence threshold, and run segmentation to generate instance proposals." : "Use positive points, negative points, or a bounding box to guide the model toward the object you want to segment."}</p>
-
-          <p className="sam2-help-step"><span>Step 03</span><strong>Accept or reject</strong> Review the mask preview, then accept it directly into the annotation workflow or reject it. There is no separate save step.</p>
-
-          <div className="sam2-help-step">
-            <span>Step 04</span>
-            <strong>Refine it with the outside toolbar</strong>
-            <ul>
-                <li><b>Select:</b> choose the accepted mask on the canvas before editing it.</li>
-                <li><b>Brush:</b> paint onto the selected mask to add or restore mask area.</li>
-                <li><b>Eraser:</b> remove mask area where the model included unwanted pixels.</li>
-                <li><b>Brush Size:</b> adjust the slider in the canvas toolbar. Use a smaller size for edges and details, and a larger size for broad corrections.</li>
-            </ul>
-            Switch back to Select when you are finished refining the mask.            
-          </div>
-
-          <div className="sam2-help-note">Tip: start with one clear positive point, add a negative point only where the mask spills into the background, and use a bounding box when the object is difficult to isolate.</div>
-          <button type="button" className="sam2-help-done" onClick={() => setHelpOpen(false)}>Got it</button>
+          <aside className="sam2-help-note">
+            <span>GOOD TO KNOW</span>
+            <p>{helpGuide.tip}</p>
+          </aside>
+          <footer className="sam2-help-footer">
+            <span>AI ASSIST <i>·</i> {selectedModelLabel}</span>
+            <button type="button" className="sam2-help-done" onClick={() => setHelpOpen(false)}>Got it</button>
+          </footer>
         </div>
       </div>}
       {!embedded && <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
