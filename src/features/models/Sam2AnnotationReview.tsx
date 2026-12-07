@@ -14,7 +14,7 @@ import { AiAssistDiagnostics } from "./AiAssistDiagnostics";
 
 type CanvasRect = { x: number; y: number; scale: number };
 type PromptHistoryHandlers = { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
-type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; onPromptHistoryHandlers?: (handlers: PromptHistoryHandlers | null) => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
+type Props = { image: ImportedImage; projectId: string; onAccept: (candidate: PredictionCandidate) => Promise<string>; classColor?: string; embedded?: boolean; open?: boolean; onClose?: () => void; onPreparationStateChange?: (loading: boolean) => void; onPromptHistoryHandlers?: (handlers: PromptHistoryHandlers | null) => void; onPromptPointAdded?: () => void; canvasRect?: CanvasRect; viewport?: { width: number; height: number }; promptEnabled?: boolean };
 type PromptPoint = { x: number; y: number; label: 0 | 1 };
 type PromptBox = { x1: number; y1: number; x2: number; y2: number };
 type Phase = "idle" | "loading" | "encoding" | "ready" | "decoding" | "error";
@@ -25,7 +25,7 @@ const DEFAULT_INTERACTIVE_MODEL_ID = sam21InteractiveProvider.descriptor.id;
 const button: React.CSSProperties = { border: "1px solid #3b414a", borderRadius: 5, padding: "8px 10px", background: "#252a31", color: "#d5d1c9", fontSize: 11, cursor: "pointer" };
 const panel: React.CSSProperties = { background: "#1b1f25", border: "1px solid #343941", borderRadius: 7, padding: 14, color: "#e9e5dc" };
 
-export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, onPromptHistoryHandlers, canvasRect, viewport, promptEnabled = true }: Props) {
+export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = "#ff7048", embedded = false, open: openProp, onClose, onPreparationStateChange, onPromptHistoryHandlers, onPromptPointAdded, canvasRect, viewport, promptEnabled = true }: Props) {
   const [selectedModelId, setSelectedModelId] = useState(DEFAULT_INTERACTIVE_MODEL_ID);
   const activeProvider = getInteractiveModelProvider(selectedModelId) ?? sam21InteractiveProvider;
   const activeModel = activeProvider.descriptor;
@@ -214,6 +214,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   function addPoint(point: PromptPoint) {
     promptUndoRef.current.push(points.map(item => ({ ...item })));
     promptRedoRef.current = [];
+    onPromptPointAdded?.();
     decode([...points, point], box);
     publishPromptHistory();
   }
