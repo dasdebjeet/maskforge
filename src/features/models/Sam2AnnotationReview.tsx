@@ -93,6 +93,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
   const imageRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
+  const dragPoint = useRef<{ index: number; initialPoints: PromptPoint[] } | null>(null);
   const panelDragStart = useRef<{ x: number; y: number; originX: number; originY: number } | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const [panelOffset, setPanelOffset] = useState({ x: 0, y: 0 });
@@ -266,11 +267,63 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
     adapterRef.current?.decode(nextPoints, nextBox, size.width, size.height);
   }
   function coordinates(event: PointerEvent<HTMLCanvasElement>) { const bounds = event.currentTarget.getBoundingClientRect(); if (embedded && canvasRect) return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left - canvasRect.x) / canvasRect.scale)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top - canvasRect.y) / canvasRect.scale)) }; return { x: Math.max(0, Math.min(size.width, (event.clientX - bounds.left) * size.width / bounds.width)), y: Math.max(0, Math.min(size.height, (event.clientY - bounds.top) * size.height / bounds.height)) }; }
-  function pointerDown(event: PointerEvent<HTMLCanvasElement>) { if (phase !== "ready" || !encoded || !size.width) return; if (mode === "box" && promptCapabilities.boundingBox) { dragStart.current = coordinates(event); event.currentTarget.setPointerCapture(event.pointerId); } }
+  function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
+    if (phase !== "ready" || !encoded || !size.width) return;
+    if (mode === "box" && promptCapabilities.boundingBox) {
+      dragStart.current = coordinates(event);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (mode !== "box") {
+      const position = coordinates(event);
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const hitRadius = embedded && canvasRect ? 14 / canvasRect.scale : 14 * size.width / Math.max(1, bounds.width);
+      let nearestIndex = -1;
+      let nearestDistance = hitRadius;
+      points.forEach((point, index) => {
+        const distance = Math.hypot(point.x - position.x, point.y - position.y);
+        if (distance <= nearestDistance) { nearestDistance = distance; nearestIndex = index; }
+      });
+      if (nearestIndex >= 0) {
+        dragPoint.current = { index: nearestIndex, initialPoints: points.map(point => ({ ...point })) };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+    }
+  }
+  function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
+    const activeDrag = dragPoint.current;
+    if (!activeDrag || phase !== "ready") return;
+    const position = coordinates(event);
+    setPoints(current => current.map((point, index) => index === activeDrag.index ? { ...point, ...position } : point));
+  }
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
-    if (phase !== "ready" || !encoded || !size.width) return; const p = coordinates(event);
-    if (mode === "box" && promptCapabilities.boundingBox && dragStart.current) { const s = dragStart.current; dragStart.current = null; const b = { x1: Math.min(s.x, p.x), y1: Math.min(s.y, p.y), x2: Math.max(s.x, p.x), y2: Math.max(s.y, p.y) }; if (b.x2 - b.x1 > 4 && b.y2 - b.y1 > 4) { recordPromptChange(); decode(points, b); } return; }
-    if (mode !== "box" && ((mode === "positive" && promptCapabilities.positivePoint) || (mode === "negative" && promptCapabilities.negativePoint))) addPoint({ ...p, label: mode === "negative" || event.button === 2 ? 0 : 1 });
+    if (dragPoint.current) {
+      const activeDrag = dragPoint.current;
+      dragPoint.current = null;
+      const position = coordinates(event);
+      const nextPoints = activeDrag.initialPoints.map((point, index) => index === activeDrag.index ? { ...point, ...position } : point);
+      const original = activeDrag.initialPoints[activeDrag.index];
+      if (original && (Math.abs(original.x - position.x) > 0.5 || Math.abs(original.y - position.y) > 0.5)) {
+        promptUndoRef.current.push({ points: activeDrag.initialPoints, box: box ? { ...box } : null });
+        promptRedoRef.current = [];
+        publishPromptHistory();
+        decode(nextPoints, box);
+      } else {
+        setPoints(activeDrag.initialPoints);
+      }
+      return;
+    }
+    if (phase !== "ready" || !encoded || !size.width) return;
+    const p = coordinates(event);
+    if (mode === "box" && promptCapabilities.boundingBox && dragStart.current) {
+      const s = dragStart.current; dragStart.current = null;
+      const b = { x1: Math.min(s.x, p.x), y1: Math.min(s.y, p.y), x2: Math.max(s.x, p.x), y2: Math.max(s.y, p.y) };
+      if (b.x2 - b.x1 > 4 && b.y2 - b.y1 > 4) { recordPromptChange(); decode(points, b); }
+      return;
+    }
+    if (mode !== "box" && ((mode === "positive" && promptCapabilities.positivePoint) || (mode === "negative" && promptCapabilities.negativePoint))) {
+      addPoint({ ...p, label: mode === "negative" || event.button === 2 ? 0 : 1 });
+    }
   }
   function publishPromptHistory() {
     onPromptHistoryHandlers?.({ canUndo: promptUndoRef.current.length > 0, canRedo: promptRedoRef.current.length > 0, undo: undoPrompt, redo: redoPrompt });
@@ -354,7 +407,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
 
   return <>
     {embedded && open && imageUrl && <img ref={imageRef} src={imageUrl} alt="" onLoad={e => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} style={{ display: "none" }} />}
-    {embedded && open && !isSam3Selected && <canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e => e.preventDefault()} className="sam2-shared-canvas" style={{ pointerEvents: phase === "ready" && encoded && promptEnabled ? "auto" : "none" }} aria-label={`${activeModel.name} prompt layer`} />}
+    {embedded && open && !isSam3Selected && <canvas ref={canvasRef} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={pointerUp} onContextMenu={e => e.preventDefault()} className="sam2-shared-canvas" style={{ pointerEvents: phase === "ready" && encoded && promptEnabled ? "auto" : "none" }} aria-label={`${activeModel.name} prompt layer`} />}
     {!embedded && <div className="sam2-review-entry"><button className="studio-tool-button" onClick={() => setOpen(v => !v)} aria-expanded={open}>✦ {open ? "Close AI assist" : "AI assist · SAM 2.1"}</button></div>}
     {open && <section ref={panelRef} role={embedded ? "region" : "dialog"} aria-label={`${isYolo11Selected ? "YOLO11 Seg" : isYoloSelected ? "YOLO26 Seg" : activeModel.name} assisted annotation`} className={embedded ? "ai-floating-toolkit" : undefined} style={{ ...panel, margin: embedded ? 0 : "10px 0", display: "grid", gap: 12, minWidth: 0, overflowY: "auto", ...(embedded ? { transform: `translate(${panelOffset.x}px, ${panelOffset.y}px)` } : {}) }}>
       <div className={embedded ? "ai-toolkit-fixed" : undefined}><header className={embedded ? "ai-toolkit-header" : undefined} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}><button className="ai-toolkit-drag-handle" type="button" aria-label="Drag AI Assist toolkit" title="Drag AI Assist toolkit" onPointerDown={embedded ? handlePanelDragStart : undefined} onPointerMove={embedded ? handlePanelDragMove : undefined} onPointerUp={embedded ? handlePanelDragEnd : undefined} onPointerCancel={embedded ? handlePanelDragEnd : undefined}><svg className="ai-toolkit-drag-icon" viewBox="0 0 16 10" aria-hidden="true" focusable="false"><circle cx="2.5" cy="2.5" r="1.25" /><circle cx="8" cy="2.5" r="1.25" /><circle cx="13.5" cy="2.5" r="1.25" /><circle cx="2.5" cy="7.5" r="1.25" /><circle cx="8" cy="7.5" r="1.25" /><circle cx="13.5" cy="7.5" r="1.25" /></svg></button>
@@ -400,7 +453,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, classColor = 
       </div>}
       {!embedded && <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 190px", gap: 12, alignItems: "start" }}>
         <div style={{ position: "relative", background: "#111419", borderRadius: 5, overflow: "hidden", lineHeight: 0, minHeight: 120 }}>
-          {imageUrl && <><img ref={imageRef} src={imageUrl} alt={image.name} onLoad={e => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} style={{ display: "block", width: "100%", height: "auto" }} /><canvas ref={canvasRef} onPointerDown={pointerDown} onPointerUp={pointerUp} onContextMenu={e => e.preventDefault()} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", cursor: phase === "ready" ? "crosshair" : "default" }} /></>}
+          {imageUrl && <><img ref={imageRef} src={imageUrl} alt={image.name} onLoad={e => setSize({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })} style={{ display: "block", width: "100%", height: "auto" }} /><canvas ref={canvasRef} onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onContextMenu={e => e.preventDefault()} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", cursor: phase === "ready" ? "crosshair" : "default" }} /></>}
         </div>
         <aside style={{ display: "grid", gap: 7 }}>
           {(["positive", "negative", "box"] as const).map(item => <button key={item} style={{ ...button, borderColor: mode === item ? "#ff7048" : "#3b414a", color: mode === item ? "#ffd1c2" : "#a8adb5" }} onClick={() => setMode(item)}>{item === "positive" ? "+ Foreground" : item === "negative" ? "− Background" : "Box prompt"}</button>)}
