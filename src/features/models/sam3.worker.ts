@@ -217,19 +217,22 @@ async function initialize(id: number) {
   tokenizer = await createTokenizer(id, assetUrls);
   const imageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.image], "SAM 3 FP16 fused image encoder", id);
   progress(id, "Creating SAM 3 image encoder session…");
+  const imageSessionStarted = performance.now();
   try { imageSession = await ort.InferenceSession.create(imageUrl, { executionProviders: ["webgpu"], graphOptimizationLevel: "disabled", logSeverityLevel: 3 }); }
   finally { URL.revokeObjectURL(imageUrl); }
-  log(id, "SAM 3 fused FP16 image encoder session ready.");
+  log(id, "SAM 3 fused FP16 image encoder session ready in " + (performance.now() - imageSessionStarted).toFixed(0) + " ms.");
   const languageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.language], "SAM 3 FP16 language encoder", id);
   progress(id, "Creating language encoder session…");
+  const languageSessionStarted = performance.now();
   try { languageSession = await ort.InferenceSession.create(languageUrl, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 }); }
   finally { URL.revokeObjectURL(languageUrl); }
-  log(id, "SAM 3 language encoder session ready.");
+  log(id, "SAM 3 language encoder session ready in " + (performance.now() - languageSessionStarted).toFixed(0) + " ms.");
   const decoderUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.decoder], "SAM 3 FP16 decoder", id);
   progress(id, "Creating mask decoder session…");
+  const decoderSessionStarted = performance.now();
   try { decoderSession = await ort.InferenceSession.create(decoderUrl, { executionProviders: ["webgpu"], graphOptimizationLevel: "all", logSeverityLevel: 3 }); }
   finally { URL.revokeObjectURL(decoderUrl); }
-  log(id, "SAM 3 decoder session ready.");
+  log(id, "SAM 3 decoder session ready in " + (performance.now() - decoderSessionStarted).toFixed(0) + " ms.");
   reply(id, "ready", { backend: "webgpu", cached: false });
 }
 function makeImageTensor(bitmap: ImageBitmap) {
