@@ -155,8 +155,8 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       </svg>, canvasHost)}
     <div className="sam3-toolkit">
       <div className="ai-model-status">
-        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"ai-model-status-indicator sam2-phase-" + phase} aria-hidden="true" /><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
-        <div className={`ai-model-status-card sam2-phase-${phase}`} role="status">
+        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"ai-model-status-indicator ai-model-phase-" + phase} aria-hidden="true" /><span className={"sam2-section-meta ai-model-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
+        <div className={`ai-model-status-card ai-model-phase-${phase}`} role="status">
           <div className="ai-model-status-content">
             <div className="ai-model-status-message">{status}</div>
             <div className="ai-model-status-metrics">
