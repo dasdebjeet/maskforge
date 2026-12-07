@@ -42,8 +42,10 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
   const [hoveredCandidate, setHoveredCandidate] = useState<number | null>(null);
   const candidatePaths = useMemo(() => candidates.map(candidate => maskToSvgPath(candidate.mask, size.width, size.height)), [candidates, size.width, size.height]);
   const [inferenceMs, setInferenceMs] = useState<number | null>(null);
+  const [loadingMs, setLoadingMs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const lastLoggedProgress = useRef(0);
+  const loadStartedAt = useRef<number | null>(null);
 
   useEffect(() => {
     const active = phase === "loading" || phase === "encoding" || (phase === "ready" && !encoded);
@@ -69,7 +71,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       const adapter = createSam3Adapter((reply: Sam3WorkerReply) => {
         if (reply.type === "progress") { const nextProgress = reply.progress ?? 0; if (nextProgress >= lastLoggedProgress.current + 25 || nextProgress === 100) { lastLoggedProgress.current = nextProgress; logAiAssist(modelName, "model-load-progress", { progressPercent: nextProgress, message: reply.message }, "debug"); } setProgress(nextProgress); setStatus(reply.message ?? "Loading SAM 3…"); }
         else if (reply.type === "log") { logAiAssist(modelName, "runtime-diagnostic", { message: reply.message }, "debug"); setStatus(reply.message ?? "Preparing SAM 3…"); }
-        else if (reply.type === "ready") { logAiAssist(modelName, "runtime-ready", { backend: reply.backend ?? "webgpu", cached: Boolean(reply.cached) }); setBackend(reply.backend ?? "webgpu"); setPhase("ready"); setProgress(100); setError(""); setStatus(reply.cached ? "SAM 3 sessions reused. Preparing this image…" : "SAM 3 initialized. Preparing this image…"); }
+        else if (reply.type === "ready") { if (loadStartedAt.current !== null) { setLoadingMs(performance.now() - loadStartedAt.current); loadStartedAt.current = null; } logAiAssist(modelName, "runtime-ready", { backend: reply.backend ?? "webgpu", cached: Boolean(reply.cached) }); setBackend(reply.backend ?? "webgpu"); setPhase("ready"); setProgress(100); setError(""); setStatus(reply.cached ? "SAM 3 sessions reused. Preparing this image…" : "SAM 3 initialized. Preparing this image…"); }
         else if (reply.type === "encoded") { logAiAssist(modelName, "image-encoded"); setEncoded(true); setPhase("ready"); setError(""); setStatus("Image prepared. Enter a text prompt to find objects."); }
         else if (reply.type === "candidates") { logAiAssist(modelName, "segmentation-complete", { prompt: reply.prompt ?? prompt, candidateCount: reply.candidates?.length ?? 0, inferenceMs: reply.inferenceMs ?? null, scores: (reply.candidates ?? []).map(candidate => candidate.score) }); setCandidates(reply.candidates ?? []); setHoveredCandidate(null); setInferenceMs(reply.inferenceMs ?? null); setPhase("ready"); setError(""); setStatus((reply.candidates?.length ?? 0) + " candidate masks returned for “" + (reply.prompt ?? prompt) + "”."); }
         else if (reply.type === "error") { logAiAssist(modelName, "worker-error", { message: reply.message }, "error"); setPhase("error"); setError(reply.message ?? "SAM 3 inference failed."); setStatus("SAM 3 could not complete this step."); }
@@ -88,7 +90,7 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
 
   useEffect(() => {
     if (!open || !imageUrl || !adapterRef.current || phase !== "idle") return;
-    lastLoggedProgress.current = 0; logAiAssist(modelName, "initialize-start", { imageId: image.id }); setPhase("loading"); setProgress(0); setError(""); setStatus("Loading SAM 3 models…");
+    lastLoggedProgress.current = 0; loadStartedAt.current = performance.now(); setLoadingMs(null); logAiAssist(modelName, "initialize-start", { imageId: image.id }); setPhase("loading"); setProgress(0); setError(""); setStatus("Loading SAM 3 models…");
     adapterRef.current.initialize();
   }, [open, imageUrl, phase]);
 
@@ -153,14 +155,13 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       </svg>, canvasHost)}
     <div className="sam3-toolkit">
       <div className="sam2-model-status">
-        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
+        <div className="sam2-section-heading"><span className="sam2-toolkit-kicker">MODEL STATUS</span><span className={"sam2-status-indicator sam2-phase-" + phase} aria-hidden="true" /><span className={"sam2-section-meta sam2-phase-" + phase}>{phase.toUpperCase()}{backend ? " · " + backend.toUpperCase() : ""}</span></div>
         <div className={`sam2-status-card sam2-phase-${phase}`} role="status">
-          <span className="sam2-status-indicator" aria-hidden="true" />
           <div className="sam2-status-content">
             <div className="sam2-status-message">{status}</div>
             <div className="sam2-status-metrics">
-              <span><small>RUNTIME</small><strong>{backend ? backend.toUpperCase() : "—"}</strong></span>
-              <span><small>IMAGE</small><strong>{size.width ? `${size.width} × ${size.height}` : "Pending"}</strong></span>
+              <span><small>LOADING</small><strong>{loadingMs === null ? "—" : loadingMs < 1000 ? `${Math.round(loadingMs)} ms` : `${(loadingMs / 1000).toFixed(1)} s`}</strong></span>
+              <span><small>IMAGE INPUT</small><strong>{size.width ? `${size.width} × ${size.height}` : "—"}</strong></span>
               <span><small>INFERENCE</small><strong>{inferenceMs === null ? "—" : `${inferenceMs.toFixed(0)} ms`}</strong></span>
               <span><small>DETECTIONS</small><strong>{candidates.length}</strong></span>
             </div>
