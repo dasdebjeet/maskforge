@@ -84,14 +84,11 @@ jobs:
           publish_dir="$RUNNER_TEMP/sam3-publish"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git clone --depth 1 --branch sam3-assets "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/sam3-branch" || {
-            git clone --no-checkout "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$RUNNER_TEMP/sam3-branch"
-            cd "$RUNNER_TEMP/sam3-branch"
-            git checkout --orphan sam3-assets
-            git rm -rf . >/dev/null 2>&1 || true
-          }
+          mkdir -p "$RUNNER_TEMP/sam3-branch"
           cd "$RUNNER_TEMP/sam3-branch"
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          git init
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git checkout --orphan sam3-assets
           cp -a "$publish_dir"/. .
           git add -A
           git commit -m "chore(models): publish SAM 3 chunked assets"
