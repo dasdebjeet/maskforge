@@ -65,7 +65,7 @@
     "sam3": {
       "version": "v0.7.0",
       "source": "github-release",
-      "assetDelivery": "github-release-assets-api",
+      "assetDelivery": "github-release-browser-download-url",
       "runtime": "onnx-webgpu",
       "assetMirror": {
         "tag": "sam3-onnx-v0.7.0",
