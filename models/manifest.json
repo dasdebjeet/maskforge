@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "models": {
     "sam2.1-tiny": {
       "version": "v1",
@@ -8,6 +8,13 @@
       "release": {
         "tag": "sam2.1-tiny-onnx-v1",
         "url": "https://github.com/dasdebjeet/maskforge/releases/tag/sam2.1-tiny-onnx-v1"
+      },
+      "delivery": {
+        "strategy": "pages",
+        "basePath": "models/sam2.1-tiny",
+        "cache": "persistent",
+        "chunkSizeBytes": 94371840,
+        "fetchConcurrency": 3
       },
       "assets": {
         "webgpu": [
@@ -30,6 +37,13 @@
         "tag": "yolo11n-seg-onnx-v1",
         "url": "https://github.com/dasdebjeet/maskforge/releases/tag/yolo11n-seg-onnx-v1"
       },
+      "delivery": {
+        "strategy": "pages",
+        "basePath": "models/yolo11n-seg",
+        "cache": "persistent",
+        "chunkSizeBytes": 94371840,
+        "fetchConcurrency": 3
+      },
       "assets": {
         "default": "yolo11n-seg.onnx"
       },
@@ -42,6 +56,13 @@
       "release": {
         "tag": "yolo26n-seg-onnx-v1",
         "url": "https://github.com/dasdebjeet/maskforge/releases/tag/yolo26n-seg-onnx-v1"
+      },
+      "delivery": {
+        "strategy": "pages",
+        "basePath": "models/yolo26n-seg",
+        "cache": "persistent",
+        "chunkSizeBytes": 94371840,
+        "fetchConcurrency": 3
       },
       "assets": {
         "default": "yolo26n-seg.onnx"
@@ -56,6 +77,13 @@
         "tag": "yoloe-26n-seg-profile-v1",
         "url": "https://github.com/dasdebjeet/maskforge/releases/tag/yoloe-26n-seg-profile-v1"
       },
+      "delivery": {
+        "strategy": "pages",
+        "basePath": "models/yoloe-26n-seg",
+        "cache": "persistent",
+        "chunkSizeBytes": 94371840,
+        "fetchConcurrency": 3
+      },
       "assets": {
         "default": "yoloe-26n-seg.onnx",
         "profile": "yoloe-26n-seg-profile.json"
@@ -65,18 +93,25 @@
     "sam3": {
       "version": "v0.7.0",
       "source": "github-release",
-      "assetDelivery": "github-raw-chunked-branch",
       "runtime": "onnx-webgpu",
       "release": {
         "tag": "sam3-onnx-v0.7.0",
         "url": "https://github.com/dasdebjeet/maskforge/releases/tag/sam3-onnx-v0.7.0"
+      },
+      "delivery": {
+        "strategy": "github-raw-branch",
+        "repository": "dasdebjeet/maskforge",
+        "branch": "sam3-assets",
+        "manifestUrl": "https://raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets/manifest.json",
+        "cache": "persistent",
+        "chunkSizeBytes": 94371840,
+        "fetchConcurrency": 3
       },
       "assets": {
         "imageEncoder": "sam3_image_encoder_fused_fp16.onnx",
         "languageEncoder": "sam3_language_encoder_fp16.onnx",
         "decoder": "sam3_decoder_fp16.onnx",
         "tokenizer": "bpe_simple_vocab_16e6.txt.gz",
-        "chunkManifest": "https://raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets/manifest.json",
         "imageEncoderStandard": "sam3_image_encoder_fp16.onnx"
       },
       "upstream": {
@@ -89,8 +124,7 @@
         "weightsRepository": "https://huggingface.co/wkentaro/sam3-onnx-models-v0.7.0",
         "version": "v0.7.0"
       },
-      "license": "SAM License (Meta); ONNX exporter MIT",
-      "assetRepositoryBranch": "sam3-assets"
+      "license": "SAM License (Meta); ONNX exporter MIT"
     }
   }
 }
