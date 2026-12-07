@@ -38,7 +38,7 @@ The legacy model-specific asset fields remain during migration so existing worke
 ## Migration sequence
 
 1. Add schema and typed delivery metadata without changing existing download paths.
-2. Optimize SAM 3 chunk retrieval and instrument its cold/warm path.
+2. Optimize SAM 3 chunk retrieval with bounded parallel downloads (three workers), independent persistent chunk caching, ordered assembly, and separate download/assembly/session timing. Skip asset publication when the generated chunk manifest is unchanged.
 3. Move YOLO to the shared asset manager.
 4. Move SAM 2.1 to the shared asset manager.
 5. Standardize worker/session reuse and diagnostics.
