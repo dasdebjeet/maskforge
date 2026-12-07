@@ -2546,7 +2546,16 @@
 /* Model status: full-width custom telemetry table shared by all model providers. */
 .ai-model-status-card { width:100%; min-width:0; box-sizing:border-box; }
 .ai-model-status-content { width:100%; min-width:0; }
-.ai-model-status-table { width:100%; table-layout:fixed; border-collapse:collapse; border:1px solid #343941; background:#191d22; }
+.ai-model-status-table {
+  table-layout: fixed;
+  border-collapse: collapse;
+  width: 100%;
+  border: 1px solid #343941;
+  background: #191d22;
+}
+.ai-floating-toolkit .ai-model-status .ai-model-status-card.ai-model-phase-ready {
+  padding: 0;
+}
 .ai-model-status-table td { padding:8px 10px; color:#d4cfc5; text-align:left; vertical-align:middle; }
 .ai-model-status-table tr + tr td { border-top:1px solid #343941; }
 .ai-model-status-table-message { color:#dedad2 !important; font-size:10px; line-height:1.45; overflow-wrap:anywhere; }
