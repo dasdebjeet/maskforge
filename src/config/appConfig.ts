@@ -17,8 +17,8 @@ export const appConfig = {
   modelCache: (import.meta.env.VITE_MODEL_CACHE?.trim() || "no-cache") as RequestCache,
   onnxRuntime: {
     version: runtimeVersion,
-    packageUrl: `${runtimeCdn}@${runtimeVersion}`,
-    baseUrl: `${runtimeCdn}@${runtimeVersion}/dist/`,
+    packageUrl: runtimeBaseUrl,
+    baseUrl: runtimeBaseUrl,
   },
   yolo: {
     confidenceThreshold: readNumber(import.meta.env.VITE_YOLO_CONFIDENCE_THRESHOLD, 0.35, 0.05, 0.95),
