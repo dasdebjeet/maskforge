@@ -81,13 +81,8 @@ async function releaseAsset(tag, filename) {
 
 async function downloadRelease(model, filename) {
   const destination = join(modelsRoot, model.id, filename);
-  if (!force && await exists(destination)) {
-    const current = await stat(destination);
-    if (current.size > 0) {
-      log(`Already present: ${destination.replace(modelsRoot + "/", "")}`);
-      return;
-    }
-  }
+  // Resolve published metadata before accepting an existing file. download()
+  // verifies size and SHA-256 and atomically replaces stale or truncated assets.
   const metadata = await releaseAsset(model.release.tag, filename);
   await download(metadata.url, destination, metadata);
 }
@@ -141,7 +136,14 @@ async function prepareSam3(model) {
         for (const asset of Object.values(localManifest.assets ?? {})) {
           if (!Array.isArray(asset.parts) || asset.parts.length === 0) { complete = false; break; }
           for (const name of asset.parts) {
-            try { if ((await stat(join(directory, name))).size <= 0) complete = false; }
+            const asset = Object.values(localManifest.assets ?? {}).find(value => value.parts?.includes(name));
+            const partIndex = asset?.parts?.indexOf(name) ?? -1;
+            const expectedSize = asset && partIndex >= 0
+              ? (partIndex === asset.parts.length - 1
+                ? asset.bytes - localManifest.chunkBytes * (asset.parts.length - 1)
+                : localManifest.chunkBytes)
+              : 0;
+            try { if ((await stat(join(directory, name))).size !== expectedSize || expectedSize <= 0) complete = false; }
             catch { complete = false; }
           }
         }
