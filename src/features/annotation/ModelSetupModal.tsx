@@ -19,6 +19,7 @@ export function ModelSetupModal() {
   const [models, setModels] = useState<Record<string, ModelState>>({});
   const [downloading, setDownloading] = useState(false);
   const [message, setMessage] = useState("Checking local model files…");
+  const [progress, setProgress] = useState(0);
   const [hasChecked, setHasChecked] = useState(false);
 
   const allReady = useMemo(() => MODEL_LABELS.every(model => models[model.id]?.ready), [models]);
@@ -54,8 +55,14 @@ export function ModelSetupModal() {
     try {
       source = new EventSource(MANAGER_URL + "/api/events");
       source.addEventListener("start", () => {
+        setProgress(0);
         setDownloading(true);
         setMessage("Downloading model assets…");
+      });
+      source.addEventListener("progress", event => {
+        const payload = JSON.parse((event as MessageEvent<string>).data) as { progress?: number; message?: string };
+        setProgress(Math.max(0, Math.min(100, payload.progress ?? 0)));
+        if (payload.message) setMessage(payload.message);
       });
       source.addEventListener("log", event => {
         const payload = JSON.parse((event as MessageEvent<string>).data) as { message?: string; level?: string };
@@ -87,7 +94,7 @@ export function ModelSetupModal() {
         const payload = await response.json().catch(() => ({})) as { error?: string };
         throw new Error(payload.error ?? `Download request failed (HTTP ${response.status}).`);
       }
-      setMessage("Download started. Detailed progress is available in the browser console.");
+      setMessage("Download started. Detailed logs are available in the browser console.");
     } catch (error) {
       setDownloading(false);
       setMessage(error instanceof Error ? error.message : "Could not start model download.");
