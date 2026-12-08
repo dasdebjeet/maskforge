@@ -17,7 +17,17 @@ let releaseAssetsPromise: Promise<Record<string, string[]>> | null = null;
 async function resolveReleaseAssets(): Promise<Record<string, string[]>> {
   if (!releaseAssetsPromise) {
     releaseAssetsPromise = (async () => {
-      const response = await fetch(ASSET_BASE + "/manifest.json", { mode: "cors", cache: "no-cache" });
+      const isLocalHost = globalThis.location.hostname === "localhost" || globalThis.location.hostname === "127.0.0.1";
+      const localBase = new URL(import.meta.env.BASE_URL + "models/sam3/", globalThis.location.origin).toString().replace(/\\/$/, "");
+      let assetBase = ASSET_BASE;
+      let response: Response;
+      if (isLocalHost) {
+        response = await fetch(localBase + "/manifest.json", { cache: "no-cache" });
+        if (response.ok) assetBase = localBase;
+        else response = await fetch(ASSET_BASE + "/manifest.json", { mode: "cors", cache: "no-cache" });
+      } else {
+        response = await fetch(ASSET_BASE + "/manifest.json", { mode: "cors", cache: "no-cache" });
+      }
       if (!response.ok) throw new Error("SAM 3 chunk manifest request failed (HTTP " + response.status + ").");
       const manifest = await response.json() as { release?: string; assets?: Record<string, { parts?: string[]; bytes?: number }> };
       if (manifest.release !== RELEASE_TAG || !manifest.assets) throw new Error("SAM 3 chunk manifest does not match the pinned release " + RELEASE_TAG + ".");
@@ -27,7 +37,7 @@ async function resolveReleaseAssets(): Promise<Record<string, string[]>> {
         if (!Array.isArray(parts) || !parts.length || parts.some(part => typeof part !== "string" || part.includes("/") || part.includes(".."))) {
           throw new Error("SAM 3 chunk manifest is missing valid parts for " + name + ".");
         }
-        resolved[name] = parts.map(part => ASSET_BASE + "/" + encodeURIComponent(part));
+        resolved[name] = parts.map(part => assetBase + "/" + encodeURIComponent(part));
       }
       return resolved;
     })().catch(error => { releaseAssetsPromise = null; throw error; });
@@ -35,6 +45,7 @@ async function resolveReleaseAssets(): Promise<Record<string, string[]>> {
   try { return await releaseAssetsPromise; }
   catch (error) { throw new Error("Could not resolve SAM 3 chunk assets: " + (error instanceof Error ? error.message : String(error))); }
 }
+
 const CACHE_NAME = "maskforge-sam3-models-v7";
 const worker = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<Message>) => void) | null };
 let ort: Ort | null = null;
