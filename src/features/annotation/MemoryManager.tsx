@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ChevronUp, RotateCcw, X } from "lucide-react";
+import { Activity, ChevronUp, Cpu, RotateCcw, X } from "lucide-react";
+import { releaseSam3Model } from "../models/sam3Adapter";
 
 type MemoryManagerProps = {
   imageBytes: number;
@@ -14,6 +15,8 @@ type MemorySnapshot = {
 type PerformanceWithMemory = Performance & {
   memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number };
 };
+
+type CleanupEventDetail = { tasks: Promise<void>[] };
 
 function formatBytes(bytes: number | null) {
   if (bytes === null || !Number.isFinite(bytes)) return "Unavailable";
@@ -32,7 +35,11 @@ function readMemory(): MemorySnapshot {
 export function MemoryManager({ imageBytes, imageCount }: MemoryManagerProps) {
   const [snapshot, setSnapshot] = useState<MemorySnapshot>(readMemory);
   const [open, setOpen] = useState(false);
+  const [isReleasingModels, setIsReleasingModels] = useState(false);
+  const [lastModelCleanup, setLastModelCleanup] = useState("");
+  const [isCleaningHistory, setIsCleaningHistory] = useState(false);
   const [lastCleanup, setLastCleanup] = useState("");
+  const [cleanupMessage, setCleanupMessage] = useState("");
   const estimatedDecodedBytes = imageBytes;
   const percent = useMemo(() => snapshot.used && snapshot.limit
     ? Math.min(100, Math.round(snapshot.used / snapshot.limit * 100))
@@ -45,10 +52,32 @@ export function MemoryManager({ imageBytes, imageCount }: MemoryManagerProps) {
     return () => window.clearInterval(interval);
   }, []);
 
+  async function releaseAiModels() {
+    if (isReleasingModels) return;
+    setIsReleasingModels(true);
+    setCleanupMessage("");
+    const tasks: Promise<void>[] = [];
+    window.dispatchEvent(new CustomEvent<CleanupEventDetail>("maskforge:release-ai-models", { detail: { tasks } }));
+    // SAM 3 intentionally keeps a shared worker alive between images. Release its
+    // ONNX sessions and terminate that worker even when the editor is not mounted.
+    tasks.push(releaseSam3Model());
+    const results = await Promise.allSettled(tasks);
+    const failed = results.filter(result => result.status === "rejected").length;
+    setLastModelCleanup(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    setCleanupMessage(failed
+      ? `Model cleanup finished with ${failed} resource cleanup issue(s). Reload AI Assist if needed.`
+      : "AI model workers and inference sessions were released. The browser may reclaim memory asynchronously.");
+    setIsReleasingModels(false);
+    setSnapshot(readMemory());
+  }
+
   function cleanTemporaryMemory() {
+    if (isCleaningHistory) return;
+    setIsCleaningHistory(true);
     window.dispatchEvent(new CustomEvent("maskforge:memory-cleanup"));
     setLastCleanup(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
     setSnapshot(readMemory());
+    setIsCleaningHistory(false);
   }
 
   return (
@@ -87,11 +116,18 @@ export function MemoryManager({ imageBytes, imageCount }: MemoryManagerProps) {
           <p className="annotate-memory-note">
             Heap metrics are browser-dependent. Decoded image memory is an estimate; browser and GPU memory may not be included.
           </p>
-          <button type="button" className="annotate-memory-clean" onClick={cleanTemporaryMemory}>
-            <RotateCcw size={14} /> Release temporary editing history
-          </button>
-          {lastCleanup && <span className="annotate-memory-cleanup-time">Cleanup requested at {lastCleanup}</span>}
-          <span className="annotate-memory-footnote">Saved images and annotations are never removed by cleanup.</span>
+          <div className="annotate-memory-actions">
+            <button type="button" className="annotate-memory-release-models" onClick={() => void releaseAiModels()} disabled={isReleasingModels}>
+              <Cpu size={14} /> {isReleasingModels ? "Releasing AI models…" : "Release AI model memory"}
+            </button>
+            {lastModelCleanup && <span className="annotate-memory-cleanup-time">Model cleanup requested at {lastModelCleanup}</span>}
+            {cleanupMessage && <p className="annotate-memory-cleanup-message" role="status">{cleanupMessage}</p>}
+            <button type="button" className="annotate-memory-clean" onClick={cleanTemporaryMemory} disabled={isCleaningHistory}>
+              <RotateCcw size={14} /> {isCleaningHistory ? "Releasing history…" : "Release temporary editing history"}
+            </button>
+            {lastCleanup && <span className="annotate-memory-cleanup-time">History cleanup requested at {lastCleanup}</span>}
+          </div>
+          <span className="annotate-memory-footnote">Saved images and annotations are never removed. Releasing model memory does not clear downloaded model files from browser storage.</span>
         </section>
       )}
     </div>
