@@ -58,3 +58,801 @@
 [data-theme="light"] .standalone-annotate-footer{color:#89919d}
 [data-theme="light"] .standalone-theme-control{box-shadow:0 2px 10px #17202b12}
 @media(max-width:560px){.mf-theme-control{height:30px;padding:0 7px}.mf-theme-control select{font-size:9px}}
+
+/* --------------------------------------------------------------------------
+   Refined light appearance
+   The charcoal theme remains the source of truth. These overrides provide a
+   warm, cool-neutral workspace with distinct canvas, panel and raised layers.
+   -------------------------------------------------------------------------- */
+[data-theme="light"] {
+  --bg: #edf0f4;
+  --panel: #f7f8fa;
+  --panel-raised: #ffffff;
+  --line: #d5dce5;
+  --line-soft: #e4e8ee;
+  --bone: #222a35;
+  --muted: #657181;
+  --subtle: #8994a3;
+  --orange: #d85c38;
+  --blue: #4269c8;
+  color: #27313d;
+  background: var(--bg);
+}
+[data-theme="light"] body,
+[data-theme="light"] #root,
+[data-theme="light"] .app-shell,
+[data-theme="light"] .main-area,
+[data-theme="light"] .content-wrap {
+  color: #27313d;
+  background-color: var(--bg);
+}
+[data-theme="light"] ::selection { color: #26303b; background: #efc5b5; }
+[data-theme="light"] button:focus-visible,
+[data-theme="light"] input:focus-visible,
+[data-theme="light"] select:focus-visible,
+[data-theme="light"] textarea:focus-visible {
+  outline-color: #c85a37;
+}
+[data-theme="light"] .mf-theme-control {
+  background: #f9fafc;
+  border-color: #d5dce5;
+  color: #586575;
+  box-shadow: 0 2px 7px #3441540a;
+}
+[data-theme="light"] .mf-theme-control select option {
+  background: #fff;
+  color: #27313d;
+}
+
+/* Dashboard and shared navigation */
+[data-theme="light"] .sidebar {
+  background: #e7ebf0;
+  border-color: #d4dbe4;
+  box-shadow: 1px 0 0 #ffffffa6;
+}
+[data-theme="light"] .brand-name,
+[data-theme="light"] .welcome-stamp strong,
+[data-theme="light"] .workspace-copy strong { color: #252e39; }
+[data-theme="light"] .brand-name span { color: #687382; }
+[data-theme="light"] .workspace-switcher { background: #f4f6f9; border-color: #d5dce5; }
+[data-theme="light"] .workspace-avatar,
+[data-theme="light"] .profile-avatar { background: #d9e0e9; color: #354252; }
+[data-theme="light"] .nav-label { color: #8993a1; }
+[data-theme="light"] .nav-link { color: #586575; }
+[data-theme="light"] .nav-link:hover { color: #26313e; background: #dce2e9; }
+[data-theme="light"] .nav-link.active { color: #26313e; background: #dce3eb; box-shadow: inset 2px 0 #d85c38; }
+[data-theme="light"] .nav-link.active svg { color: #c65332; }
+[data-theme="light"] .nav-count,
+[data-theme="light"] .storage-heading span:last-child { color: #8792a0; }
+[data-theme="light"] .storage-card { background: #eef1f5; border-color: #d4dbe4; }
+[data-theme="light"] .storage-heading { color: #657181; }
+[data-theme="light"] .storage-track,
+[data-theme="light"] .progress-track { background: #d8dee7; }
+[data-theme="light"] .storage-card p { color: #778392; }
+[data-theme="light"] .profile-row { border-color: #d4dbe4; }
+[data-theme="light"] .topbar { background: #f1f3f6; border-color: #d9dfe7; }
+[data-theme="light"] .breadcrumb { color: #778392; }
+[data-theme="light"] .breadcrumb strong { color: #303a47; }
+[data-theme="light"] .crumb-slash { color: #a2aab5; }
+[data-theme="light"] .system-status { color: #657181; }
+[data-theme="light"] .icon-button { color: #687585; }
+[data-theme="light"] .icon-button:hover { color: #26313e; background: #e2e7ed; border-color: #cbd3dd; }
+[data-theme="light"] .topbar-divider { background: #d5dce5; }
+[data-theme="light"] .help-shortcut { background: #f8f9fb; border-color: #d5dce5; color: #687585; }
+[data-theme="light"] .date-line,
+[data-theme="light"] .welcome-stamp,
+[data-theme="light"] .section-kicker { color: #778392; }
+[data-theme="light"] .welcome-copy { color: #657181; }
+[data-theme="light"] .stamp-ring { border-color: #d8a18e; }
+[data-theme="light"] .stamp-ring:before { border-color: #d9b7a9; }
+[data-theme="light"] .stamp-ring:after { border-color: #d8dfe7; }
+[data-theme="light"] .welcome-stamp strong i { color: #8792a0; }
+[data-theme="light"] .quick-card,
+[data-theme="light"] .metric-card,
+[data-theme="light"] .project-card,
+[data-theme="light"] .activity-panel,
+[data-theme="light"] .next-panel {
+  background: #f8f9fb;
+  border-color: #d8dfe7;
+  box-shadow: 0 2px 8px #35425508;
+}
+[data-theme="light"] .quick-card:hover,
+[data-theme="light"] .project-card:hover { background: #fff; border-color: #c3ccd8; box-shadow: 0 5px 15px #35425510; }
+[data-theme="light"] .primary-quick { background: #fff5f0; border-color: #edc9ba; }
+[data-theme="light"] .quick-icon { background: #f8e5dc; color: #bd4d2b; }
+[data-theme="light"] .upload-icon { background: #e4eafa; color: #4269c8; }
+[data-theme="light"] .experiment-icon { background: #eee9dc; color: #8a7042; }
+[data-theme="light"] .quick-text strong,
+[data-theme="light"] .project-title-row h3,
+[data-theme="light"] .activity-item strong { color: #2a3441; }
+[data-theme="light"] .quick-text small,
+[data-theme="light"] .project-info > p,
+[data-theme="light"] .project-meta,
+[data-theme="light"] .metric-foot,
+[data-theme="light"] .activity-item p,
+[data-theme="light"] .activity-item time { color: #738091; }
+[data-theme="light"] .metric-top { color: #687585; }
+[data-theme="light"] .metric-top svg { color: #8792a0; }
+[data-theme="light"] .metric-value { color: #26313e; }
+[data-theme="light"] .metric-change.positive { color: #39764b; }
+[data-theme="light"] .metric-change.neutral { color: #657181; }
+[data-theme="light"] .metric-change.attention { color: #a65a32; }
+[data-theme="light"] .heading-count { color: #758191; border-color: #d6dde6; }
+[data-theme="light"] .search-field { background: #fff; border-color: #d5dce5; color: #778392; }
+[data-theme="light"] .search-field input { color: #27313d; }
+[data-theme="light"] .search-field input::placeholder { color: #929dab; }
+[data-theme="light"] .text-button { color: #586575; }
+[data-theme="light"] .text-button:hover,
+[data-theme="light"] .next-link:hover { color: #bd4e2e; }
+[data-theme="light"] .project-art { filter: saturate(.78) brightness(1.04); }
+[data-theme="light"] .art-index { color: #f5eee7; }
+[data-theme="light"] .project-open { background: #26313d66; color: #fff; border-color: #ffffff80; }
+[data-theme="light"] .project-open:hover { background: #d85c38; border-color: #d85c38; color: #fff; }
+[data-theme="light"] .project-menu,
+[data-theme="light"] .quick-arrow { color: #8792a0; }
+[data-theme="light"] .progress-row strong { color: #5e6a79; }
+[data-theme="light"] .empty-search { color: #657181; border-color: #cbd3dd; }
+[data-theme="light"] .activity-item { border-color: #e1e6ed; }
+[data-theme="light"] .activity-icon.orange { color: #bd4d2b; background: #f8e5dc; }
+[data-theme="light"] .activity-icon.blue { color: #4269c8; background: #e4eafa; }
+[data-theme="light"] .activity-icon.stone { color: #8a7042; background: #eee9dc; }
+[data-theme="light"] .next-panel { background: #f2eee8; }
+[data-theme="light"] .next-number { color: #8b8176; }
+[data-theme="light"] .crosshair { border-color: #d4aa99; }
+[data-theme="light"] .crosshair-b { border-color: #d18a70; }
+[data-theme="light"] .scan-square { background: #d85c3825; border-color: #d85c38; }
+[data-theme="light"] .scan-line { background: #d85c3850; }
+[data-theme="light"] .next-panel > p { color: #6d6c68; }
+[data-theme="light"] .next-link { color: #b94d2e; }
+[data-theme="light"] .footer { color: #8792a0; border-color: #d9dfe7; }
+
+/* Dialogs, forms, menus and status feedback */
+[data-theme="light"] .modal-backdrop,
+[data-theme="light"] .pm-dialog-backdrop,
+[data-theme="light"] .class-delete-backdrop,
+[data-theme="light"] .dataset-create-modal-backdrop,
+[data-theme="light"] .studio-shortcuts-backdrop,
+[data-theme="light"] .studio-preview-backdrop { background: #27313d70; }
+[data-theme="light"] .create-modal,
+[data-theme="light"] .pm-modal,
+[data-theme="light"] .pm-dialog,
+[data-theme="light"] .class-delete-modal,
+[data-theme="light"] .dataset-create-modal,
+[data-theme="light"] .studio-preview-modal,
+[data-theme="light"] .studio-shortcuts-modal,
+[data-theme="light"] .pil-details-dialog,
+[data-theme="light"] .standalone-delete-dialog {
+  color: #293441;
+  background: #fbfcfd;
+  border-color: #d4dce6;
+  box-shadow: 0 20px 65px #27313d24;
+}
+[data-theme="light"] .create-modal h2,
+[data-theme="light"] .pm-dialog h2,
+[data-theme="light"] .class-delete-modal h2,
+[data-theme="light"] .studio-preview-modal > header h2,
+[data-theme="light"] .studio-shortcuts-modal > header h2,
+[data-theme="light"] .standalone-delete-dialog h2 { color: #26313e; }
+[data-theme="light"] .create-modal > p,
+[data-theme="light"] .field-label,
+[data-theme="light"] .pm-dialog p,
+[data-theme="light"] .class-delete-modal p,
+[data-theme="light"] .studio-preview-modal > header p,
+[data-theme="light"] .studio-shortcuts-modal > header p,
+[data-theme="light"] .standalone-delete-dialog p { color: #687585; }
+[data-theme="light"] .create-modal input,
+[data-theme="light"] .pm-modal input,
+[data-theme="light"] .pm-modal textarea,
+[data-theme="light"] .pm-modal select,
+[data-theme="light"] .dataset-create-modal-field input,
+[data-theme="light"] .dataset-create-modal-field textarea,
+[data-theme="light"] .class-add-form input,
+[data-theme="light"] .class-name-edit input,
+[data-theme="light"] .sam2-yolo-prompt-input,
+[data-theme="light"] .sam2-yolo-class-search {
+  color: #27313d;
+  background: #f2f5f8;
+  border-color: #d2dae4;
+}
+[data-theme="light"] .create-modal input::placeholder,
+[data-theme="light"] .dataset-create-modal-field input::placeholder,
+[data-theme="light"] .dataset-create-modal-field textarea::placeholder,
+[data-theme="light"] .sam2-yolo-class-search::placeholder { color: #929dab; }
+[data-theme="light"] .create-modal input:focus,
+[data-theme="light"] .pm-modal input:focus,
+[data-theme="light"] .pm-modal textarea:focus,
+[data-theme="light"] .pm-modal select:focus,
+[data-theme="light"] .dataset-create-modal-field input:focus,
+[data-theme="light"] .dataset-create-modal-field textarea:focus { border-color: #d85c38; }
+[data-theme="light"] .cancel-button,
+[data-theme="light"] .pm-dialog .pm-dialog-note { color: #566273; border-color: #d2dae4; background: #f4f6f8; }
+[data-theme="light"] .create-button { color: #fff; background: #d85c38; border-color: #d85c38; }
+[data-theme="light"] .modal-symbol,
+[data-theme="light"] .pm-dialog-icon,
+[data-theme="light"] .class-delete-icon { color: #bd4d2b; background: #f8e5dc; }
+[data-theme="light"] .notice,
+[data-theme="light"] .standalone-notice { color: #32633f; background: #edf7ef; border-color: #c8e2cd; }
+[data-theme="light"] .rejected-panel,
+[data-theme="light"] .standalone-rejected { color: #8e4b35; background: #fff4ee; border-color: #efd0c2; }
+[data-theme="light"] .dataset-health-state.is-healthy,
+[data-theme="light"] .dataset-readiness-state.ready { color: #326b43; background: #edf7ef; border-color: #c8e2cd; }
+[data-theme="light"] .dataset-health-state.has-findings,
+[data-theme="light"] .dataset-readiness-state.blocked { color: #92552e; background: #fff4e8; border-color: #ecd4b9; }
+
+/* Project management, image library and dataset workspace */
+[data-theme="light"] .pm-filters,
+[data-theme="light"] .pil-status-tabs,
+[data-theme="light"] .pil-bulk,
+[data-theme="light"] .pil-selection-row,
+[data-theme="light"] .standalone-selection-bar { color: #5d6978; }
+[data-theme="light"] .pm-filter,
+[data-theme="light"] .pil-status-tabs button,
+[data-theme="light"] .pil-dropdown-trigger,
+[data-theme="light"] .pil-dropdown-menu,
+[data-theme="light"] .pil-dropdown-option,
+[data-theme="light"] .pil-card,
+[data-theme="light"] .pil-details-grid > div,
+[data-theme="light"] .pm-card,
+[data-theme="light"] .pm-empty,
+[data-theme="light"] .pm-overview,
+[data-theme="light"] .pm-overview-head,
+[data-theme="light"] .pm-dataset-insights,
+[data-theme="light"] .dataset-v2-item,
+[data-theme="light"] .dataset-v2-detail,
+[data-theme="light"] .dataset-v2-metrics > div,
+[data-theme="light"] .dataset-v2-library,
+[data-theme="light"] .dataset-v2-library-image,
+[data-theme="light"] .dataset-health-panel,
+[data-theme="light"] .dataset-readiness-panel,
+[data-theme="light"] .dataset-collection-sidebar,
+[data-theme="light"] .dataset-collection-browser,
+[data-theme="light"] .dataset-collection-card,
+[data-theme="light"] .dataset-studio-detail,
+[data-theme="light"] .dataset-split-overview,
+[data-theme="light"] .dataset-project-access,
+[data-theme="light"] .dataset-library-panel,
+[data-theme="light"] .dataset-export-panel,
+[data-theme="light"] .dataset-framework-export,
+[data-theme="light"] .dataset-auto-split-preview,
+[data-theme="light"] .dataset-gallery-modal,
+[data-theme="light"] .image-tile,
+[data-theme="light"] .dataset-empty,
+[data-theme="light"] .standalone-upload-panel,
+[data-theme="light"] .standalone-dropzone,
+[data-theme="light"] .standalone-library-card,
+[data-theme="light"] .standalone-library-empty,
+[data-theme="light"] .standalone-status-controls,
+[data-theme="light"] .standalone-library-stat,
+[data-theme="light"] .standalone-library-sort-menu,
+[data-theme="light"] .standalone-library-toolbar {
+  color: #34404e;
+  background-color: #f8f9fb;
+  border-color: #d8dfe7;
+}
+[data-theme="light"] .pm-card:hover,
+[data-theme="light"] .pil-card:hover,
+[data-theme="light"] .dataset-collection-card:hover,
+[data-theme="light"] .dataset-v2-item:hover,
+[data-theme="light"] .standalone-library-card:hover { background-color: #fff; border-color: #c5ced9; }
+[data-theme="light"] .pm-card-title h2,
+[data-theme="light"] .pm-overview-metrics b,
+[data-theme="light"] .pm-class-stats > strong,
+[data-theme="light"] .pil-file-name,
+[data-theme="light"] .pil-details-grid strong,
+[data-theme="light"] .image-tile-info strong,
+[data-theme="light"] .dataset-v2-item strong,
+[data-theme="light"] .dataset-v2-detail-head h2,
+[data-theme="light"] .dataset-v2-metrics strong,
+[data-theme="light"] .dataset-v2-image-meta strong,
+[data-theme="light"] .dataset-page-title-row h1,
+[data-theme="light"] .dataset-create-intro h2,
+[data-theme="light"] .dataset-studio-detail-head h2,
+[data-theme="light"] .dataset-collection-card-main strong,
+[data-theme="light"] .dataset-overview-metrics strong,
+[data-theme="light"] .dataset-readiness-heading h2,
+[data-theme="light"] .dataset-export-heading h2,
+[data-theme="light"] .dataset-framework-export-heading h2,
+[data-theme="light"] .dataset-contents-empty h3,
+[data-theme="light"] .dataset-first-empty h2,
+[data-theme="light"] .standalone-library-title h2,
+[data-theme="light"] .standalone-library-card-info > strong,
+[data-theme="light"] .standalone-library-empty strong,
+[data-theme="light"] .standalone-upload-panel > strong { color: #27313d; }
+[data-theme="light"] .pm-description,
+[data-theme="light"] .pm-stats,
+[data-theme="light"] .pm-card-foot,
+[data-theme="light"] .pm-overview > small,
+[data-theme="light"] .pm-overview-metrics span,
+[data-theme="light"] .pil-meta,
+[data-theme="light"] .pil-empty,
+[data-theme="light"] .pil-details-subtitle,
+[data-theme="light"] .pil-details-grid span,
+[data-theme="light"] .pil-details-classes p,
+[data-theme="light"] .dataset-v2-item small,
+[data-theme="light"] .dataset-v2-detail-head p,
+[data-theme="light"] .dataset-v2-image-meta small,
+[data-theme="light"] .dataset-health-heading p,
+[data-theme="light"] .dataset-readiness-heading p,
+[data-theme="light"] .dataset-page-title-row p,
+[data-theme="light"] .dataset-create-intro p,
+[data-theme="light"] .dataset-section-heading p,
+[data-theme="light"] .dataset-contents-heading p,
+[data-theme="light"] .dataset-export-heading p,
+[data-theme="light"] .dataset-framework-export-heading p,
+[data-theme="light"] .dataset-collection-browser-head p,
+[data-theme="light"] .standalone-library-hero p,
+[data-theme="light"] .standalone-library-card-info > span,
+[data-theme="light"] .standalone-upload-panel > span,
+[data-theme="light"] .standalone-upload-panel > small { color: #687585; }
+[data-theme="light"] .pm-filter.active,
+[data-theme="light"] .pil-status-tabs button.active,
+[data-theme="light"] .dataset-v2-item.active,
+[data-theme="light"] .dataset-collection-card.active,
+[data-theme="light"] .standalone-library-card.is-selected { background: #eaf0f7; border-color: #b9c9dd; color: #273b55; }
+[data-theme="light"] .pil-dropdown-option:hover,
+[data-theme="light"] .pil-dropdown-option:focus-visible,
+[data-theme="light"] .pil-dropdown-option.active,
+[data-theme="light"] .standalone-library-sort-option:hover,
+[data-theme="light"] .standalone-library-sort-option.is-selected { color: #27313d; background: #eaf0f5; }
+[data-theme="light"] .pil-dropdown-option,
+[data-theme="light"] .standalone-library-sort-option { color: #4d5a6a; }
+[data-theme="light"] .pil-card.selected { background: #eef3f9; border-color: #bdcddd; }
+[data-theme="light"] .pil-thumb,
+[data-theme="light"] .standalone-library-thumb,
+[data-theme="light"] .standalone-library-card img,
+[data-theme="light"] .image-tile img { background: #e9edf2; }
+[data-theme="light"] .pil-checkbox-visual { background: #fff; border-color: #aeb9c7; }
+[data-theme="light"] .pil-check input:checked + .pil-checkbox-visual { background: #d85c38; border-color: #d85c38; }
+[data-theme="light"] .pil-status { color: #667485; }
+[data-theme="light"] .pil-status.annotated { color: #347047; background: #eaf5ed; }
+[data-theme="light"] .pil-status.in-progress { color: #93602f; background: #fbf1e3; }
+[data-theme="light"] .pil-status.needs-review { color: #9b4f3e; background: #fbeee9; }
+[data-theme="light"] .pil-dropdown-trigger:hover,
+[data-theme="light"] .pil-dropdown-trigger[aria-expanded="true"] { background: #fff; border-color: #c5ced9; }
+[data-theme="light"] .pil-selection-row button,
+[data-theme="light"] .pil-bulk button,
+[data-theme="light"] .pil-card-actions > button,
+[data-theme="light"] .pil-card-actions select,
+[data-theme="light"] .dataset-row-action,
+[data-theme="light"] .dataset-export-refresh,
+[data-theme="light"] .standalone-selection-row button,
+[data-theme="light"] .standalone-selection-bar > button:not(.standalone-delete-action) {
+  color: #4d5a6a;
+  background: #f1f4f7;
+  border-color: #d1d9e3;
+}
+[data-theme="light"] .pil-bulk button.danger,
+[data-theme="light"] .standalone-delete-action { color: #a34235; }
+[data-theme="light"] .dataset-v2-create,
+[data-theme="light"] .dataset-create-card { background: #f7f8fa; border-color: #d8dfe7; }
+[data-theme="light"] .dataset-create-icon,
+[data-theme="light"] .standalone-upload-icon { color: #bd4d2b; background: #f8e5dc; }
+[data-theme="light"] .dataset-collection-icon { color: #6a7890; background: #e8edf4; }
+[data-theme="light"] .dataset-collection-item.active .dataset-collection-icon { color: #bd4d2b; background: #f8e5dc; }
+[data-theme="light"] .dataset-total-pill,
+[data-theme="light"] .dataset-sidebar-count { color: #5d6978; background: #e8edf3; border-color: #d5dde7; }
+[data-theme="light"] .dataset-page-eyebrow,
+[data-theme="light"] .dataset-page-summary,
+[data-theme="light"] .dataset-page-summary span,
+[data-theme="light"] .dataset-page-summary small,
+[data-theme="light"] .dataset-sidebar-note,
+[data-theme="light"] .dataset-collection-browser-note,
+[data-theme="light"] .dataset-export-footnote,
+[data-theme="light"] .dataset-framework-export-footnote { color: #687585; }
+[data-theme="light"] .dataset-split-overview,
+[data-theme="light"] .dataset-project-access { background: #f4f6f9; border-color: #d8dfe7; }
+[data-theme="light"] .dataset-split-bar,
+[data-theme="light"] .dataset-auto-split-preview-bar,
+[data-theme="light"] .dataset-progress,
+[data-theme="light"] .dataset-health-progress-track,
+[data-theme="light"] .dataset-export-track { background: #dce3eb; }
+[data-theme="light"] .dataset-contents-empty,
+[data-theme="light"] .dataset-first-empty,
+[data-theme="light"] .dataset-no-projects,
+[data-theme="light"] .dataset-access-empty { color: #687585; background: #f5f7f9; border-color: #d8dfe7; }
+[data-theme="light"] .dataset-v2-project-chip { color: #4e5b6a; background: #edf1f5; border-color: #d7dee7; }
+[data-theme="light"] .dataset-split-tag { color: #536174; background: #e9eef4; border-color: #d5dde7; }
+[data-theme="light"] .dataset-split-tag.train { color: #347047; background: #eaf5ed; }
+[data-theme="light"] .dataset-split-tag.validation { color: #8a642e; background: #fbf3e5; }
+[data-theme="light"] .dataset-split-tag.test { color: #4d659d; background: #edf1fb; }
+[data-theme="light"] .dataset-gallery-filters button { color: #596677; background: #f1f4f7; border-color: #d5dde7; }
+[data-theme="light"] .dataset-gallery-filters button:hover,
+[data-theme="light"] .dataset-gallery-filters button.active { color: #26313e; background: #e6edf5; border-color: #c4d0df; }
+[data-theme="light"] .dataset-health-finding,
+[data-theme="light"] .dataset-health-duplicate,
+[data-theme="light"] .dataset-readiness-project,
+[data-theme="light"] .dataset-readiness-metrics > div,
+[data-theme="light"] .dataset-export-history,
+[data-theme="light"] .dataset-framework-export-findings,
+[data-theme="light"] .dataset-auto-split-preview { background: #f1f4f7; border-color: #dce3eb; }
+[data-theme="light"] .dataset-health-finding strong,
+[data-theme="light"] .dataset-health-duplicate span,
+[data-theme="light"] .dataset-readiness-metrics strong,
+[data-theme="light"] .dataset-export-file-meta strong { color: #303b49; }
+[data-theme="light"] .dataset-health-finding span,
+[data-theme="light"] .dataset-health-finding small,
+[data-theme="light"] .dataset-health-duplicate small,
+[data-theme="light"] .dataset-readiness-metrics span,
+[data-theme="light"] .dataset-export-file-meta small { color: #718091; }
+
+/* Annotation canvas: preserve a neutral work surface and give panels subtle elevation. */
+[data-theme="light"] .annotation-studio,
+[data-theme="light"] .standalone-annotate-editor { color: #2c3744; background: #edf0f4; border-color: #d6dde6; }
+[data-theme="light"] .studio-header,
+[data-theme="light"] .studio-toolbar,
+[data-theme="light"] .studio-statusbar,
+[data-theme="light"] .studio-commandbar,
+[data-theme="light"] .studio-tool-dock { color: #4d5a6a; background: #f8f9fb; border-color: #d6dde6; }
+[data-theme="light"] .studio-back,
+[data-theme="light"] .studio-image-navigation,
+[data-theme="light"] .studio-image-nav-button,
+[data-theme="light"] .studio-tool-button,
+[data-theme="light"] .studio-dock-button,
+[data-theme="light"] .studio-zoom-controls button,
+[data-theme="light"] .studio-format-menu > summary,
+[data-theme="light"] .studio-shortcuts-trigger {
+  color: #526071;
+  background: #f1f4f7;
+  border-color: #d4dce6;
+}
+[data-theme="light"] .studio-back:hover,
+[data-theme="light"] .studio-zoom-controls button:hover,
+[data-theme="light"] .studio-tool-button:hover:not(:disabled),
+[data-theme="light"] .studio-dock-button:hover,
+[data-theme="light"] .studio-format-menu > summary:hover { color: #27313d; background: #e6ebf1; border-color: #c4ceda; }
+[data-theme="light"] .studio-tool-button.active,
+[data-theme="light"] .studio-dock-button.active,
+[data-theme="light"] .studio-tool-active { color: #b84e2d; background: #fff0e9; border-color: #e7b7a5; }
+[data-theme="light"] .studio-viewport { background-color: #e8edf3; background-image: radial-gradient(#c2cbd7 1px,transparent 1px); }
+[data-theme="light"] .studio-file strong,
+[data-theme="light"] .studio-header-tag,
+[data-theme="light"] .studio-image-position,
+[data-theme="light"] .studio-image-position > span,
+[data-theme="light"] .studio-zoom-controls > span { color: #3e4b5a; }
+[data-theme="light"] .studio-file span,
+[data-theme="light"] .studio-tool-hint,
+[data-theme="light"] .studio-state,
+[data-theme="light"] .studio-statusbar { color: #697788; }
+[data-theme="light"] .class-panel { color: #3c4857; background: #f9fafb; border-color: #d6dde6; box-shadow: 0 3px 12px #3441540a; }
+[data-theme="light"] .class-panel-heading,
+[data-theme="light"] .instance-list,
+[data-theme="light"] .class-panel-footer { border-color: #e1e6ed; }
+[data-theme="light"] .class-panel-heading h3,
+[data-theme="light"] .class-panel-footer strong,
+[data-theme="light"] .class-item { color: #354252; }
+[data-theme="light"] .class-panel-hint { color: #718091; }
+[data-theme="light"] .class-item.active,
+[data-theme="light"] .class-list .class-item:hover { background: #edf2f7; }
+[data-theme="light"] .class-selected { color: #2f7045; background: #e7f3e9; }
+[data-theme="light"] .class-add-form input,
+[data-theme="light"] .class-name-edit input { color: #27313d; background: #f2f5f8; border-color: #d2dae4; }
+[data-theme="light"] .class-add-form button,
+[data-theme="light"] .class-name-edit button,
+[data-theme="light"] .class-action-button { color: #566273; background: #f0f3f6; border-color: #d2dae4; }
+[data-theme="light"] .studio-format-options { background: #fff; border-color: #d4dce6; box-shadow: 0 8px 25px #26313e20; }
+[data-theme="light"] .studio-format-options button { color: #4d5a6a; }
+[data-theme="light"] .studio-format-options button:hover:not(:disabled) { background: #edf1f5; }
+[data-theme="light"] .studio-preview-stage { background: #e9edf2; }
+[data-theme="light"] .studio-preview-modal > footer,
+[data-theme="light"] .studio-shortcuts-modal > footer { border-color: #e0e5ec; }
+[data-theme="light"] .studio-primary-shortcuts > span,
+[data-theme="light"] .studio-shortcuts-group h3,
+[data-theme="light"] .studio-shortcuts-grid > span { color: #596677; }
+[data-theme="light"] .studio-primary-shortcuts kbd,
+[data-theme="light"] .studio-shortcuts-modal kbd { color: #4c5969; background: #edf1f5; border-color: #d3dbe5; }
+[data-theme="light"] .studio-preview-tabs { background: #eef1f5; border-color: #d9e0e8; }
+[data-theme="light"] .studio-preview-tabs button { color: #647183; }
+[data-theme="light"] .studio-preview-tabs button:hover,
+[data-theme="light"] .studio-preview-tabs button.active { color: #27313d; background: #fff; }
+[data-theme="light"] .studio-preview-code { color: #3a4655; background: #f1f4f7; border-color: #d7dfe8; }
+[data-theme="light"] .studio-preview-code pre { color: #354252; }
+[data-theme="light"] .studio-preview-table th { color: #536173; background: #edf1f5; }
+[data-theme="light"] .studio-preview-table td { color: #3d4958; border-color: #e0e5ec; }
+[data-theme="light"] .studio-preview-table tbody tr:hover { background: #f0f4f8; }
+
+/* Guided setup wizard */
+[data-theme="light"] .guided-wizard { color: #34404e; background: #fbfcfd; border-color: #d4dce6; box-shadow: 0 20px 65px #27313d24; }
+[data-theme="light"] .guided-wizard-panel,
+[data-theme="light"] .guided-studio-card { color: #455263; background: #f3f6f9; border-color: #dce3eb; }
+[data-theme="light"] .guided-wizard-copy h2,
+[data-theme="light"] .guided-wizard-project strong,
+[data-theme="light"] .guided-task-option strong,
+[data-theme="light"] .guided-studio-card-copy > strong,
+[data-theme="light"] .guided-image-section-heading strong,
+[data-theme="light"] .guided-finish-list strong { color: #293441; }
+[data-theme="light"] .guided-wizard-copy p,
+[data-theme="light"] .guided-wizard-project small,
+[data-theme="light"] .guided-field-hint,
+[data-theme="light"] .guided-task-option small,
+[data-theme="light"] .guided-stat-row span,
+[data-theme="light"] .guided-image-list-note { color: #6c7989; }
+[data-theme="light"] .guided-task-option,
+[data-theme="light"] .guided-image-option,
+[data-theme="light"] .guided-upload-zone,
+[data-theme="light"] .guided-existing-dataset { color: #4b5868; background: #f8f9fb; border-color: #d7dfe8; }
+[data-theme="light"] .guided-task-option:hover,
+[data-theme="light"] .guided-image-option:hover,
+[data-theme="light"] .guided-upload-zone:hover { background: #fff; border-color: #c3cedb; }
+[data-theme="light"] .guided-task-option.selected,
+[data-theme="light"] .guided-image-option.selected { background: #eef3f9; border-color: #b9c9dd; }
+[data-theme="light"] .guided-upload-icon { color: #bd4d2b; background: #f8e5dc; }
+[data-theme="light"] .guided-image-option img { background: #e7ecf2; }
+[data-theme="light"] .guided-image-option > span,
+[data-theme="light"] .guided-annotation-summary strong { color: #364252; }
+[data-theme="light"] .guided-annotation-summary,
+[data-theme="light"] .guided-stat-row > div,
+[data-theme="light"] .guided-wizard-footer { border-color: #dfe5ec; }
+[data-theme="light"] .guided-warning { color: #92552e; background: #fff4e8; border-color: #ecd4b9; }
+[data-theme="light"] .guided-wizard-step-meta,
+[data-theme="light"] .guided-library-heading small { color: #748192; }
+
+/* AI Assist and model review surfaces — all single-image model controls */
+[data-theme="light"] .ai-floating-toolkit,
+[data-theme="light"] .sam2-floating-toolkit {
+  color: #34404e !important;
+  background: #f6f8fa !important;
+  border-color: #d3dce6 !important;
+  box-shadow: 0 18px 48px #26313e24, 0 2px 8px #26313e0d !important;
+  scrollbar-color: #b8c3d0 transparent;
+}
+[data-theme="light"] .ai-toolkit-header,
+[data-theme="light"] .sam2-toolkit-header { color: #2f3b49; background: #e9eef4; border-color: #d4dce6; }
+[data-theme="light"] .sam2-toolkit-brand strong,
+[data-theme="light"] .sam2-section-heading strong,
+[data-theme="light"] .sam2-toolkit-section > strong { color: #2e3947; }
+[data-theme="light"] .sam2-toolkit-brand small,
+[data-theme="light"] .sam2-toolkit-brand strong span,
+[data-theme="light"] .sam2-section-meta,
+[data-theme="light"] .sam2-toolkit-hint,
+[data-theme="light"] .sam2-toolkit-meta span { color: #6d7a8a; }
+[data-theme="light"] .sam2-toolkit-brand-icon,
+[data-theme="light"] .sam2-prompt-guidance-icon { color: #bd4d2b; background: #f8e5dc; border-color: #e8c2b2; }
+[data-theme="light"] .sam2-toolkit-close,
+[data-theme="light"] .sam2-toolkit-runtime button,
+[data-theme="light"] .sam2-suggestion-row button,
+[data-theme="light"] .sam2-toolkit-actions button,
+[data-theme="light"] .studio-raster-edit-toolbar button {
+  color: #4c5969;
+  background: #f0f3f7;
+  border-color: #d3dce6;
+}
+[data-theme="light"] .sam2-toolkit-close:hover,
+[data-theme="light"] .sam2-toolkit-runtime button:hover,
+[data-theme="light"] .sam2-suggestion-row button:hover,
+[data-theme="light"] .sam2-toolkit-actions button:hover:not(:disabled),
+[data-theme="light"] .studio-raster-edit-toolbar button:hover:not(:disabled) {
+  color: #27313d;
+  background: #e5ebf2;
+  border-color: #bdc9d7;
+}
+[data-theme="light"] .sam2-toolkit-section,
+[data-theme="light"] .sam2-suggestions-section,
+[data-theme="light"] .sam2-suggestion-row,
+[data-theme="light"] .sam2-toolkit-runtime,
+[data-theme="light"] .sam2-prompt-guidance {
+  color: #455263;
+  background: #edf1f5;
+  border-color: #d8e0e9;
+}
+[data-theme="light"] .sam2-toolkit-kicker { color: #6b7888; }
+[data-theme="light"] .sam2-prompt-modes button {
+  color: #526071;
+  background: #f8f9fb;
+  border-color: #d5dde7;
+}
+[data-theme="light"] .sam2-prompt-modes button svg,
+[data-theme="light"] .studio-raster-edit-toolbar button svg { color: #c25534; }
+[data-theme="light"] .sam2-prompt-modes button:hover { color: #26313e; background: #eaf0f6; border-color: #c2cedc; }
+[data-theme="light"] .sam2-prompt-modes button.active,
+[data-theme="light"] .studio-raster-edit-toolbar button.active {
+  color: #a94325;
+  background: #fbece5;
+  border-color: #dfa68f;
+  box-shadow: inset 0 0 0 1px #d85c3815;
+}
+[data-theme="light"] .sam2-prompt-guidance { color: #586575; }
+[data-theme="light"] .sam2-toolkit-progress,
+[data-theme="light"] .ai-toolkit-loading-progress { background: #dce3eb; }
+[data-theme="light"] .sam2-toolkit-progress span,
+[data-theme="light"] .ai-toolkit-loading-progress span { background: #d85c38; }
+[data-theme="light"] .sam2-toolkit-status,
+[data-theme="light"] .sam2-toolkit-meta b { color: #3f4c5c; }
+[data-theme="light"] .sam2-toolkit-actions button.primary,
+[data-theme="light"] .sam2-toolkit-actions button.primary:hover:not(:disabled) {
+  color: #fff;
+  background: #d85c38;
+  border-color: #d85c38;
+}
+[data-theme="light"] .sam2-suggestion-info > strong { color: #2e3947; }
+[data-theme="light"] .sam2-suggestion-info > div { color: #6b7888; }
+[data-theme="light"] .sam2-suggestion-status { color: #5b6878; background: #e6ebf1; }
+[data-theme="light"] .sam2-suggestion-status.accepted { color: #347047; }
+[data-theme="light"] .sam2-suggestion-status.rejected { color: #a34e40; }
+[data-theme="light"] .sam2-floating-toolkit > div[style*="borderTop"] > strong,
+[data-theme="light"] .ai-floating-toolkit > div[style*="borderTop"] > strong { color: #2e3947 !important; }
+[data-theme="light"] .sam2-floating-toolkit > div[style*="borderTop"] > span,
+[data-theme="light"] .sam2-floating-toolkit > div[style*="borderTop"] > div div,
+[data-theme="light"] .ai-floating-toolkit > div[style*="borderTop"] > span,
+[data-theme="light"] .ai-floating-toolkit > div[style*="borderTop"] > div div { color: #6b7888 !important; }
+[data-theme="light"] .sam2-floating-toolkit > div[style*="borderTop"] > div,
+[data-theme="light"] .ai-floating-toolkit > div[style*="borderTop"] > div { border-color: #dce3eb !important; }
+[data-theme="light"] .sam2-floating-toolkit > div[style*="borderTop"] button,
+[data-theme="light"] .ai-floating-toolkit > div[style*="borderTop"] button { color: #455263 !important; background: #edf1f5 !important; border-color: #d3dce6 !important; }
+[data-theme="light"] .sam2-model-select,
+[data-theme="light"] .sam2-yolo-prompt-input,
+[data-theme="light"] .sam2-yolo-class-search,
+[data-theme="light"] .sam2-yolo-class-browser,
+[data-theme="light"] .sam2-yolo-class-option { color: #435061; background: #f5f7f9; border-color: #d5dde7; }
+[data-theme="light"] .sam2-model-select option { color: #2e3947; background: #fff; }
+[data-theme="light"] .sam2-yolo-class-browser-head,
+[data-theme="light"] .sam2-yolo-class-browser-foot { color: #5e6b7b; border-color: #dce3eb; }
+[data-theme="light"] .sam2-yolo-class-option:hover:not(:disabled),
+[data-theme="light"] .sam2-yolo-class-option.is-selected { color: #26313e; background: #eaf0f6; border-color: #c2cedc; }
+[data-theme="light"] .sam2-yolo-class-check { background: #fff; border-color: #b8c3d0; }
+[data-theme="light"] .sam2-yolo-prompt-controls > label,
+[data-theme="light"] .sam2-yolo-prompt-controls > p,
+[data-theme="light"] .sam2-yolo-class-empty { color: #687585; }
+
+/* Model candidate comparison, prompt history, telemetry and review widgets */
+[data-theme="light"] :is(
+  .sam21-candidate-comparison,
+  .sam3-candidate,
+  .sam21-prompt-history,
+  .sam2-prompt-history,
+  .ai-model-status-card,
+  .ai-diagnostics-panel,
+  .sam2-yolo-quality-warning,
+  .sam2-candidate-review,
+  .sam3-candidate-review
+) {
+  color: #3c4857;
+  background-color: #f1f4f7;
+  border-color: #d5dde7;
+}
+[data-theme="light"] .sam21-candidate-heading strong,
+[data-theme="light"] .sam21-candidate-option-title,
+[data-theme="light"] .sam3-candidate-select > span,
+[data-theme="light"] .ai-model-status-table td,
+[data-theme="light"] .ai-model-status-table strong { color: #354252 !important; }
+[data-theme="light"] .sam21-candidate-heading span,
+[data-theme="light"] .sam21-candidate-option-area,
+[data-theme="light"] .sam2-prompt-history-heading,
+[data-theme="light"] .ai-model-status-table small { color: #718091 !important; }
+[data-theme="light"] .sam21-candidate-option,
+[data-theme="light"] .sam21-prompt-chip,
+[data-theme="light"] .sam3-candidate-actions button {
+  color: #4c5969;
+  background: #f9fafb;
+  border-color: #d3dce6;
+}
+[data-theme="light"] .sam21-candidate-option:hover { color: #27313d; background: #eaf0f6; border-color: #c2cedc; }
+[data-theme="light"] .sam21-candidate-option.is-selected { color: #a94325; background: #fbece5; border-color: #dfa68f; }
+[data-theme="light"] .sam21-candidate-option-score { color: #b34f31; }
+[data-theme="light"] .sam21-prompt-chip.is-positive { color: #326b43; background: #edf7ef; border-color: #c8e2cd; }
+[data-theme="light"] .sam21-prompt-chip.is-negative { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
+[data-theme="light"] .sam21-prompt-chip.is-box { color: #98603b; background: #fbf1e8; border-color: #ecd3bd; }
+[data-theme="light"] .sam21-prompt-chip > button { color: #718091; }
+[data-theme="light"] .sam21-prompt-chip > button:hover:not(:disabled) { color: #a94325; background: #f4e6e0; }
+[data-theme="light"] .sam2-yolo-quality-warning { color: #78552e; background: #fbf3e7; border-color: #ead8bb; }
+[data-theme="light"] .sam2-yolo-quality-warning strong { color: #81552b; }
+[data-theme="light"] .sam2-yolo-quality-warning ul { color: #6d6254; }
+[data-theme="light"] .ai-model-status-table tr + tr td,
+[data-theme="light"] .ai-model-status-table tr:last-child td + td { border-color: #dce3eb; }
+
+/* Small, often overlooked controls and scrollbars */
+[data-theme="light"] .studio-raster-size-popup,
+[data-theme="light"] .studio-format-options,
+[data-theme="light"] .standalone-library-sort-menu { color: #435061; background: #fbfcfd; border-color: #d4dce6; box-shadow: 0 8px 25px #26313e20; }
+[data-theme="light"] .studio-raster-size-popup output { color: #354252; }
+[data-theme="light"] .studio-raster-size-popup input { accent-color: #d85c38; }
+[data-theme="light"] .studio-image-nav-button:disabled { color: #a1aab6; background: #edf0f4; }
+[data-theme="light"] .studio-error { color: #a34e40; background: #fff1ed; border-color: #edc9bf; }
+[data-theme="light"] .studio-save { color: #fff; background: #d85c38; border-color: #d85c38; }
+[data-theme="light"] .class-delete-actions button { color: #536071; background: #f0f3f6; border-color: #d3dce6; }
+[data-theme="light"] .class-delete-actions .class-delete-confirm { color: #fff; background: #c65338; border-color: #c65338; }
+[data-theme="light"] .pm-dialog-danger-button,
+[data-theme="light"] .pm-secondary-actions .icon-button.danger { color: #a34235; background: #fff2ee; border-color: #ecc9c0; }
+[data-theme="light"] .dataset-danger-button { color: #a34235; background: #fff2ee; border-color: #ecc9c0; }
+[data-theme="light"] .standalone-delete-confirm { color: #fff; background: #c65338; border-color: #c65338; }
+[data-theme="light"] * { scrollbar-color: #bdc7d3 transparent; }
+[data-theme="light"] *::-webkit-scrollbar-track { background: #e8edf2; }
+[data-theme="light"] *::-webkit-scrollbar-thumb { background: #bdc7d3; border-color: #e8edf2; }
+[data-theme="light"] *::-webkit-scrollbar-thumb:hover { background: #9eabba; }
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="light"] *,
+  [data-theme="light"] *::before,
+  [data-theme="light"] *::after { scroll-behavior: auto; }
+}
+
+/* Remaining model-specific panels: help, YOLO controls and SAM 3 review */
+[data-theme="light"] .sam2-help-panel {
+  color: #34404e;
+  background: #fbfcfd;
+  border-color: #d4dce6;
+  box-shadow: 0 18px 50px #26313e24;
+}
+[data-theme="light"] .sam2-help-heading,
+[data-theme="light"] .sam2-help-workflow,
+[data-theme="light"] .sam2-help-step,
+[data-theme="light"] .sam2-help-note {
+  color: #455263;
+  background: #f1f4f7;
+  border-color: #dce3eb;
+}
+[data-theme="light"] .sam2-help-title-copy h2,
+[data-theme="light"] .sam2-help-step > div > strong { color: #2c3744; }
+[data-theme="light"] .sam2-help-title-copy > p,
+[data-theme="light"] .sam2-help-step > div > p,
+[data-theme="light"] .sam2-help-note > p,
+[data-theme="light"] .sam2-help-footer > span { color: #6b7888; }
+[data-theme="light"] .sam2-help-workflow-heading,
+[data-theme="light"] .sam2-help-workflow-heading span:last-child { color: #657181; }
+[data-theme="light"] .sam2-help-step-number { color: #bd4d2b; background: #f8e5dc; border-color: #e8c2b2; }
+[data-theme="light"] .sam2-help-done,
+[data-theme="light"] .sam2-help-done:hover { color: #fff; background: #d85c38; border-color: #d85c38; }
+[data-theme="light"] .sam2-toolkit-help,
+[data-theme="light"] .sam2-toolkit-help:hover { color: #586575; background: #f0f3f7; border-color: #d3dce6; }
+[data-theme="light"] .sam2-help-overlay { background: #27313d70; }
+[data-theme="light"] .sam2-yolo-intro,
+[data-theme="light"] .sam2-yolo-controls,
+[data-theme="light"] .sam2-yolo-review,
+[data-theme="light"] .sam2-yolo-candidate,
+[data-theme="light"] .sam2-yolo-runtime,
+[data-theme="light"] .sam3-toolkit,
+[data-theme="light"] .sam3-candidate-list {
+  color: #455263;
+  background: #edf1f5;
+  border-color: #d8e0e9;
+}
+[data-theme="light"] .sam2-yolo-heading,
+[data-theme="light"] .sam2-yolo-control-heading,
+[data-theme="light"] .sam2-yolo-review-heading,
+[data-theme="light"] .sam2-yolo-candidate-top,
+[data-theme="light"] .sam2-yolo-model-line strong,
+[data-theme="light"] .sam2-yolo-candidate-top > div strong { color: #2e3947; }
+[data-theme="light"] .sam2-yolo-intro > p,
+[data-theme="light"] .sam2-yolo-model-line small,
+[data-theme="light"] .sam2-yolo-range-labels,
+[data-theme="light"] .sam2-yolo-review-heading small,
+[data-theme="light"] .sam2-yolo-candidate-top > div span,
+[data-theme="light"] .sam2-yolo-confidence small,
+[data-theme="light"] .sam2-yolo-empty,
+[data-theme="light"] .sam2-yolo-license { color: #6b7888; }
+[data-theme="light"] .sam2-yolo-model-mark { color: #bd4d2b; background: #f8e5dc; }
+[data-theme="light"] .sam2-yolo-experimental { color: #93602f; background: #fbf1e3; border-color: #ecd7b9; }
+[data-theme="light"] .sam2-yolo-run,
+[data-theme="light"] .sam2-yolo-candidate-actions .sam2-yolo-accept { color: #fff; background: #d85c38; border-color: #d85c38; }
+[data-theme="light"] .sam2-yolo-candidate-actions button,
+[data-theme="light"] .sam3-prompt-row button,
+[data-theme="light"] .sam3-candidate-save { color: #4c5969; background: #f8f9fb; border-color: #d3dce6; }
+[data-theme="light"] .sam2-yolo-candidate-actions .sam2-yolo-reject { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
+[data-theme="light"] .sam2-yolo-status { color: #526071; background: #e7edf4; border-color: #d5dde7; }
+[data-theme="light"] .sam2-yolo-status.is-ready { color: #326b43; background: #edf7ef; border-color: #c8e2cd; }
+[data-theme="light"] .sam2-yolo-status.has-error { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
+[data-theme="light"] .sam2-yolo-error { color: #9b4f3e; background: #fff1ed; border-color: #edc9bf; }
+[data-theme="light"] .sam2-yolo-empty-mark { color: #bd4d2b; background: #f8e5dc; }
+[data-theme="light"] .sam2-yolo-range { accent-color: #d85c38; }
+[data-theme="light"] .sam2-yolo-range::-webkit-slider-thumb { border-color: #fff; background: #d85c38; }
+[data-theme="light"] .sam2-yolo-range::-moz-range-thumb { border-color: #fff; background: #d85c38; }
+[data-theme="light"] .sam3-prompt-row input { color: #27313d; background: #fff; border-color: #d3dce6; }
+[data-theme="light"] .sam3-candidate { color: #435061; background: #f8f9fb; border-color: #d5dde7; }
+[data-theme="light"] .sam3-candidate.active { background: #fbece5; border-color: #dfa68f; }
+[data-theme="light"] .sam3-candidate-select strong { color: #354252; }
+[data-theme="light"] .sam3-candidate-save:hover:not(:disabled) { color: #a94325; background: #fbece5; border-color: #dfa68f; }
+[data-theme="light"] .sam2-clear-prompts,
+[data-theme="light"] .sam2-clear-prompts:hover:not(:disabled) { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
+[data-theme="light"] .sam2-clear-prompts:disabled { color: #a0aab6; background: #f0f3f6; border-color: #dce3eb; }
+[data-theme="light"] .sam2-model-availability { color: #6b7888; }
+[data-theme="light"] .ai-model-status .ai-model-phase-error,
+[data-theme="light"] .ai-model-status-error { color: #9b4f3e; background: #fff1ed; border-color: #edc9bf; }
+[data-theme="light"] .ai-model-status-error button { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
+[data-theme="light"] .ai-model-status .ai-model-phase-loading,
+[data-theme="light"] .ai-model-status .ai-model-phase-encoding,
+[data-theme="light"] .ai-model-status .ai-model-phase-decoding { color: #8a642e; background: #fbf3e5; border-color: #ecd9bb; }
+[data-theme="light"] .ai-model-status .ai-model-phase-ready { color: #326b43; background: #edf7ef; border-color: #c8e2cd; }
+[data-theme="light"] .ai-model-status .sam2-toolkit-runtime { color: #455263; background: #edf1f5; }
+[data-theme="light"] .ai-model-status .sam2-toolkit-runtime small { color: #718091; }
+[data-theme="light"] .ai-model-status .sam2-toolkit-runtime button { color: #4c5969; background: #f8f9fb; border-color: #d3dce6; }
+[data-theme="light"] .sam2-toolkit-ready { color: #7a6846; background: #f7f1e5; border-color: #e9dcc1; }
+[data-theme="light"] .sam2-toolkit-ready.is-ready { color: #326b43; background: #edf7ef; border-color: #c8e2cd; }
+[data-theme="light"] .sam2-toolkit-ready.has-error { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
