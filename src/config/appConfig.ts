@@ -50,6 +50,7 @@ export type ModelManifest = {
       fetchConcurrency: number;
     };
     assets: { webgpu?: string[]; wasmEncoderParts?: string[]; wasmDecoder?: string; default?: string; profile?: string; imageEncoder?: string; languageEncoder?: string; decoder?: string; tokenizer?: string; imageEncoderStandard?: string };
+    assetMetadata?: Record<string, { size?: number; sha256?: string }>;
     license: string;
   }>;
 };
