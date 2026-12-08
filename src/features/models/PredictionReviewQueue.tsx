@@ -11,7 +11,7 @@ import type {
 } from "../datasets/types";
 import { vectorizeBinaryMask } from "../annotation/vectorOperations";
 import type { VectorAnnotation } from "../annotation/vectorGeometry";
-import type { PredictionCandidate, PredictionReviewStatus } from "./modelTypes";
+import type { PredictionCandidate } from "./modelTypes";
 import { maskToSvgPath } from "./maskToSvgPath";
 
 type Filter = "pending" | "accepted" | "rejected" | "all";
