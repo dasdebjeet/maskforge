@@ -6341,14 +6341,14 @@ body {
   border: 1px solid #303741;
   border-radius: 8px;
   color: #c5c9cf;
-  background: #202832;
+  background: #1d2025;
   font-size: 10px;
   transition: border-color .18s ease, background .18s ease;
 }
 .standalone-library-sort-trigger:hover,
 .standalone-library-sort.is-open .standalone-library-sort-trigger {
   border-color: #4a535f;
-  background: #20262d;
+  background: #1d2025;
 }
 .standalone-library-sort-trigger > svg { color: #818b97; }
 .standalone-library-sort-menu {
@@ -6358,7 +6358,7 @@ body {
   padding: 5px;
   border: 1px solid #343c46;
   border-radius: 9px;
-  background: #1b2026;
+  background: #1d2025;
   box-shadow: 0 14px 34px #0008;
 }
 .standalone-library-sort-option { border-radius: 6px; }
