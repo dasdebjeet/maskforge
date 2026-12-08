@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+
+- Add a split-aware Dataset AI Studio foundation with project-scoped image workflow summaries and links back to dataset management and Annotation Studio.
+
+# Changelog
+
+## Unreleased
 - Add a dedicated `/annotate` user guide covering annotation workflows, local and GitHub Pages asset delivery, online setup, offline caching, troubleshooting and data safety. Add individual guides and a comparison table for all five shipped AI Assist models, plus shared model/training artifact conventions. Standardize every README with the centered MaskForge logo and brand header.
 - Add SAM 3 to the planned model evaluation list for text, exemplar and visual-prompt concept segmentation; keep it unavailable until checkpoint access, Meta SAM License review and browser inference validation are complete.
 - Remove the non-working RF-DETR Seg option, its ONNX worker and review component, and its model-catalog entry from AI Assist.
