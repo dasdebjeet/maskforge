@@ -47,6 +47,12 @@
       "assets": {
         "default": "yolo11n-seg.onnx"
       },
+      "assetMetadata": {
+        "yolo11n-seg.onnx": {
+          "size": 12201113,
+          "sha256": "0ee74e610a1ac056887a380bc645743d0e475d04a3b49a42ccdc09bb69f346f0"
+        }
+      },
       "license": "AGPL-3.0"
     },
     "yolo26n-seg": {
