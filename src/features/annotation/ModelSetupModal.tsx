@@ -62,6 +62,7 @@ export function ModelSetupModal() {
     const body = document.body;
     const scrollY = window.scrollY;
     const previousHtmlOverflow = html.style.overflow;
+    const previousHtmlOverscrollBehavior = html.style.overscrollBehavior;
     const previousBodyStyles = {
       position: body.style.position,
       top: body.style.top,
@@ -90,7 +91,7 @@ export function ModelSetupModal() {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       html.style.overflow = previousHtmlOverflow;
-      html.style.overscrollBehavior = "";
+      html.style.overscrollBehavior = previousHtmlOverscrollBehavior;
       Object.assign(body.style, previousBodyStyles);
       window.scrollTo(0, scrollY);
     };
