@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Download, HardDriveDownload, LoaderCircle, X, AlertCircle, WifiOff } from "lucide-react";
 
 const MANAGER_URL = "http://127.0.0.1:4179";
+const LOCAL_APP_HOSTS = new Set(["localhost", "127.0.0.1"]);
 const MODEL_LABELS = [
   { id: "sam2.1-tiny", name: "SAM 2.1 Tiny", detail: "Interactive point and box segmentation" },
   { id: "sam3", name: "SAM 3", detail: "Promptable image segmentation" },
@@ -26,6 +27,12 @@ export function ModelSetupModal() {
   const allReady = useMemo(() => MODEL_LABELS.every(model => models[model.id]?.ready), [models]);
 
   const refreshStatus = useCallback(async () => {
+    if (!LOCAL_APP_HOSTS.has(window.location.hostname)) {
+      setManagerOnline(false);
+      setMessage("Local model setup is available when running MaskForge from a local checkout.");
+      setHasChecked(true);
+      return;
+    }
     try {
       const response = await fetch(MANAGER_URL + "/api/status", { cache: "no-store" });
       if (!response.ok) throw new Error("Local Model Manager is unavailable.");
@@ -52,7 +59,7 @@ export function ModelSetupModal() {
   }, [hasChecked, managerOnline, allReady]);
 
   useEffect(() => {
-    if (managerOnline) return;
+    if (managerOnline || !LOCAL_APP_HOSTS.has(window.location.hostname)) return;
     const retry = window.setInterval(() => { void refreshStatus(); }, 4000);
     return () => window.clearInterval(retry);
   }, [managerOnline, refreshStatus]);
