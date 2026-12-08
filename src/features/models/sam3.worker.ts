@@ -49,50 +49,45 @@ function patchLimits(id: number) {
   };
   limitsPatched = true;
 }
-async function cachedBytes(url: string, label: string, id: number): Promise<ArrayBuffer> {
+async function cachedBytes(url: string, label: string, id: number, expectedSize?: number): Promise<ArrayBuffer> {
   let cache: Cache | null = null;
   try { cache = await caches.open(CACHE_NAME); } catch { log(id, "Persistent browser cache is unavailable; using the normal HTTP cache."); }
   const cached = cache ? await cache.match(url).catch(() => undefined) : undefined;
-  if (cached) { log(id, label + " loaded from browser model cache."); return cached.arrayBuffer(); }
-  progress(id, "Downloading " + label + "…");
-  let response: Response;
-  try { response = await fetch(url, { mode: "cors", cache: "force-cache",  }); }
-  catch (error) { throw new Error(label + " could not be fetched from the MaskForge chunked asset branch URL. URL: " + url + ". " + (error instanceof Error ? error.message : String(error))); }
-  if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + "). URL: " + url);
-  const total = Number(response.headers.get("content-length")) || 0;
-  // Cache the response stream in parallel instead of copying the 771 MiB model
-  // buffer a second time just to persist it.
-  const cacheWrite = cache ? cache.put(url, response.clone()).catch(() => {
-    log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy.");
-  }) : Promise.resolve();
-  const reader = response.body?.getReader();
-  if (!reader) {
-    const bytes = await response.arrayBuffer();
-    await cacheWrite;
-    return bytes;
-  }
-  const chunks: Uint8Array[] = [];
-  let received = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        chunks.push(value);
-        received += value.byteLength;
-        progress(id, total ? "Downloading " + label + " · " + Math.round(received / total * 100) + "%" : "Downloading " + label + " · " + (received / 1048576).toFixed(0) + " MiB", total ? Math.round(received / total * 100) : undefined);
+  if (cached) {
+    try {
+      const bytes = await cached.arrayBuffer();
+      if (expectedSize === undefined || bytes.byteLength === expectedSize) {
+        log(id, label + " loaded from browser model cache.");
+        return bytes;
       }
+      log(id, label + " cache entry invalidated (expected " + expectedSize + " bytes, found " + bytes.byteLength + ").");
+    } catch {
+      log(id, label + " cache entry could not be read and was invalidated.");
     }
-  } catch (error) {
-    throw new Error(label + " response body failed while reading " + url + ": " + (error instanceof Error ? error.message : String(error)));
+    await cache?.delete(url).catch(() => false);
   }
-  const bytes = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  await cacheWrite;
-  log(id, label + " downloaded (" + (received / 1048576).toFixed(1) + " MiB).");
-  return bytes.buffer;
-
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    progress(id, "Downloading " + label + (attempt ? " · retrying…" : "…"));
+    try {
+      const response = await fetch(url, { mode: "cors", cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const bytes = await response.arrayBuffer();
+      if (!bytes.byteLength) throw new Error("the downloaded asset is empty");
+      if (expectedSize !== undefined && bytes.byteLength !== expectedSize) {
+        throw new Error("size mismatch: expected " + expectedSize + " bytes, received " + bytes.byteLength);
+      }
+      if (cache) await cache.put(url, new Response(bytes.slice(0), { headers: { "content-length": String(bytes.byteLength) } }))
+        .catch(() => log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."));
+      log(id, label + " downloaded (" + (bytes.byteLength / 1048576).toFixed(1) + " MiB).");
+      return bytes;
+    } catch (error) {
+      lastError = error;
+      await cache?.delete(url).catch(() => false);
+      if (attempt === 0) log(id, label + " download failed; retrying once from " + url + ".");
+    }
+  }
+  throw new Error(label + " failed to download from " + url + " after retry: " + (lastError instanceof Error ? lastError.message : String(lastError)));
 }
 /** Fetch at most three chunks concurrently, preserve their order, and cache each part independently. */
 async function cachedObjectUrl(urls: string[], label: string, id: number, expectedBytes: number[]): Promise<string> {
@@ -162,8 +157,8 @@ async function cachedObjectUrl(urls: string[], label: string, id: number, expect
   log(id, label + " ready · " + (blob.size / 1048576).toFixed(1) + " MiB across " + urls.length + " parts · " + (performance.now() - started).toFixed(0) + " ms.");
   return URL.createObjectURL(blob);
 }
-async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
-  const gz = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer][0], "CLIP tokenizer vocabulary", id);
+async function createTokenizer(id: number, assetUrls: Record<string, string[]>, expectedSize: number) {
+  const gz = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer][0], "CLIP tokenizer vocabulary", id, expectedSize);
   const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
   const text = await new Response(stream).text();
   const lines = text.split("\n").slice(1, 49152 - 256 - 2 + 1);
@@ -230,7 +225,7 @@ async function initialize(id: number) {
   const resolvedAssets = await resolveSam3AssetUrls();
   const assetUrls = resolvedAssets.urls;
   log(id, "Resolved chunked SAM 3 assets from the MaskForge sam3-assets branch for release " + RELEASE_TAG + ".");
-  tokenizer = await createTokenizer(id, assetUrls);
+  tokenizer = await createTokenizer(id, assetUrls, resolvedAssets.expectedBytes[ASSET_NAMES.tokenizer][0]);
   const imageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.image], "SAM 3 FP16 fused image encoder", id, resolvedAssets.expectedBytes[ASSET_NAMES.image]);
   progress(id, "Creating SAM 3 image encoder session…");
   const imageSessionStarted = performance.now();
