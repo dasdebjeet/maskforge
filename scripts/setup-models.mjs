@@ -200,6 +200,9 @@ async function prepareRuntime(version) {
     "ort-wasm-simd-threaded.wasm",
     "ort-wasm-simd-threaded.jsep.mjs",
     "ort-wasm-simd-threaded.jsep.wasm",
+    // The WebGPU build dynamically imports the Asyncify variant at runtime.
+    "ort-wasm-simd-threaded.asyncify.mjs",
+    "ort-wasm-simd-threaded.asyncify.wasm",
   ];
   for (const filename of files) {
     await download(new URL(filename, base).toString(), join(runtimeDirectory, filename));
