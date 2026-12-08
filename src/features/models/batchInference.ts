@@ -26,6 +26,7 @@ export type BatchInferenceResult = {
   savedCandidates: number;
   detections: number;
   failedImages: Array<{ imageId: string; imageName: string; message: string }>;
+  diagnostics: Array<{ imageId: string; imageName: string; outputContract: string; rawRows: number; aboveThreshold: number; validBoxes: number; emptyMasks: number; maxScore: number | null }>;
   cancelled: boolean;
   backend: "webgpu" | "wasm";
   modelVersion: string;
@@ -47,6 +48,7 @@ type WorkerReply = {
   inputHeight?: number;
   candidates?: WorkerCandidate[];
   message?: string;
+  diagnostics?: { outputContract?: string; rawRows?: number; aboveThreshold?: number; validBoxes?: number; emptyMasks?: number; maxScore?: number | null };
 };
 type PendingRequest = {
   resolve: (reply: WorkerReply) => void;
@@ -121,6 +123,7 @@ export async function runYoloBatchInference(options: {
 
   const runId = crypto.randomUUID();
   const failedImages: BatchInferenceResult["failedImages"] = [];
+  const diagnostics: BatchInferenceResult["diagnostics"] = [];
   let savedCandidates = 0;
   let detections = 0;
   let completed = 0;
@@ -242,6 +245,16 @@ export async function runYoloBatchInference(options: {
         const reply = await send("predict", { bitmap, threshold: confidenceThreshold, classIndices }, [bitmap]);
         if (reply.type !== "predictions" || !reply.candidates) throw new Error(reply.message || "The model returned no prediction payload.");
         const elapsedMs = Number((performance.now() - started).toFixed(1));
+        diagnostics.push({
+          imageId: image.id,
+          imageName: image.name,
+          outputContract: reply.diagnostics?.outputContract ?? "unknown",
+          rawRows: reply.diagnostics?.rawRows ?? 0,
+          aboveThreshold: reply.diagnostics?.aboveThreshold ?? reply.candidates.length,
+          validBoxes: reply.diagnostics?.validBoxes ?? reply.candidates.length,
+          emptyMasks: reply.diagnostics?.emptyMasks ?? 0,
+          maxScore: reply.diagnostics?.maxScore ?? null,
+        });
         const runtime: ModelRuntime = backend === "webgpu" ? "browser-webgpu" : "browser-wasm";
         const candidateModelId = modelId === "yoloe-26n-seg" ? "yoloe-26n-seg-local"
           : modelId === "yolo11n-seg" ? "yolo11n-seg-local" : "yolo-seg-local";
@@ -299,12 +312,15 @@ export async function runYoloBatchInference(options: {
       progress("saving", `Saved predictions for ${image.name}.`, image.name);
     }
 
-    progress("complete", "Batch inference finished. All saved predictions are pending human review.");
-    return { runId, modelId, completed, savedCandidates, detections, failedImages, cancelled: false, backend, modelVersion };
+    const completionMessage = savedCandidates > 0
+      ? `Batch inference finished. ${savedCandidates} prediction candidates are pending human review.`
+      : "Batch inference finished, but no prediction candidates were produced. Check the per-image diagnostics below.";
+    progress("complete", completionMessage);
+    return { runId, modelId, completed, savedCandidates, detections, failedImages, diagnostics, cancelled: false, backend, modelVersion };
   } catch (error) {
     if (signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
       progress("cancelled", "Batch inference cancelled. Predictions saved before cancellation remain available for review.");
-      return { runId, modelId, completed, savedCandidates, detections, failedImages, cancelled: true, backend, modelVersion };
+      return { runId, modelId, completed, savedCandidates, detections, failedImages, diagnostics, cancelled: true, backend, modelVersion };
     }
     throw error;
   } finally {
