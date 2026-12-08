@@ -1,6 +1,6 @@
 import "./DatasetSplitEvaluation.css";
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CheckCircle2, Eye, FlaskConical, Play, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, FlaskConical, Play } from "lucide-react";
 import { getAnnotation, getProjectPredictionCandidates } from "../../storage/database";
 import type { ImportedImage, StoredAnnotationRecord } from "../datasets/types";
 import type { VectorAnnotation } from "../annotation/vectorGeometry";
