@@ -1,3 +1,4 @@
+import "./BatchInferencePanel.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, CircleStop, Cpu, Play, RefreshCw } from "lucide-react";
 import { getProjectPredictionCandidates } from "../../storage/database";
