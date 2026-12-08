@@ -27,6 +27,10 @@ async function uploadImages(page) {
     { name: "studio-first.png", mimeType: "image/png", buffer: first },
     { name: "studio-second.png", mimeType: "image/png", buffer: second },
   ]);
+  // Wait for the complete multi-file import before opening the first image.
+  // Otherwise the studio can briefly expose only the first item and disable
+  // image navigation while the second file is still being committed.
+  await expect(page.getByRole("button", { name: "Open studio-second.png for annotation" })).toBeVisible();
   await page.getByRole("button", { name: "Open studio-first.png for annotation" }).click();
   await expect(page.locator(".studio-vector-layer")).toBeVisible();
   await expect(page.locator(".studio-file strong")).toHaveText("studio-first.png");
