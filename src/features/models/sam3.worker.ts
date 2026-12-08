@@ -18,7 +18,7 @@ async function resolveReleaseAssets(): Promise<Record<string, string[]>> {
   if (!releaseAssetsPromise) {
     releaseAssetsPromise = (async () => {
       const isLocalHost = globalThis.location.hostname === "localhost" || globalThis.location.hostname === "127.0.0.1";
-      const localBase = new URL(import.meta.env.BASE_URL + "models/sam3/", globalThis.location.origin).toString().replace(/\\/$/, "");
+      const localBase = new URL(import.meta.env.BASE_URL + "models/sam3/", globalThis.location.origin).toString().slice(0, -1);
       let assetBase = ASSET_BASE;
       let response: Response;
       if (isLocalHost) {
