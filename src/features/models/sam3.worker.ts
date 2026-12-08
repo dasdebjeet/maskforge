@@ -161,16 +161,20 @@ async function cachedObjectUrl(urls: string[], label: string, id: number, expect
   log(id, label + " ready · " + (blob.size / 1048576).toFixed(1) + " MiB across " + urls.length + " parts · " + (performance.now() - started).toFixed(0) + " ms.");
   return URL.createObjectURL(blob);
 }
-const TOKENIZER_HEADER = /^(?:bpe_simple_vocab_16e6\.txt)?#version:\s*0\.2(?=\s|$)/;
+const TOKENIZER_HEADER_PREFIX = "#version: 0.2";
+const TOKENIZER_SOURCE_PREFIX = "bpe_simple_vocab_16e6.txt#version: 0.2";
 
-function hasTokenizerHeader(text: string) {
-  return TOKENIZER_HEADER.test(text.replace(/^\uFEFF/, ""));
+function stripTokenizerHeader(text: string) {
+  const normalized = text.replace(/^\uFEFF/, "");
+  if (normalized.startsWith(TOKENIZER_SOURCE_PREFIX)) return normalized.slice(TOKENIZER_SOURCE_PREFIX.length);
+  if (normalized.startsWith(TOKENIZER_HEADER_PREFIX)) return normalized.slice(TOKENIZER_HEADER_PREFIX.length);
+  return null;
 }
 
 function isTokenizerPayload(bytes: ArrayBuffer) {
   const view = new Uint8Array(bytes);
   if (view.length >= 2 && view[0] === 0x1f && view[1] === 0x8b) return true;
-  return hasTokenizerHeader(new TextDecoder().decode(bytes.slice(0, 256)));
+  return stripTokenizerHeader(new TextDecoder().decode(bytes.slice(0, 256))) !== null;
 }
 async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
   // Validate cached bytes before accepting them. Older builds could persist an
@@ -188,13 +192,15 @@ async function createTokenizer(id: number, assetUrls: Record<string, string[]>) 
     throw new Error("CLIP tokenizer gzip decompression failed: " + (error instanceof Error ? error.message : String(error)));
   }
   decoded = decoded.replace(/^\uFEFF/, "");
-  if (!hasTokenizerHeader(decoded)) {
+  const mergeTextWithoutHeader = stripTokenizerHeader(decoded);
+  if (mergeTextWithoutHeader === null) {
     const preview = JSON.stringify(decoded.slice(0, 160));
-    throw new Error("CLIP tokenizer vocabulary has an invalid header after download/decompression: " + preview);
+    const codes = Array.from(decoded.slice(0, 48), character => character.charCodeAt(0)).join(",");
+    throw new Error("CLIP tokenizer vocabulary has an invalid header after download/decompression: " + preview + " (leading character codes: " + codes + ")");
   }
-  // Normalize the header explicitly. Some local static servers expose the
-  // source filename before the version marker and may normalize its separator.
-  const mergeText = decoded.replace(TOKENIZER_HEADER, "").trim();
+  // Remove the known header using literal prefix matching, without regex or
+  // newline assumptions for the locally served vocabulary.
+  const mergeText = mergeTextWithoutHeader.trim();
   const mergeTokens = mergeText.split(/\s+/).slice(0, 2 * (49152 - 256 - 2));
   const merges: string[][] = [];
   for (let index = 0; index + 1 < mergeTokens.length; index += 2) {
