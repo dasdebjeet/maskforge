@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import "./DatasetAIStudio.css";
-import { getImageWorkflow } from "../../storage/database";
+import { getProjectImageWorkflows } from "../../storage/database";
 import {
   ArrowRight, BrainCircuit, CheckCircle2, CircleAlert, Database,
   Image as ImageIcon, Layers3, LockKeyhole, Sparkles,
@@ -39,8 +39,8 @@ export function DatasetAIStudio({
     let cancelled = false;
     if (!activeProject) { setProjectWorkflow({}); return; }
     setProjectWorkflow({});
-    void Promise.all(datasetImages.map(async image => [image.id, await getImageWorkflow(image.id, activeProject.id)] as const))
-      .then(entries => { if (!cancelled) setProjectWorkflow(Object.fromEntries(entries.filter((entry): entry is readonly [string, ImageWorkflowStatus] => Boolean(entry[1])))); })
+    void getProjectImageWorkflows(activeProject.id)
+      .then(statuses => { if (!cancelled) setProjectWorkflow(statuses); })
       .catch(() => { if (!cancelled) setProjectWorkflow({}); });
     return () => { cancelled = true; };
   }, [datasetImages, activeProject?.id]);
