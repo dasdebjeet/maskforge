@@ -138,7 +138,7 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 - [x] Add a split-aware dataset preparation workspace with project-scoped workflow status summaries.
 - [x] Add eligible YOLO batch inference adapters and cancellable job lifecycle.
 - [x] Persist lossless prediction candidates with model/runtime/run/split provenance.
-- [ ] Add confidence-prioritised accept/reject/correct review queue.
+- [x] Add candidate mask previews, confidence advisories, accept/reject decisions, and Annotation Studio correction routing.
 
 ## Milestone 5 — Semi-supervised experiments
 
