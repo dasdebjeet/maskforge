@@ -31,6 +31,31 @@ function getWorker() {
   };
   return sharedWorker;
 }
+export async function releaseSam3Model(): Promise<void> {
+  const worker = sharedWorker;
+  if (!worker) return;
+  const id = ++nextId;
+  await new Promise<void>(resolve => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      pendingListeners.delete(id);
+      if (sharedWorker === worker) {
+        worker.terminate();
+        sharedWorker = null;
+        pendingListeners.clear();
+      }
+      resolve();
+    };
+    const timeout = window.setTimeout(finish, 8000);
+    pendingListeners.set(id, reply => {
+      if (reply.type === "disposed" || reply.type === "error") finish();
+    });
+    worker.postMessage({ id, type: "dispose" });
+  });
+}
 export type Sam3Adapter = {
   initialize(): void;
   encode(bitmap: ImageBitmap): void;
