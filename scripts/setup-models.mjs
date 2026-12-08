@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -45,7 +45,7 @@ async function download(url, destination, expected = {}) {
       const total = expected.size || Number(response.headers.get("content-length"));
       if (Number.isFinite(total) && total > 0) {
         const progress = Math.min(100, Math.floor(received / total * 100));
-        if (progress === 100 || progress >= lastProgress + 5) { lastProgress = progress; console.log(`[progress] ${destination.split(/[\\\\/]/).pop()} ${progress}`); }
+        if (progress === 100 || progress >= lastProgress + 5) { lastProgress = progress; console.log(`[progress] ${basename(destination)} ${progress}`); }
       }
       if (expected.size && received > expected.size) return callback(new Error("Downloaded asset exceeded its published size."));
       callback(null, chunk);
