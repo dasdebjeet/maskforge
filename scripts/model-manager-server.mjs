@@ -89,7 +89,11 @@ const server = createServer(async (req, res) => {
       cwd: root, windowsHide: true, stdio: ["ignore", "pipe", "pipe"],
     });
     job.stdout.on("data", chunk => {
-      for (const line of chunk.toString().split(/\r?\n/).filter(Boolean)) publish("log", { state: "downloading", message: line });
+      for (const line of chunk.toString().split(/\r?\n/).filter(Boolean)) {
+        const progress = line.match(/^\[progress\] (.+) (\d+)$/);
+        if (progress) publish("progress", { state: "downloading", asset: progress[1], progress: Number(progress[2]), message: `Downloading ${progress[1]} · ${progress[2]}%` });
+        else publish("log", { state: "downloading", message: line });
+      }
     });
     job.stderr.on("data", chunk => {
       for (const line of chunk.toString().split(/\r?\n/).filter(Boolean)) publish("log", { state: "downloading", level: "error", message: line });
