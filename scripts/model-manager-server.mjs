@@ -32,7 +32,8 @@ function publish(event, data) {
 function isLocalRequest(req) {
   const origin = req.headers.origin;
   const host = req.headers.host ?? "";
-  return (!origin || allowedOrigins.has(origin)) && /^(localhost|127\.0\.0\.1)(:\\d+)?$/.test(host);
+  const localHost = host === "localhost" || host.startsWith("localhost:") || host === "127.0.0.1" || host.startsWith("127.0.0.1:");
+  return (!origin || allowedOrigins.has(origin)) && localHost;
 }
 async function getStatus() {
   return await new Promise(resolveStatus => {
