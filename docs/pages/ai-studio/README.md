@@ -45,7 +45,7 @@ flowchart TD
 - Completed image predictions are committed immediately. Cancelling a run preserves candidates already saved.
 - A worker/model failure for one image is recorded and the queue attempts to continue with subsequent images.
 
-## Data safeguards
+## Human review workflow\n\n- Filter saved candidates by pending, accepted and rejected status.\n- Preview each source-sized raster mask over its image thumbnail, with confidence and quality advisories.\n- Accept assigns the selected project class, stores the lossless raster mask and vector contours in the project annotation record, and records the accepted candidate ID.\n- Reject updates the review status without deleting the candidate or its original model output.\n- Open to correct routes the source image into Annotation Studio; the pending candidate remains available until a review decision is made.\n\n## Data safeguards
 
 - Validation and test images must never enter the training or pseudo-label pool.
 - Model output must not overwrite human-authored annotations.
@@ -57,7 +57,7 @@ flowchart TD
 
 1. Batch inference adapter and job lifecycle (progress, cancellation, cleanup).
 2. Prediction persistence and provenance.
-3. Candidate review queue with accept, reject, and correct actions.
+3. [x] Candidate review queue with mask previews, confidence and quality advisories, accept/reject decisions, and Annotation Studio correction routing.
 4. Dataset snapshot and training handoff.
 
 ## Dependencies
