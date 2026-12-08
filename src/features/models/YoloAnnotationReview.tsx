@@ -208,6 +208,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     setStatus(`Downloading hosted ${modelLabel} ONNX weights…`);
     try {
       const manifest = await getModelManifest();
+      if (loadGeneration !== loadGenerationRef.current) return;
       const model = manifest.models[modelId];
       const asset = model?.assets.default;
       if (model) modelVersionRef.current = model.version;
@@ -245,6 +246,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       onPreparationProgressChange?.({ active: false, progress: 100 });
       setStatus(`Hosted ${modelLabel} ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
     } catch (reason) {
+      if (loadGeneration !== loadGenerationRef.current) return;
       if (loadStartedAt.current !== null) { setLoadingMs(performance.now() - loadStartedAt.current); loadStartedAt.current = null; }
       logAiAssist(modelLabel, "initialize-failed", { error: reason }, "error");
       setError(reason instanceof Error ? reason.message : "Could not load the hosted YOLO model.");
