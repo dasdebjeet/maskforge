@@ -98,27 +98,29 @@ function classNameFor(modelId: BatchYoloModelId, classIndex: number, classNames:
 }
 
 /**
- * Runs the existing YOLO segmentation worker sequentially over training-split
- * images. Each prediction is persisted as an independent, pending review
- * candidate; this service never reads or writes human annotation records.
+ * Runs the YOLO segmentation worker sequentially over one explicit dataset split.
+ * Training runs create review candidates; validation/test runs are evaluation-only
+ * candidates and are never exposed in the Training review queue.
  */
 export async function runYoloBatchInference(options: {
   modelId: BatchYoloModelId;
   datasetId: string;
   projectId: string;
   images: ImportedImage[];
+  split?: "train" | "validation" | "test";
   confidenceThreshold: number;
   classPrompts?: string;
   signal: AbortSignal;
   onProgress?: (progress: BatchInferenceProgress) => void;
 }): Promise<BatchInferenceResult> {
+  const split = options.split ?? "train";
   const { modelId, datasetId, projectId, images, confidenceThreshold, signal, onProgress } = options;
-  if (!images.length) throw new Error("Select at least one training-split image.");
+  if (!images.length) throw new Error(`Select at least one ${split}-split image.`);
   if (!Number.isFinite(confidenceThreshold) || confidenceThreshold < 0.05 || confidenceThreshold > 0.95) {
     throw new Error("Confidence threshold must be between 0.05 and 0.95.");
   }
-  if (images.some(image => image.splitByDataset?.[datasetId] !== "train")) {
-    throw new Error("Batch pseudo-labelling only accepts images assigned to this dataset's training split.");
+  if (images.some(image => image.splitByDataset?.[datasetId] !== split)) {
+    throw new Error(`Evaluation can only process images assigned to this dataset's ${split} split.`);
   }
 
   const runId = crypto.randomUUID();
@@ -283,7 +285,7 @@ export async function runYoloBatchInference(options: {
               metadata: {
                 batchRunId: runId,
                 datasetId,
-                split: "train",
+                split,
                 confidenceThreshold,
                 query: result.query,
                 backend,
