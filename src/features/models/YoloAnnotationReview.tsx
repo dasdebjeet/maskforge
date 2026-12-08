@@ -238,6 +238,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       onPreparationProgressChange?.({ active: true, progress: 100 });
       ensureWorker();
       const reply = await send("init", { model: buffer, classNames }, [buffer]);
+      if (loadGeneration !== loadGenerationRef.current) return;
       if (reply.type !== "ready") throw new Error(reply.message || "The hosted model did not initialize.");
       if (loadStartedAt.current !== null) { setLoadingMs(performance.now() - loadStartedAt.current); loadStartedAt.current = null; }
       setModelInputSize({ width: reply.inputWidth ?? 640, height: reply.inputHeight ?? 640 });
