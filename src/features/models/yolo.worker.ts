@@ -1,4 +1,5 @@
 import { appConfig } from "../../config/appConfig";
+import { loadOnnxRuntimeModule } from "./loadOnnxRuntimeModule";
 type Backend = "webgpu" | "wasm";
 type TensorLike = { data: Float32Array | Uint8Array; dims: number[]; type?: string };
 type InputTensorMetadata = { name: string; isTensor: boolean; shape: readonly (number | string)[]; type?: string };
@@ -41,8 +42,8 @@ function reply(id: number, type: string, payload: Record<string, unknown> = {}, 
 }
 async function loadRuntime(): Promise<OrtLike> {
   if (ort) return ort;
-  const loaded = await import(/* @vite-ignore */ `${ORT_BASE}ort.webgpu.min.mjs`) as OrtLike;
-  loaded.env.wasm.wasmPaths = ORT_BASE;
+  const loaded = await loadOnnxRuntimeModule<OrtLike>(ORT_BASE);
+  loaded.env.wasm.wasmPaths = new URL(ORT_BASE, self.location.origin).toString();
   loaded.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2)) : 1;
   ort = loaded;
   return loaded;
