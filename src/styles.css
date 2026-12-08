@@ -6719,3 +6719,6 @@ body {
 .model-setup-primary .is-spinning { animation:model-setup-spin 1s linear infinite; }
 @keyframes model-setup-spin { to { transform:rotate(360deg); } }
 @media(max-width:520px) { .model-setup-modal { padding:19px; } .model-setup-row { min-height:58px; gap:8px; } .model-setup-footer > div { display:grid; grid-template-columns:1fr 1fr; } }
+
+.model-setup-progress { height:5px; overflow:hidden; border-radius:99px; background:#343b45; }
+.model-setup-progress > span { display:block; height:100%; border-radius:inherit; background:#d18a59; transition:width .18s ease; }
