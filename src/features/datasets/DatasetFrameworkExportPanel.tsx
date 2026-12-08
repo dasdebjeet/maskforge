@@ -146,6 +146,24 @@ async function prepareSemanticSegmentationExport(
       mask = new Uint8Array(image.width * image.height);
       warnings.push({ imageName: image.name, message: "No semantic labels found; exported as a background-only image." });
     }
+    // Accepted AI masks retain their exact binary pixels. Overlay them after vector
+    // rasterization so semantic exports do not silently replace the lossless mask
+    // with a contour approximation.
+    for (const raster of record?.rasterMasks ?? []) {
+      const cls = classById.get(raster.classId);
+      if (!cls || cls.value !== raster.classValue) {
+        blockers.push({ imageName: image.name, message: "An accepted raster mask references an unknown class." });
+        continue;
+      }
+      if (!raster.mask || raster.mask.width !== image.width || raster.mask.height !== image.height
+        || !(raster.mask.data instanceof Uint8Array) || raster.mask.data.length !== image.width * image.height) {
+        blockers.push({ imageName: image.name, message: "An accepted raster mask does not match the source image dimensions." });
+        continue;
+      }
+      for (let pixel = 0; pixel < raster.mask.data.length; pixel += 1) {
+        if (raster.mask.data[pixel] !== 0) mask[pixel] = raster.classValue;
+      }
+    }
     semanticImages.push({ id: image.id, name: image.name, width: image.width, height: image.height, mimeType: image.mimeType,
       original, split: split as Exclude<DatasetSplit, "unassigned">, semanticMask: mask,
       bundle: { annotations: vectors, classes, instances: (record?.instances ?? []) as AnnotationInstance[] } });
