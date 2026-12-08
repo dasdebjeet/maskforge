@@ -10,7 +10,8 @@
     "typecheck": "tsc -b --pretty",
     "test:e2e": "playwright test",
     "models:setup": "node scripts/setup-models.mjs",
-    "models:manager": "node scripts/model-manager-server.mjs"
+    "models:manager": "node scripts/model-manager-server.mjs",
+    "models:validate": "node --check scripts/setup-models.mjs && node --check scripts/model-manager-server.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
