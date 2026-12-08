@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, ArrowRight, ArrowUpRight, Bell, Check, ChevronDown, CircleHelp,
   Command, Database, FileImage, FolderKanban, Grid2X2, ImagePlus, Layers3,
-  Plus, Search, Settings2, Upload, X,
+  Plus, Search, Settings2, Sparkles, Upload, X,
 } from "lucide-react";
 import { getDatasets, getImages, getProjects, getProjectDatasetLinks, getStorageEstimate, saveDataset, saveProject } from "./storage/database";
 import { importImageFiles } from "./features/datasets/imageIngestion";
@@ -14,6 +14,7 @@ import { DatasetWorkspace } from "./features/datasets/DatasetWorkspace";
 import { GuidedProjectWizard } from "./features/projects/GuidedProjectWizard";
 import { Sam2Lab } from "./features/models/Sam2Lab";
 import { StandaloneAnnotate } from "./features/annotation/StandaloneAnnotate";
+import { DatasetAIStudio } from "./features/models/DatasetAIStudio";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
@@ -97,6 +98,7 @@ const navItems = [
   { label: "Projects", icon: FolderKanban },
   { label: "Datasets", icon: Database },
   { label: "Images", icon: FileImage },
+  { label: "AI Studio", icon: Sparkles },
   { label: "Experiments", icon: Activity },
 ];
 
@@ -398,12 +400,26 @@ function DashboardApp() {
               onOpenImage={(image, projectId) => { const nextImage = { ...image, projectId }; setSelectedProjectId(projectId); writeAnnotationRoute(nextImage, { projectId, datasetId: nextImage.datasetId }); setActiveImage(nextImage); }}
               onNotice={setNotice}
             />
+          ) : activeNav === "AI Studio" ? (
+            <DatasetAIStudio
+              datasets={datasets}
+              projects={projects}
+              images={images}
+              links={projectDatasetLinks}
+              onOpenDatasets={() => setActiveNav("Datasets")}
+              onOpenImage={(image, projectId, datasetId) => {
+                const nextImage = { ...image, projectId, datasetId };
+                setSelectedProjectId(projectId);
+                writeAnnotationRoute(nextImage, { projectId, datasetId });
+                setActiveImage(nextImage);
+              }}
+            />
           ) : activeNav === "Experiments" ? (
             <section className="placeholder-page"><div className="date-line"><span className="date-rule" /> EXPERIMENT WORKBENCH</div><h1>Learning starts<br /><em>with good labels.</em></h1><p className="welcome-copy">Semi-supervised experiments will build on the datasets you import here. Model suggestions will remain separate from human-approved annotations.</p><div className="placeholder-note"><Layers3 size={20} /> Coming after the annotation canvas.</div></section>
           ) : (
             <>
               <section className="welcome-row"><div><div className="date-line"><span className="date-rule" /> THE ANNOTATION FOUNDRY <span className="date-dot">•</span> WORKSPACE 01</div><h1>Make every<br /><em>pixel count.</em></h1><p className="welcome-copy">Your visual data, shaped with intention. Create a project, then bring your images into focus.</p></div><div className="welcome-stamp"><div className="stamp-ring"><Layers3 size={25} strokeWidth={1.3} /></div><span>HUMAN IN THE LOOP</span><strong>01 <i>/</i> 04</strong></div></section>
-              <section className="quick-actions"><button className="quick-card primary-quick" onClick={() => setShowCreate(true)}><span className="quick-icon"><Plus size={19} /></span><span className="quick-text"><strong>New project</strong><small>Start a segmentation workspace</small></span><ArrowUpRight size={17} className="quick-arrow" /></button><button className="quick-card" onClick={() => fileRef.current?.click()}><span className="quick-icon upload-icon"><Upload size={18} /></span><span className="quick-text"><strong>Import images</strong><small>Bring your source images in</small></span><ArrowUpRight size={17} className="quick-arrow" /></button><button className="quick-card" onClick={() => setActiveNav("Experiments")}><span className="quick-icon experiment-icon"><Activity size={18} /></span><span className="quick-text"><strong>Explore workflows</strong><small>Human + model collaboration</small></span><ArrowUpRight size={17} className="quick-arrow" /></button></section>
+              <section className="quick-actions"><button className="quick-card primary-quick" onClick={() => setShowCreate(true)}><span className="quick-icon"><Plus size={19} /></span><span className="quick-text"><strong>New project</strong><small>Start a segmentation workspace</small></span><ArrowUpRight size={17} className="quick-arrow" /></button><button className="quick-card" onClick={() => fileRef.current?.click()}><span className="quick-icon upload-icon"><Upload size={18} /></span><span className="quick-text"><strong>Import images</strong><small>Bring your source images in</small></span><ArrowUpRight size={17} className="quick-arrow" /></button><button className="quick-card" onClick={() => setActiveNav("AI Studio")}><span className="quick-icon experiment-icon"><Sparkles size={18} /></span><span className="quick-text"><strong>Open AI Studio</strong><small>Human + model collaboration</small></span><ArrowUpRight size={17} className="quick-arrow" /></button></section>
               <section className="metrics-grid"><div className="metric-card"><div className="metric-top"><span>PROJECTS</span><FolderKanban size={16} /></div><div className="metric-value">{projects.length.toString().padStart(2, "0")}</div><div className="metric-foot">Saved in this browser</div></div><div className="metric-card"><div className="metric-top"><span>IMAGES IN LIBRARY</span><FileImage size={16} /></div><div className="metric-value">{images.length.toString().padStart(2, "0")}</div><div className="metric-foot">Original files stored locally</div></div><div className="metric-card"><div className="metric-top"><span>DATASETS</span><Database size={16} /></div><div className="metric-value">{datasets.length.toString().padStart(2, "0")}</div><div className="metric-foot">Across all projects</div></div><div className="metric-card"><div className="metric-top"><span>ANNOTATIONS</span><Layers3 size={16} /></div><div className="metric-value">—</div><div className="metric-foot">Canvas milestone upcoming</div></div></section>
               <section className="projects-section"><div className="section-heading"><div><div className="section-kicker">YOUR WORKBENCH <span>—</span> 01</div><h2>Recent projects <span className="heading-count">{projects.length.toString().padStart(2, "0")}</span></h2></div><div className="project-controls"><label className="search-field"><Search size={15} /><input id="project-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a project..." /></label><button className="text-button" onClick={() => setActiveNav("Projects")}>View all <ArrowRight size={15} /></button></div></div><div className="project-grid">
                 {filteredProjects.map((project, index) => {

@@ -133,14 +133,21 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 - [x] Keep annotation format dropdowns mutually exclusive and use the concise “Import dataset (.zip)” label.
 
-## Milestone 4 — Semi-supervised experiments
+## Milestone 4 — Dataset AI Studio
+
+- [x] Add a split-aware dataset preparation workspace with project-scoped workflow status summaries.
+- [ ] Add eligible batch inference adapters and cancellable job lifecycle.
+- [ ] Persist lossless prediction candidates with model/runtime provenance.
+- [ ] Add confidence-prioritised accept/reject/correct review queue.
+
+## Milestone 5 — Semi-supervised experiments
 
 - [ ] Define labelled/unlabelled dataset splits.
 - [ ] Add pseudo-label generation and confidence thresholds.
 - [ ] Compare manual labels, pseudo-labels, and corrected predictions.
 - [ ] Record experiment configuration and evaluation metrics.
 
-## Milestone 5 — Export and portfolio polish
+## Milestone 6 — Export and portfolio polish
 
 - [x] Export semantic masks and instance annotations in documented formats.
 - [x] Export/import single-image vector annotations as CSV, maskforge JSON, COCO, YOLO detection/segmentation, Pascal VOC, LabelMe, CVAT, and Supervisely.

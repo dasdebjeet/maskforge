@@ -134,6 +134,7 @@ Each page README uses these labels:
 - [Images — README](./pages/images/README.md)
 - [Datasets — README](./pages/datasets/README.md)
 - [Annotation Studio — README](./pages/annotation-studio/README.md)
+- [Dataset AI Studio — README](./pages/ai-studio/README.md)
 - [Experiments — README](./pages/experiments/README.md)
 
 ## Documentation maintenance checklist

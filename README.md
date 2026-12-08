@@ -5,7 +5,7 @@
 
 ---
 
-maskforge is a browser-first image annotation studio for semantic and instance segmentation. It includes a browser-based Annotation Studio at `/annotate` and five AI Assist model integrations for interactive and class-aware segmentation. Dataset-level training and experiment workflows remain future work.
+maskforge is a browser-first image annotation studio for semantic and instance segmentation. It includes a browser-based Annotation Studio at `/annotate` and five AI Assist model integrations for interactive and class-aware segmentation. Dataset AI Studio now provides a split-aware preparation workspace; batch inference, prediction review, and training workflows remain under development.
 
 > The goal is not to hide annotation behind automation. The goal is to make high-quality annotation faster, more inspectable, and easier to experiment with.
 

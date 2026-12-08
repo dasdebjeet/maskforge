@@ -10,7 +10,7 @@
 
 ## Purpose
 
-Experiments is intended to become the reproducible model-training and evaluation workspace. It will connect a specific dataset/split definition to a model, configuration, training or inference run, and measurable outputs.
+Experiments is the future reproducible model-training and evaluation workspace. Dataset-level batch inference and human review belong to [Dataset AI Studio](../ai-studio/README.md), not this page. It will connect a specific dataset/split definition to a model, configuration, training or inference run, and measurable outputs.
 
 **Current reality:** the navigation item currently opens a placeholder page. No training, model inference, experiment tracking or model registry workflow is implemented here.
 

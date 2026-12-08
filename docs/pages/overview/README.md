@@ -35,7 +35,8 @@ flowchart TD
     G -- Browse projects --> J[Open Projects]
     G -- Curate data --> K[Open Datasets]
     G -- Inspect assets --> L[Open Images]
-    G -- Explore future ML --> M[Open Experiments placeholder]
+    G -- Prepare model-assisted work --> M[Open Dataset AI Studio]
+    G -- Training experiments --> N[Open Experiments placeholder]
     H --> F
     I --> K
 ```
@@ -50,7 +51,7 @@ flowchart TD
 - Create a project from the landing page.
 - Import images into the selected project's existing dataset, creating a starter project/dataset when needed.
 - Show browser storage estimates and user-facing import/load notices.
-- Navigate to Projects, Datasets, Images and Experiments.
+- Navigate to Projects, Datasets, Images, Dataset AI Studio and Experiments.
 
 ### Not owned by Overview
 
