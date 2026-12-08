@@ -1,8 +1,16 @@
+<p align="center">
+  <img src="public/favicon.svg" alt="maskforge logo" width="64" height="64" />
+</p>
+<h1 align="center">maskforge</h1>
+<p align="center"><strong>From Pixels to Intelligence.</strong></p>
+
+---
+
 # maskforge
 
 **From Pixels to Intelligence.**
 
-maskforge is a browser-first image annotation studio for semantic and instance segmentation. It is being built around a human-in-the-loop workflow, with semi-supervised learning and model-assisted suggestions as planned capabilities.
+maskforge is a browser-first image annotation studio for semantic and instance segmentation. It includes a browser-based Annotation Studio at `/annotate` and five AI Assist model integrations for interactive and class-aware segmentation. Dataset-level training and experiment workflows remain future work.
 
 > The goal is not to hide annotation behind automation. The goal is to make high-quality annotation faster, more inspectable, and easier to experiment with.
 
@@ -53,7 +61,7 @@ Semantic class identity and object identity remain separate metadata attached to
 - SVG vector rendering and Canvas image decoding/export
 - WebP thumbnails
 - Lucide icons
-- Planned: Web Workers, ONNX Runtime Web, model suggestion/review workflows
+- Worker-isolated ONNX Runtime Web inference for SAM 2.1 Tiny, SAM 3, YOLO11n-seg, YOLO26n-seg and YOLOE-26n-seg
 
 ## Run locally
 
@@ -73,14 +81,16 @@ Open the local URL printed by Vite.
 
 ### Environment and model defaults
 
-- Copy `.env.example` to `.env` for local overrides. The checked-in example is the documented default configuration; local `.env` files are ignored by Git.
-- All `VITE_*` values are public build-time configuration and must never contain secrets.
-- `src/config/appConfig.ts` is the typed source for application defaults used by browser code. Environment values override safe defaults there.
-- `public/models/manifest.json` is the single model asset manifest. It records each model's version, GitHub Release source/tag, ONNX runtime, asset filenames, and license. Browser workers and the Pages deployment workflow read this manifest rather than maintaining separate release tags and asset names.
-- `npm run models:setup` downloads the pinned SAM 2.1 Tiny and YOLO26-seg ONNX assets from the GitHub Releases referenced by the manifest into `public/models/`. It also splits the SAM FP32 encoder into the two chunks expected by the browser WASM fallback. The downloaded weights are git-ignored and are not committed to the source repository. Run this once after cloning (or after changing model releases); use `npm run models:setup -- --force` to re-download them.
-- The first setup downloads roughly 220 MiB of model weights. A failed or interrupted download can be safely retried; completed assets with the expected byte size are reused.
-- To add or update a model release, update the manifest and the matching asset preparation step together; keep the Pages mirror under the shared `/models/` path so production and development use the same assets.
+- Copy `.env.example` to `.env` for local overrides. `VITE_*` values are public build-time configuration and must never contain secrets.
+- `src/config/appConfig.ts` provides typed application defaults.
+- `public/models/manifest.json` is the source of truth for model versions, release tags, delivery strategies, asset names and recorded licenses.
+- `npm run models:setup` downloads or repairs the local model assets in `public/models/`. It reuses valid files and checks published sizes/digests where available.
+- `npm run models:setup -- --check` checks the local asset set without downloading; `npm run models:setup -- --force` forces a fresh download.
+- `npm run models:manager` starts the optional local companion service at `http://127.0.0.1:4179`. It reports setup status and starts the downloader; it is not used for inference.
+- Local inference loads files from the local project. GitHub Pages fetches assets from the configured Pages/GitHub raw sources and persists eligible assets in browser Cache Storage.
+- Keep the entire `public/models/` directory, including the manifest and shared `onnxruntime/` assets. Do not place training checkpoints or datasets in this browser-delivery directory.
 
+See the [standalone /annotate guide](docs/annotate/README.md), [five-model comparison](docs/models/README.md), [shared model/training architecture](docs/models/common/README.md), and [online/offline setup guide](docs/offline-model-manager.md).
 
 Validate the project:
 
@@ -106,6 +116,10 @@ See the [development and release workflow](docs/development-workflow.md) for the
 
 ## Documentation
 
+- [Standalone Annotation Studio `/annotate` guide](docs/annotate/README.md)
+- [AI Assist model comparison and individual model guides](docs/models/README.md)
+- [Shared model architecture and future training handoff](docs/models/common/README.md)
+- [Online/offline model setup](docs/offline-model-manager.md)
 - [Documentation index and end-to-end workflow](docs/README.md)
 - [Architecture](docs/architecture.md)
 - [Development plan](docs/development-plan.md)
