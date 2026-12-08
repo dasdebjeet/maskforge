@@ -48,7 +48,7 @@ export function BatchInferencePanel({ datasetId, projectId, images }: Props) {
 
   async function refreshCandidateCount() {
     const candidates = await getProjectPredictionCandidates(projectId, images.map(image => image.id));
-    setSavedBatchCandidates(candidates.filter(candidate => typeof candidate.prediction.metadata?.batchRunId === "string").length);
+    setSavedBatchCandidates(candidates.filter(candidate => typeof candidate.prediction.metadata?.batchRunId === "string" && candidate.prediction.metadata?.datasetId === datasetId).length);
   }
 
   useEffect(() => {
