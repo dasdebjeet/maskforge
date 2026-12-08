@@ -133,6 +133,13 @@ This roadmap tracks shipped foundations separately from remaining product work. 
 
 - [x] Keep annotation format dropdowns mutually exclusive and use the concise “Import dataset (.zip)” label.
 
+## Milestone 3 — Dataset AI Studio
+
+- [x] Add a split-aware dataset preparation workspace with project-scoped workflow status summaries.
+- [ ] Add eligible batch inference adapters and cancellable job lifecycle.
+- [ ] Persist lossless prediction candidates with model/runtime provenance.
+- [ ] Add confidence-prioritised accept/reject/correct review queue.
+
 ## Milestone 4 — Semi-supervised experiments
 
 - [ ] Define labelled/unlabelled dataset splits.
