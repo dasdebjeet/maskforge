@@ -44,11 +44,44 @@ test("YOLOE discards an HTML response from its persistent JSON cache and reloads
   expect(profileRequests).toBe(1);
 });
 
+test("YOLO11 rejects and invalidates a truncated cached ONNX checkpoint", async ({ page }) => {
+  let requests = 0;
+  await page.route("**/models/yolo11n-seg/yolo11n-seg.onnx", async route => {
+    requests++;
+    await route.fulfill({ status: 200, contentType: "application/octet-stream", body: new Uint8Array(1195) });
+  });
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const key = new URL("/models/yolo11n-seg/yolo11n-seg.onnx", location.origin);
+    key.searchParams.set("maskforge-model-version", "v1");
+    const cache = await caches.open("maskforge-model-assets-v1");
+    await cache.put(key.toString(), new Response(new Uint8Array(1195)));
+    const { loadModelAssetBuffer } = await import("/src/features/models/modelAssetManager.ts");
+    const diagnostics = [];
+    let message = "";
+    try {
+      await loadModelAssetBuffer("yolo11n-seg", "yolo11n-seg.onnx", {
+        onDiagnostic: (event, details) => diagnostics.push({ event, details }),
+      });
+    } catch (error) { message = error instanceof Error ? error.message : String(error); }
+    return {
+      message,
+      diagnostics,
+      cached: Boolean(await cache.match(key.toString())),
+    };
+  });
+  expect(result.message).toContain("expected 12201113 bytes");
+  expect(result.diagnostics.some(item => item.event === "asset-cache-invalidated")).toBe(true);
+  expect(result.cached).toBe(false);
+  expect(requests).toBe(1);
+});
+
 test("SAM 3 ignores a local SPA fallback and can fetch its published tokenizer asset", async ({ page }) => {
   await page.goto("/");
   const result = await page.evaluate(async () => {
     const { resolveSam3AssetUrls } = await import("/src/features/models/sam3Assets.ts");
-    const urls = await resolveSam3AssetUrls();
+    const resolved = await resolveSam3AssetUrls();
+    const urls = resolved.urls;
     const tokenizerUrl = urls["bpe_simple_vocab_16e6.txt.gz"][0];
     const response = await fetch(tokenizerUrl, { mode: "cors", cache: "no-store" });
     if (!response.ok) throw new Error("SAM 3 tokenizer request failed with HTTP " + response.status + " at " + tokenizerUrl);
@@ -66,6 +99,8 @@ test("SAM 3 ignores a local SPA fallback and can fetch its published tokenizer a
     }
     return {
       manifestResolved: Object.keys(urls).length === 4,
+      chunkSizesValid: Object.entries(resolved.expectedBytes).every(([name, sizes]) =>
+        sizes.length === urls[name].length && sizes.every(size => Number.isSafeInteger(size) && size > 0)),
       tokenizerUrl,
       tokenizerBytes: bytes.byteLength,
       tokenizerContentType: response.headers.get("content-type"),
@@ -74,6 +109,7 @@ test("SAM 3 ignores a local SPA fallback and can fetch its published tokenizer a
   });
 
   expect(result.manifestResolved).toBe(true);
+  expect(result.chunkSizesValid).toBe(true);
   expect(result.tokenizerUrl).toContain("raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets/");
   expect(result.tokenizerBytes).toBeGreaterThan(1_000_000);\n  expect(result.checkedModelParts).toBeGreaterThanOrEqual(3);
 });
