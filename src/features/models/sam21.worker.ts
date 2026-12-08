@@ -10,7 +10,11 @@ type OrtSession = {
   release(): Promise<void>;
 };
 type OrtModule = {
-  env: { wasm: { wasmPaths: string; numThreads: number } };
+  env: {
+    wasm: { wasmPaths: string; numThreads: number };
+    debug?: boolean;
+    logLevel?: "verbose" | "info" | "warning" | "error" | "fatal";
+  };
   Tensor: new (type: string, data: Float32Array | BigInt64Array, dims: number[]) => OrtTensor;
   InferenceSession: {
     create(model: ArrayBuffer, options: { executionProviders: Backend[]; graphOptimizationLevel?: string; logSeverityLevel?: number }): Promise<OrtSession>;
@@ -54,16 +58,52 @@ function reply(id: number, type: string, payload: Record<string, unknown> = {}, 
   workerScope.postMessage({ id, type, ...payload }, transfer);
 }
 
+function getRuntimeDiagnostics(runtime?: OrtModule) {
+  return {
+    runtimeVersion: appConfig.onnxRuntime.version,
+    runtimeBaseUrl: ORT_BASE,
+    resolvedWasmPaths: runtime?.env.wasm.wasmPaths ?? null,
+    numThreads: runtime?.env.wasm.numThreads ?? null,
+    crossOriginIsolated: self.crossOriginIsolated,
+    sharedArrayBufferAvailable: typeof SharedArrayBuffer !== "undefined",
+    webAssemblyAvailable: typeof WebAssembly !== "undefined",
+    webGpuAvailable: typeof navigator !== "undefined" && "gpu" in navigator,
+    hardwareConcurrency: navigator.hardwareConcurrency ?? null,
+    debug: runtime?.env.debug ?? null,
+    logLevel: runtime?.env.logLevel ?? null,
+  };
+}
+
+function serializeError(error: unknown, depth = 0): Record<string, unknown> {
+  if (depth > 5) return { message: "[cause depth limit reached]" };
+  if (!(error instanceof Error)) return { value: String(error) };
+  const candidate = error as Error & { cause?: unknown; backendAttempts?: unknown };
+  return {
+    name: error.name,
+    message: error.message,
+    stack: error.stack ?? null,
+    ...(candidate.cause !== undefined ? { cause: serializeError(candidate.cause, depth + 1) } : {}),
+    ...(candidate.backendAttempts !== undefined ? { backendAttempts: candidate.backendAttempts } : {}),
+  };
+}
+
 async function loadOrt(): Promise<OrtModule> {
   if (ort) return ort;
   const loaded = await loadOnnxRuntimeModule<OrtModule>(ORT_BASE);
   loaded.env.wasm.wasmPaths = new URL(ORT_BASE, self.location.origin).toString();
-  // SharedArrayBuffer-backed WASM threads require cross-origin isolation.
-  // Without those headers, the worker deliberately uses the single-threaded fallback.
+  // Keep WASM single-threaded unless the page is cross-origin isolated.
   loaded.env.wasm.numThreads = self.crossOriginIsolated
     ? Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2))
     : 1;
+  // Verbose diagnostics are intentionally enabled while investigating backend
+  // initialization. This exposes the first initWasm failure, not just later retries.
+  loaded.env.debug = true;
+  loaded.env.logLevel = "verbose";
   ort = loaded;
+  reply(0, "diagnostic", {
+    event: "onnx-runtime-config",
+    details: getRuntimeDiagnostics(loaded),
+  });
   return loaded;
 }
 
@@ -141,6 +181,7 @@ async function initialize(id: number) {
   const assets = await loadModelAssets();
   const attempts: Backend[] = gpuAvailable ? ["webgpu", "wasm"] : ["wasm"];
   let lastError: unknown;
+  const backendAttempts: Array<Record<string, unknown>> = [];
   for (const candidate of attempts) {
     try {
       reply(id, "progress", { bytes: 0, totalBytes: 1, message: `Preparing ONNX Runtime Web · ${candidate.toUpperCase()}` });
@@ -149,13 +190,27 @@ async function initialize(id: number) {
       return;
     } catch (error) {
       lastError = error;
+      backendAttempts.push({
+        backend: candidate,
+        error: serializeError(error),
+        runtime: getRuntimeDiagnostics(ort ?? undefined),
+      });
+      reply(id, "diagnostic", {
+        event: "backend-initialization-failed",
+        details: backendAttempts[backendAttempts.length - 1],
+      });
       await releaseSessions();
       if (candidate === "webgpu") {
         reply(id, "progress", { bytes: 0, totalBytes: 1, message: "WebGPU initialization failed; trying the WASM fallback…" });
       }
     }
   }
-  throw new Error(`Could not initialize SAM 2.1 Tiny in this browser. ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+  const failure = new Error(
+    `Could not initialize SAM 2.1 Tiny in this browser. ${lastError instanceof Error ? lastError.message : String(lastError)}`,
+  ) as Error & { cause?: unknown; backendAttempts?: unknown };
+  failure.cause = lastError;
+  failure.backendAttempts = backendAttempts;
+  throw failure;
 }
 
 function preprocess(bitmap: ImageBitmap) {
@@ -344,8 +399,22 @@ workerScope.onmessage = (event: MessageEvent<WorkerMessage>) => {
         reply(message.id, "disposed");
       }
     } catch (error) {
+      const serialized = serializeError(error);
+      const diagnostics = getRuntimeDiagnostics(ort ?? undefined);
+      // Keep a structured copy in the message because older UI handlers only
+      // surface the message field from worker errors.
+      const diagnosticMessage = JSON.stringify({
+        error: serialized,
+        runtime: diagnostics,
+      }, null, 2);
+      console.error("[MaskForge SAM 2.1 Tiny worker] operation failed", {
+        stage: message.type,
+        error: serialized,
+        runtime: diagnostics,
+      });
       reply(message.id, "error", {
-        message: error instanceof Error ? error.message : String(error),
+        message: diagnosticMessage,
+        details: { error: serialized, runtime: diagnostics },
         stage: message.type,
       });
     }
