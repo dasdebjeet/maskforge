@@ -87,18 +87,22 @@ async function getCachedOrFetch(
   cache: Cache | null,
   callbacks: AssetCallbacks,
   label: string,
+  expectedBytes?: number,
 ): Promise<{ response: Response; cached: boolean; persist: Promise<void> }> {
   const key = versionedCacheRequest(url, version);
   const cached = cache ? await cache.match(key).catch(() => undefined) : undefined;
   let invalidCachedJson = false;
   if (cached) {
-    if (/\.json$/i.test(label) && !(await isValidJsonResponse(cached))) {
+    const invalidJson = /\.json$/i.test(label) && !(await isValidJsonResponse(cached));
+    const invalidSize = expectedBytes !== undefined && (await cached.clone().arrayBuffer()).byteLength !== expectedBytes;
+    if (invalidJson || invalidSize) {
       invalidCachedJson = true;
       await cache?.delete(key).catch(() => false);
       report(callbacks, "asset-cache-invalidated", {
         asset: label,
         url,
-        reason: "cached-response-is-not-valid-json",
+        reason: invalidJson ? "cached-response-is-not-valid-json" : "cached-asset-size-mismatch",
+        expectedBytes,
       });
     } else {
       report(callbacks, "asset-cache-hit", { asset: label, url });
@@ -137,11 +141,30 @@ async function loadPagesAsset(
   const appBase = import.meta.env.BASE_URL.replace(/dev\/$/, "");
   const url = new URL(`${basePath.replace(/^\/+|\/+$/g, "")}/${assetName}`, new URL(appBase, globalThis.location.origin)).toString();
   const cache = model.delivery?.cache === "persistent" ? await openPersistentCache(callbacks) : null;
-  const { response, cached, persist } = await getCachedOrFetch(url, model.version, cache, callbacks, assetName);
+  const expected = model.assetMetadata?.[assetName];
+  const { response, cached, persist } = await getCachedOrFetch(url, model.version, cache, callbacks, assetName, expected?.size);
   if (cached) callbacks.onProgress?.(100);
-  const buffer = await readResponse(response, callbacks);
+  let buffer: ArrayBuffer;
+  try {
+    buffer = await readResponse(response, callbacks);
+  } catch (error) {
+    if (cached) await cache?.delete(versionedCacheRequest(url, model.version)).catch(() => false);
+    throw new Error(assetName + " response body could not be read from " + url + ": " + (error instanceof Error ? error.message : String(error)));
+  }
   await persist;
   if (!buffer.byteLength) throw new Error(assetName + " is empty.");
+  if (expected?.size !== undefined && buffer.byteLength !== expected.size) {
+    await cache?.delete(versionedCacheRequest(url, model.version)).catch(() => false);
+    throw new Error(assetName + " has an invalid size from " + url + ": expected " + expected.size + " bytes, received " + buffer.byteLength + ". Re-run model setup to repair the local asset.");
+  }
+  if (expected?.sha256 && typeof crypto !== "undefined" && crypto.subtle) {
+    const digest = await crypto.subtle.digest("SHA-256", buffer);
+    const actual = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
+    if (actual !== expected.sha256.toLowerCase()) {
+      await cache?.delete(versionedCacheRequest(url, model.version)).catch(() => false);
+      throw new Error(assetName + " failed SHA-256 verification from " + url + ".");
+    }
+  }
   report(callbacks, "asset-ready", { asset: assetName, bytes: buffer.byteLength, source: "pages", cached });
   return buffer;
 }
