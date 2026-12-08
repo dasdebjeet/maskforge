@@ -34,7 +34,7 @@ export function DatasetReadinessPanel({ datasetId, images, projects }: Props) {
   }
 
   const blockers = report ? report.unassignedImages + report.projects.reduce((total, item) =>
-    total + item.missingLabels + item.invalidGeometries + item.outOfBoundsGeometries
+    total + item.missingLabels + item.invalidGeometries + item.invalidRasterMasks + item.outOfBoundsGeometries
       + item.invalidClassReferences + item.taskSpecificIssues, 0,
   ) : 0;
   const ready = !!report && report.totalImages > 0 && report.projects.length > 0 && blockers === 0;
@@ -71,6 +71,8 @@ export function DatasetReadinessPanel({ datasetId, images, projects }: Props) {
               return <div key={item.projectId}><strong>{item.missingLabels}</strong><span>{project?.name ?? "Project"} · missing labels</span></div>;
             })}
             <div><strong>{report.projects.reduce((sum, item) => sum + item.invalidGeometries, 0)}</strong><span>Invalid geometries</span></div>
+            <div><strong>{report.projects.reduce((sum, item) => sum + item.validRasterMasks, 0)}</strong><span>Accepted AI raster masks</span></div>
+            <div><strong>{report.projects.reduce((sum, item) => sum + item.invalidRasterMasks, 0)}</strong><span>Invalid raster masks</span></div>
             <div><strong>{report.projects.reduce((sum, item) => sum + item.outOfBoundsGeometries, 0)}</strong><span>Out-of-bounds objects</span></div>
             <div><strong>{report.projects.reduce((sum, item) => sum + item.invalidClassReferences, 0)}</strong><span>Invalid class references</span></div>
             <div><strong>{report.projects.reduce((sum, item) => sum + item.taskSpecificIssues, 0)}</strong><span>Task-rule issues</span></div>
@@ -78,7 +80,7 @@ export function DatasetReadinessPanel({ datasetId, images, projects }: Props) {
           <div className="dataset-readiness-projects">
             {report.projects.map(item => {
               const project = projects.find(candidate => candidate.id === item.projectId);
-              const complete = item.missingLabels === 0 && item.invalidGeometries === 0
+              const complete = item.missingLabels === 0 && item.invalidGeometries === 0 && item.invalidRasterMasks === 0
                 && item.outOfBoundsGeometries === 0 && item.invalidClassReferences === 0 && item.taskSpecificIssues === 0;
               return <article className="dataset-readiness-project" key={item.projectId}>
                 <div>
@@ -89,6 +91,8 @@ export function DatasetReadinessPanel({ datasetId, images, projects }: Props) {
                 <div className="dataset-readiness-project-findings">
                   <span>{item.missingLabels} missing labels</span>
                   <span>{item.invalidGeometries} invalid geometries</span>
+                  <span>{item.validRasterMasks} valid AI raster masks</span>
+                  <span>{item.invalidRasterMasks} invalid raster masks</span>
                   <span>{item.outOfBoundsGeometries} out of bounds</span>
                   <span>{item.invalidClassReferences} invalid class references</span>
                   <span>{item.taskSpecificIssues} task-rule issues</span>
@@ -97,7 +101,7 @@ export function DatasetReadinessPanel({ datasetId, images, projects }: Props) {
               </article>;
             })}
           </div>
-          <p className="dataset-readiness-footnote">Object detection accepts area-based vector objects; segmentation accepts area geometry or the corresponding raster mask, with instance IDs required for instance segmentation. Classification is currently blocked because image-level class labels are not yet represented in the stored annotation schema. Raster pixel values are not inspected for class validity. Exact duplicate split leakage is reported by Dataset Integrity.</p>
+          <p className="dataset-readiness-footnote">Accepted AI suggestions are validated as lossless source-image-sized raster masks with class references, instance IDs and model provenance; their vector contours are checked independently. Object detection and segmentation exports use the corresponding area geometry or mask representation. Classification is currently blocked because image-level class labels are not yet represented in the stored annotation schema. Exact duplicate split leakage is reported by Dataset Integrity.</p>
         </div>
       )}
     </section>
