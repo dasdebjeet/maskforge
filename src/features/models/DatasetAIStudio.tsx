@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import "./DatasetAIStudio.css";
+import { getImageWorkflow } from "../../storage/database";
 import {
   ArrowRight, BrainCircuit, CheckCircle2, CircleAlert, Database,
   Image as ImageIcon, Layers3, LockKeyhole, Sparkles,
 } from "lucide-react";
 import type {
-  DatasetRecord, ImportedImage, ProjectDatasetLink, ProjectRecord,
+  DatasetRecord, ImportedImage, ProjectDatasetLink, ProjectRecord, ImageWorkflowStatus,
 } from "../datasets/types";
 
 type Props = {
@@ -21,6 +23,7 @@ export function DatasetAIStudio({
 }: Props) {
   const [datasetId, setDatasetId] = useState("");
   const [projectId, setProjectId] = useState("");
+  const [projectWorkflow, setProjectWorkflow] = useState<Record<string, ImageWorkflowStatus>>({});
 
   const activeDataset = datasets.find(dataset => dataset.id === datasetId) ?? datasets[0];
   const datasetLinks = links.filter(link => link.datasetId === activeDataset?.id);
@@ -32,6 +35,15 @@ export function DatasetAIStudio({
     (image.datasetIds ?? [image.datasetId]).includes(activeDataset?.id ?? ""),
   ), [images, activeDataset?.id]);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeProject) { setProjectWorkflow({}); return; }
+    void Promise.all(datasetImages.map(async image => [image.id, await getImageWorkflow(image.id, activeProject.id)] as const))
+      .then(entries => { if (!cancelled) setProjectWorkflow(Object.fromEntries(entries.filter((entry): entry is readonly [string, ImageWorkflowStatus] => Boolean(entry[1]))); })
+      .catch(() => { if (!cancelled) setProjectWorkflow({}); });
+    return () => { cancelled = true; };
+  }, [datasetImages, activeProject?.id]);
+
   const stats = useMemo(() => {
     const result = {
       train: 0, validation: 0, test: 0, unassigned: 0,
@@ -41,7 +53,7 @@ export function DatasetAIStudio({
     datasetImages.forEach(image => {
       const split = image.splitByDataset?.[activeDataset?.id ?? ""] ?? "unassigned";
       if (split in result) result[split as "train" | "validation" | "test" | "unassigned"] += 1;
-      const status = image.workflowStatus ?? "unannotated";
+      const status = projectWorkflow[image.id] ?? image.workflowStatus ?? "unannotated";
       if (status === "annotated") result.annotated += 1;
       else if (status === "in-progress") result.inProgress += 1;
       else if (status === "needs-review") result.needsReview += 1;
@@ -50,10 +62,10 @@ export function DatasetAIStudio({
       if (split === "train" && status === "unannotated") result.unlabelledTrain += 1;
     });
     return result;
-  }, [datasetImages, activeDataset?.id]);
+  }, [datasetImages, activeDataset?.id, projectWorkflow]);
 
   const readiness = stats.train > 0 && stats.annotatedTrain > 0;
-  const reviewImages = datasetImages.filter(image => image.workflowStatus === "needs-review");
+  const reviewImages = datasetImages.filter(image => (projectWorkflow[image.id] ?? image.workflowStatus) === "needs-review");
   const previewImages = (reviewImages.length ? reviewImages : datasetImages).slice(0, 4);
 
   return (
