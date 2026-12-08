@@ -48,7 +48,7 @@ test("YOLO11 rejects and invalidates a truncated cached ONNX checkpoint", async 
   let requests = 0;
   await page.route("**/models/yolo11n-seg/yolo11n-seg.onnx", async route => {
     requests++;
-    await route.fulfill({ status: 200, contentType: "application/octet-stream", body: new Uint8Array(1195) });
+    await route.fulfill({ status: 200, contentType: "application/octet-stream", body: Buffer.alloc(1195) });
   });
   await page.goto("/");
   const result = await page.evaluate(async () => {
