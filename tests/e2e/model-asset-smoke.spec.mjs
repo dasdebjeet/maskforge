@@ -92,7 +92,7 @@ test("SAM 3 ignores a local SPA fallback and can fetch its published tokenizer a
     const { stripTokenizerHeader } = await import("/src/features/models/sam3Tokenizer.ts");
     const mergeText = stripTokenizerHeader(tokenizerText);
     if (!mergeText) throw new Error("SAM 3 tokenizer header was not accepted by the browser parser");
-    const mergePairs = mergeText.trim().split(/\\s+/).length / 2;
+    const mergePairs = mergeText.trim().split(/\s+/).length / 2;
     const modelPartUrls = Object.entries(urls)
       .filter(([name]) => name !== "bpe_simple_vocab_16e6.txt.gz")
       .flatMap(([, parts]) => parts);
