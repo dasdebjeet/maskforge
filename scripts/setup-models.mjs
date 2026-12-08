@@ -130,6 +130,21 @@ async function prepareSingleFileModel(model) {
   for (const filename of files) await downloadRelease(model, filename);
 }
 
+async function prepareRuntime(version) {
+  const runtimeDirectory = join(modelsRoot, "onnxruntime");
+  const base = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${version}/dist/`;
+  const files = [
+    "ort.webgpu.min.mjs",
+    "ort-wasm-simd-threaded.mjs",
+    "ort-wasm-simd-threaded.wasm",
+    "ort-wasm-simd-threaded.jsep.mjs",
+    "ort-wasm-simd-threaded.jsep.wasm",
+  ];
+  for (const filename of files) {
+    await download(new URL(filename, base).toString(), join(runtimeDirectory, filename));
+  }
+}
+
 async function checkStatus(manifest) {
   const result = {};
   for (const [id, model] of Object.entries(manifest.models ?? {})) {
@@ -158,7 +173,7 @@ async function main() {
   const sam = models["sam2.1-tiny"];
   const sam3 = models.sam3;
   if (!sam || !sam3) throw new Error("Model manifest is missing SAM 2.1 or SAM 3.");
-  await prepareSam21({ ...sam, id: "sam2.1-tiny" });
+  await prepareRuntime("1.31.1");\n  await prepareSam21({ ...sam, id: "sam2.1-tiny" });
   await prepareSam3({ ...sam3, id: "sam3" });
   for (const id of ["yolo11n-seg", "yolo26n-seg", "yoloe-26n-seg"]) {
     const model = models[id];
