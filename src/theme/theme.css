@@ -1784,32 +1784,32 @@
 
 
 /* --------------------------------------------------------------------------
-   Standalone /annotate — fixed brand identity and complete AI Assist palette.
-   The brand mark and wordmark retain their original dark-theme brand colors;
-   light surfaces are built around them rather than recoloring the identity.
+   Standalone /annotate — transparent brand lockup for the light palette.
+   Keep the orange identity accent and display font; translate the warm bone
+   neutrals into readable light-mode equivalents. No badge, border or backing.
    -------------------------------------------------------------------------- */
 [data-theme="light"] .standalone-library-shell .brand-mark span {
   background: #ff7048;
 }
 [data-theme="light"] .standalone-library-shell .brand-mark span:nth-child(4) {
-  background: #e9e5dc;
+  background: #8b8176;
 }
 [data-theme="light"] .standalone-library-shell .brand-name {
-  color: #e9e5dc !important;
+  color: #293441 !important;
 }
 [data-theme="light"] .standalone-library-shell .brand-name span {
-  color: #a6a29b !important;
+  color: #8b8176 !important;
 }
 [data-theme="light"] .standalone-library-shell .standalone-annotate-header .brand-lockup,
 [data-theme="light"] .standalone-library-shell .standalone-library-hero-brand {
-  padding: 9px 13px;
-  border: 1px solid #35414b;
-  border-radius: 8px;
-  background: #202a33;
-  box-shadow: 0 3px 10px #26313e18, inset 0 1px 0 #ffffff0d;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 [data-theme="light"] .standalone-library-shell .standalone-library-hero-brand {
-  padding: 10px 17px;
+  padding: 0;
 }
 [data-theme="light"] .standalone-library-shell .standalone-annotate-header .brand-lockup {
   gap: 9px;
@@ -1820,7 +1820,7 @@
 }
 [data-theme="light"] .standalone-library-shell .standalone-library-hero-brand .brand-mark span:nth-child(4),
 [data-theme="light"] .standalone-library-shell .standalone-annotate-header .brand-mark span:nth-child(4) {
-  background: #e9e5dc;
+  background: #8b8176;
 }
 
 /* AI Assist trigger: branded terracotta accent, neutral light control surface. */
@@ -2037,27 +2037,26 @@
 }
 
 
-/* Main dashboard (/maskforge/ and the /maskforge/dev fallback) brand lockup.
-   Keep the logo and wordmark on their original dark brand surface in light mode. */
+/* Main dashboard brand lockup — transparent, borderless, and readable. */
 [data-theme="light"] .sidebar .brand-lockup {
   width: fit-content;
   min-height: 42px;
-  padding: 8px 11px;
-  gap: 10px;
-  border: 1px solid #35414b;
-  border-radius: 8px;
-  background: #202a33;
-  box-shadow: 0 3px 10px #26313e18, inset 0 1px 0 #ffffff0d;
+  padding: 0 9px;
+  gap: 11px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 [data-theme="light"] .sidebar .brand-mark span {
   background: #ff7048;
 }
 [data-theme="light"] .sidebar .brand-mark span:nth-child(4) {
-  background: #e9e5dc;
+  background: #8b8176;
 }
 [data-theme="light"] .sidebar .brand-name {
-  color: #e9e5dc !important;
+  color: #293441 !important;
 }
 [data-theme="light"] .sidebar .brand-name span {
-  color: #a6a29b !important;
+  color: #8b8176 !important;
 }
