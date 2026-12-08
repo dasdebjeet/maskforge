@@ -2035,3 +2035,29 @@
 [data-theme="light"] .annotation-studio .sam2-floating-toolkit * {
   scrollbar-color: #b9c5d2 transparent;
 }
+
+
+/* Main dashboard (/maskforge/ and the /maskforge/dev fallback) brand lockup.
+   Keep the logo and wordmark on their original dark brand surface in light mode. */
+[data-theme="light"] .sidebar .brand-lockup {
+  width: fit-content;
+  min-height: 42px;
+  padding: 8px 11px;
+  gap: 10px;
+  border: 1px solid #35414b;
+  border-radius: 8px;
+  background: #202a33;
+  box-shadow: 0 3px 10px #26313e18, inset 0 1px 0 #ffffff0d;
+}
+[data-theme="light"] .sidebar .brand-mark span {
+  background: #ff7048;
+}
+[data-theme="light"] .sidebar .brand-mark span:nth-child(4) {
+  background: #e9e5dc;
+}
+[data-theme="light"] .sidebar .brand-name {
+  color: #e9e5dc !important;
+}
+[data-theme="light"] .sidebar .brand-name span {
+  color: #a6a29b !important;
+}
