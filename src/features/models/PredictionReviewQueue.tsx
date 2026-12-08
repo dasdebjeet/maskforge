@@ -151,6 +151,9 @@ export function PredictionReviewQueue({ datasetId, projectId, images, onOpenImag
         getAnnotation(candidate.imageId, projectId),
       ]);
       if (!project) throw new Error("The linked project could not be found.");
+      if (existing && (existing.width !== image.width || existing.height !== image.height)) {
+        throw new Error("The saved annotation dimensions do not match the source image. Open the image in Annotation Studio to resolve the mismatch first.");
+      }
       const previousMasks = existing?.rasterMasks ?? [];
       const duplicate = previousMasks.find(item => item.provenance.predictionId === candidate.id);
       if (duplicate) {
@@ -208,8 +211,8 @@ export function PredictionReviewQueue({ datasetId, projectId, images, onOpenImag
         id: projectId + ":" + candidate.imageId,
         projectId,
         imageId: candidate.imageId,
-        width: existing?.width ?? image.width,
-        height: existing?.height ?? image.height,
+        width: image.width,
+        height: image.height,
         classes: nextClasses,
         instances: [...previousInstances, instance],
         ...(existingMask ? { mask: existingMask } : {}),
