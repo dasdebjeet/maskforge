@@ -59,7 +59,7 @@ function ReviewCandidateCard({
     <article className="ai-review-card">
       <div className="ai-review-preview">
         <img src={image.thumbnailUrl} alt={image.name} />
-        {path && mask && <svg viewBox={`0 0 ${mask.width} ${mask.height}`} preserveAspectRatio="none" aria-label="Predicted segmentation mask"><path d={path} fill="#ff7048" fillOpacity=".3" stroke="#ff987b" strokeWidth={Math.max(1, mask.width / 700)} /></svg>}
+        {path && mask && <svg viewBox={`0 0 ${mask.width} ${mask.height}`} preserveAspectRatio="xMidYMid meet" aria-label="Predicted segmentation mask"><path d={path} fill="#ff7048" fillOpacity=".3" stroke="#ff987b" strokeWidth={Math.max(1, mask.width / 700)} /></svg>}
         <span className="ai-review-score">{score === undefined ? "NO SCORE" : `${Math.round(score * 100)}% CONFIDENCE`}</span>
       </div>
       <div className="ai-review-card-body">
