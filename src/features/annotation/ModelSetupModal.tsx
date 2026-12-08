@@ -79,6 +79,7 @@ export function ModelSetupModal() {
   }, [managerOnline, refreshStatus]);
 
   useEffect(() => {
+    if (!managerOnline) return;
     let source: EventSource | null = null;
     try {
       source = new EventSource(MANAGER_URL + "/api/events");
@@ -110,7 +111,7 @@ export function ModelSetupModal() {
       // The status check below provides the actionable service state.
     }
     return () => source?.close();
-  }, [refreshStatus]);
+  }, [managerOnline, refreshStatus]);
 
   const startDownload = async () => {
     if (!managerOnline || downloading) return;
