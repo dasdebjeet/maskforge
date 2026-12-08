@@ -227,11 +227,9 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, replaceMaskId
     const handleRelease = (event: Event) => {
       const detail = (event as CustomEvent<{ tasks: Promise<void>[] }>).detail;
       const adapter = adapterRef.current;
-      if (!adapter) return;
       adapterRef.current = null;
       modelInitRequested.current = false;
-      const release = adapter.dispose();
-      detail?.tasks.push(release);
+      if (adapter) detail?.tasks.push(adapter.dispose());
       setPhase("idle");
       setEncoded(false);
       setMask(null);
