@@ -1,6 +1,6 @@
-const RELEASE_TAG = "sam3-onnx-v0.7.0";
+export const RELEASE_TAG = "sam3-onnx-v0.7.0";
 const ASSET_BASE = "https://raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets";
-const ASSET_NAMES = {
+export const ASSET_NAMES = {
   image: "sam3_image_encoder_fused_fp16.onnx",
   language: "sam3_language_encoder_fp16.onnx",
   decoder: "sam3_decoder_fp16.onnx",
