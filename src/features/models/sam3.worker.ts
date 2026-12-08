@@ -78,7 +78,7 @@ async function cachedBytes(url: string, label: string, id: number, expectedSize?
         throw new Error("size mismatch: expected " + expectedSize + " bytes, received " + bytes.byteLength);
       }
       if (validate && !validate(bytes)) {
-        const preview = new TextDecoder().decode(bytes.slice(0, 96)).replace(/[\\r\\n\\t]/g, " ");
+        const preview = new TextDecoder().decode(bytes.slice(0, 96)).replace(/[\r\n\t]/g, " ");
         throw new Error("downloaded payload is not a CLIP BPE vocabulary (first bytes: " + preview + ").");
       }
       if (cache) await cache.put(url, new Response(bytes.slice(0), { headers: { "content-length": String(bytes.byteLength) } }))
@@ -164,7 +164,7 @@ async function cachedObjectUrl(urls: string[], label: string, id: number, expect
 function isTokenizerPayload(bytes: ArrayBuffer) {
   const view = new Uint8Array(bytes);
   if (view.length >= 2 && view[0] === 0x1f && view[1] === 0x8b) return true;
-  return new TextDecoder().decode(bytes.slice(0, 96)).replace(/^\uFEFF/, "").startsWith("#version:");
+  return /^(?:bpe_simple_vocab_16e6\.txt)?#version:\s*0\.2(?:\r?\n)/.test(new TextDecoder().decode(bytes.slice(0, 128)).replace(/^\uFEFF/, ""));
 }
 async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
   // Validate cached bytes before accepting them. Older builds could persist an
@@ -182,7 +182,7 @@ async function createTokenizer(id: number, assetUrls: Record<string, string[]>) 
     throw new Error("CLIP tokenizer gzip decompression failed: " + (error instanceof Error ? error.message : String(error)));
   }
   decoded = decoded.replace(/^\uFEFF/, "");
-  if (!decoded.startsWith("#version:")) {
+  if (!/^(?:bpe_simple_vocab_16e6\.txt)?#version:\s*0\.2(?:\r?\n)/.test(decoded)) {
     const preview = JSON.stringify(decoded.slice(0, 96));
     throw new Error("CLIP tokenizer vocabulary has an invalid header after download/decompression: " + preview);
   }
