@@ -36,7 +36,16 @@ flowchart TD
     L --> M
 ```
 
-## Batch inference scope\n\n- Supported first-pass models: YOLO26n-seg, YOLO11n-seg and YOLOE-26n-seg using the existing ONNX worker and model asset manifest.\n- Ultralytics model and weight terms are AGPL-3.0; the UI requires explicit acknowledgement before running.\n- Only images assigned to the selected dataset's training split can enter this pseudo-labelling batch. Validation, test and unassigned images are not selectable.\n- Model weights load once per run; images are processed sequentially to bound browser memory.\n- Completed image predictions are committed immediately. Cancelling a run preserves candidates already saved.\n- A worker/model failure for one image is recorded and the queue attempts to continue with subsequent images.\n\n## Data safeguards
+## Batch inference scope
+
+- Supported first-pass models: YOLO26n-seg, YOLO11n-seg and YOLOE-26n-seg using the existing ONNX worker and model asset manifest.
+- Ultralytics model and weight terms are AGPL-3.0; the UI requires explicit acknowledgement before running.
+- Only images assigned to the selected dataset's training split can enter this pseudo-labelling batch. Validation, test and unassigned images are not selectable.
+- Model weights load once per run; images are processed sequentially to bound browser memory.
+- Completed image predictions are committed immediately. Cancelling a run preserves candidates already saved.
+- A worker/model failure for one image is recorded and the queue attempts to continue with subsequent images.
+
+## Data safeguards
 
 - Validation and test images must never enter the training or pseudo-label pool.
 - Model output must not overwrite human-authored annotations.
