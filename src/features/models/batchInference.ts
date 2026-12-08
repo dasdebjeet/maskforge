@@ -72,6 +72,23 @@ function createAbortError() {
 function throwIfAborted(signal: AbortSignal) {
   if (signal.aborted) throw createAbortError();
 }
+function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) { reject(createAbortError()); return; }
+    const onAbort = () => {
+      signal.removeEventListener("abort", onAbort);
+      reject(createAbortError());
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(value => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(value);
+    }, error => {
+      signal.removeEventListener("abort", onAbort);
+      reject(error);
+    });
+  });
+}
 function classNameFor(modelId: BatchYoloModelId, classIndex: number, classNames: string[]) {
   return modelId === "yoloe-26n-seg"
     ? classNames[classIndex] ?? `Prompt ${classIndex}`
@@ -152,7 +169,7 @@ export async function runYoloBatchInference(options: {
   try {
     progress("loading", "Reading the model manifest and checking model assets…");
     throwIfAborted(signal);
-    const manifest = await getModelManifest();
+    const manifest = await abortable(getModelManifest(), signal);
     const model = manifest.models[modelId];
     const asset = model?.assets.default;
     if (!model || !asset || model.source !== "github-release" || model.runtime !== "onnx") {
@@ -165,7 +182,7 @@ export async function runYoloBatchInference(options: {
     if (modelId === "yoloe-26n-seg") {
       const profileAsset = model.assets.profile;
       if (!profileAsset) throw new Error("The YOLOE model manifest is missing its static prompt profile.");
-      const profileBuffer = await loadModelAssetBuffer(modelId, profileAsset);
+      const profileBuffer = await abortable(loadModelAssetBuffer(modelId, profileAsset), signal);
       const profile = JSON.parse(new TextDecoder().decode(profileBuffer)) as { model?: string; prompts?: string[]; promptMode?: string };
       if (profile.model !== "yoloe-26n-seg" || profile.promptMode !== "text-embeddings-baked-at-export"
         || !Array.isArray(profile.prompts) || profile.prompts.length < 1 || profile.prompts.length > 80
@@ -182,9 +199,9 @@ export async function runYoloBatchInference(options: {
     }
 
     progress("loading", "Downloading or restoring model weights…", undefined, 0);
-    const buffer = await loadModelAssetBuffer(modelId, asset, {
+    const buffer = await abortable(loadModelAssetBuffer(modelId, asset, {
       onProgress: value => progress("loading", value === null ? "Loading model weights…" : `Loading model weights · ${value}%`, undefined, value),
-    });
+    }), signal);
     throwIfAborted(signal);
     if (!buffer.byteLength) throw new Error("The hosted model file is empty.");
 
