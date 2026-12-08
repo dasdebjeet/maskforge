@@ -90,14 +90,32 @@ async function prepareSam21(model) {
   await downloadRelease(model, model.assets.wasmDecoder);
   const parts = model.assets.wasmEncoderParts;
   const partPaths = parts.map(name => join(target, name));
-  const full = join(target, "vision_encoder.onnx");
-  if (!force && (await Promise.all(partPaths.map(exists))).every(Boolean)) {
-    log("SAM 2.1 split WASM encoder already present.");
-    return;
+  const encoderMeta = await releaseAsset(model.release.tag, "vision_encoder.onnx");
+  if (!force) {
+    const hash = createHash("sha256");
+    let total = 0;
+    let complete = true;
+    for (const path of partPaths) {
+      try {
+        const bytes = await readFile(path);
+        if (!bytes.length) { complete = false; break; }
+        total += bytes.length;
+        hash.update(bytes);
+      } catch {
+        complete = false;
+        break;
+      }
+    }
+    if (complete && total === encoderMeta.size && (!encoderMeta.digest || hash.digest("hex") === encoderMeta.digest)) {
+      log("Verified existing split SAM 2.1 WASM encoder.");
+      return;
+    }
+    log("SAM 2.1 WASM encoder parts are missing or invalid; rebuilding them.");
   }
-  await downloadRelease(model, "vision_encoder.onnx");
+  const full = join(target, "vision_encoder.onnx");
+  await download(encoderMeta.url, full, encoderMeta);
   const bytes = await readFile(full);
-  const splitAt = Math.floor(bytes.length / 2);
+  const splitAt = Math.min(model.delivery.chunkSizeBytes, bytes.length);
   const buffers = [bytes.subarray(0, splitAt), bytes.subarray(splitAt)];
   for (let index = 0; index < parts.length; index++) {
     const path = partPaths[index];
@@ -120,10 +138,11 @@ async function prepareSam3(model) {
   await writeFile(join(directory, "manifest.json"), JSON.stringify(chunkManifest, null, 2) + "\n");
   for (const [assetName, asset] of Object.entries(chunkManifest.assets ?? {})) {
     let total = 0;
-    for (const part of asset.parts ?? []) {
+    for (let index = 0; index < (asset.parts ?? []).length; index++) {
+      const part = asset.parts[index];
       const partUrl = new URL(part, base).toString();
       const partPath = join(directory, part);
-      const partMeta = { size: part === asset.parts.at(-1) ? undefined : chunkManifest.chunkBytes };
+      const partMeta = { size: index === asset.parts.length - 1 ? asset.bytes - chunkManifest.chunkBytes * (asset.parts.length - 1) : chunkManifest.chunkBytes };
       await download(partUrl, partPath, partMeta);
       total += (await stat(partPath)).size;
     }
