@@ -1,0 +1,72 @@
+/* Offline model setup — MaskForge ember accent. */
+.model-setup-icon {
+  border-color: rgba(255,112,72,.34);
+  background: rgba(255,112,72,.12);
+  color: #ff7048;
+}
+.model-setup-modal > .section-kicker { color: #ff8a69; }
+.model-setup-description code,
+.model-setup-service-note code {
+  background: #302a2a;
+  color: #ffad96;
+}
+.model-setup-service-note {
+  border-color: rgba(255,112,72,.24);
+  background: rgba(255,112,72,.075);
+  color: #d6a293;
+}
+.model-setup-service-note svg { color: #ff8a69; }
+.model-setup-primary {
+  border-color: #ff7048;
+  background: #ff7048;
+  color: #211512;
+  box-shadow: 0 2px 10px rgba(255,112,72,.16);
+}
+.model-setup-primary:hover:not(:disabled) {
+  border-color: #ff8968;
+  background: #ff8968;
+  box-shadow: 0 3px 15px rgba(255,112,72,.24);
+}
+.model-setup-primary:focus-visible,
+.model-setup-secondary:focus-visible,
+.model-setup-close:focus-visible {
+  outline: 2px solid #ff7048;
+  outline-offset: 3px;
+}
+.model-setup-status.is-ready {
+  border-color: rgba(255,112,72,.65);
+  background: rgba(255,112,72,.13);
+  color: #ff8a69;
+}
+.model-setup-footer > span.is-ready { color: #ff9a7d; }
+.model-setup-progress {
+  position: relative;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #343b45;
+}
+.model-setup-progress > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(255,112,72,.2), #ff7048 55%, #ffad96);
+  animation: model-setup-progress-forward 1.15s cubic-bezier(.45,0,.55,1) infinite;
+}
+@keyframes model-setup-progress-forward {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(310%); }
+}
+.model-setup-primary .is-spinning { animation: model-setup-spin-forward .9s linear infinite; }
+@keyframes model-setup-spin-forward { to { transform: rotate(360deg); } }
+
+/* Keep the annotation library's selected mode in the same accent family. */
+.standalone-status-mode button.is-active {
+  color: #fff0eb;
+  background: rgba(255,112,72,.16);
+  box-shadow: inset 0 0 0 1px rgba(255,112,72,.32), 0 1px 3px #0006;
+}
+.standalone-status-mode button:focus-visible {
+  outline-color: #ff7048;
+}
