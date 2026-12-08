@@ -42,7 +42,7 @@ export type InteractiveSegmentationAdapter = {
   decode: (points: InteractivePointPrompt[], box: InteractiveBoxPrompt | null, width: number, height: number) => void;
   selectCandidate: (candidateIndex: number) => void;
   resetMaskInput: () => void;
-  dispose: () => void;
+  dispose: () => Promise<void>;
 };
 
 type Sam21AdapterOptions = {
@@ -54,6 +54,7 @@ export function createSam21Adapter({ onMessage, onError }: Sam21AdapterOptions):
   const worker = new Worker(new URL("./sam21.worker.ts", import.meta.url), { type: "module" });
   let requestId = 0;
   let disposed = false;
+  let disposePromise: Promise<void> | null = null;
 
   worker.onmessage = (event: MessageEvent<Sam21WorkerReply>) => {
     if (!disposed) onMessage(event.data);
@@ -76,10 +77,26 @@ export function createSam21Adapter({ onMessage, onError }: Sam21AdapterOptions):
     selectCandidate: candidateIndex => post("select-candidate", { candidateIndex }),
     resetMaskInput: () => post("reset-mask-input"),
     dispose: () => {
-      if (disposed) return;
-      post("dispose");
-      disposed = true;
-      worker.terminate();
+      if (disposed) return Promise.resolve();
+      if (disposePromise) return disposePromise;
+      disposePromise = new Promise<void>(resolve => {
+        const disposeId = ++requestId;
+        const finish = () => {
+          if (disposed) return;
+          disposed = true;
+          window.clearTimeout(timeout);
+          worker.removeEventListener("message", onDisposed);
+          worker.terminate();
+          resolve();
+        };
+        const onDisposed = (event: MessageEvent<Sam21WorkerReply>) => {
+          if (event.data.id === disposeId && event.data.type === "disposed") finish();
+        };
+        const timeout = window.setTimeout(finish, 5000);
+        worker.addEventListener("message", onDisposed);
+        worker.postMessage({ id: disposeId, type: "dispose" });
+      });
+      return disposePromise;
     },
   };
 }

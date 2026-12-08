@@ -77,6 +77,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   const candidateModelId = isYoloE ? "yoloe-26n-seg-local" : isYolo11 ? "yolo11n-seg-local" : "yolo-seg-local";
   const modelLabel = isYoloE ? "YOLOE-26n-seg" : isYolo11 ? "YOLO11n-seg" : "YOLO26n-seg";
   const workerRef = useRef<Worker | null>(null);
+  const loadGenerationRef = useRef(0);
   const requestId = useRef(0);
   const pending = useRef(new Map<number, { resolve: (reply: WorkerReply) => void; reject: (error: Error) => void; timer: number }>());
   const [modelReady, setModelReady] = useState(false);
@@ -132,11 +133,42 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
   }, []);
 
   useEffect(() => () => {
+    loadGenerationRef.current += 1;
     workerRef.current?.terminate();
     workerRef.current = null;
     pending.current.forEach(item => { window.clearTimeout(item.timer); item.reject(new Error("YOLO worker was closed.")); });
     pending.current.clear();
   }, []);
+
+  const releaseModel = useCallback(async () => {
+    loadGenerationRef.current += 1;
+    const worker = workerRef.current;
+    if (worker) {
+      try { await send("dispose", {}); } catch { /* Worker termination remains the final fallback. */ }
+      worker.terminate();
+      if (workerRef.current === worker) workerRef.current = null;
+    }
+    pending.current.forEach(item => { window.clearTimeout(item.timer); item.reject(new Error("AI model memory was released.")); });
+    pending.current.clear();
+    setModelReady(false);
+    setRunning(false);
+    setBackend(null);
+    setModelInputSize(null);
+    setCandidates([]);
+    setModelClassNames([]);
+    setError("");
+    setStatus("Model unloaded. Load it again when needed.");
+    onPreparationProgressChange?.({ active: false, progress: null });
+  }, [send, onPreparationProgressChange]);
+
+  useEffect(() => {
+    const handleRelease = (event: Event) => {
+      const detail = (event as CustomEvent<{ tasks: Promise<void>[] }>).detail;
+      detail?.tasks.push(releaseModel());
+    };
+    window.addEventListener("maskforge:release-ai-models", handleRelease);
+    return () => window.removeEventListener("maskforge:release-ai-models", handleRelease);
+  }, [releaseModel]);
 
   function ensureWorker() {
     if (workerRef.current) return;
@@ -166,6 +198,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
 
   async function loadModel() {
     if (modelReady || running) return;
+    const loadGeneration = loadGenerationRef.current;
     loadStartedAt.current = performance.now();
     setLoadingMs(null); setInferenceMs(null); setModelInputSize(null);
     logAiAssist(modelLabel, "initialize-start", { modelId, imageId: image.id });
@@ -175,6 +208,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
     setStatus(`Downloading hosted ${modelLabel} ONNX weights…`);
     try {
       const manifest = await getModelManifest();
+      if (loadGeneration !== loadGenerationRef.current) return;
       const model = manifest.models[modelId];
       const asset = model?.assets.default;
       if (model) modelVersionRef.current = model.version;
@@ -199,10 +233,12 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         onProgress: progress => onPreparationProgressChange?.({ active: true, progress }),
         onDiagnostic: (event, details) => logAiAssist(modelLabel, event, details),
       });
+      if (loadGeneration !== loadGenerationRef.current) return;
       if (!buffer.byteLength) throw new Error("The hosted YOLO model file is empty.");
       onPreparationProgressChange?.({ active: true, progress: 100 });
       ensureWorker();
       const reply = await send("init", { model: buffer, classNames }, [buffer]);
+      if (loadGeneration !== loadGenerationRef.current) return;
       if (reply.type !== "ready") throw new Error(reply.message || "The hosted model did not initialize.");
       if (loadStartedAt.current !== null) { setLoadingMs(performance.now() - loadStartedAt.current); loadStartedAt.current = null; }
       setModelInputSize({ width: reply.inputWidth ?? 640, height: reply.inputHeight ?? 640 });
@@ -212,6 +248,7 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
       onPreparationProgressChange?.({ active: false, progress: 100 });
       setStatus(`Hosted ${modelLabel} ready · ${reply.inputWidth} × ${reply.inputHeight} · ${(reply.backend ?? "unknown").toUpperCase()}`);
     } catch (reason) {
+      if (loadGeneration !== loadGenerationRef.current) return;
       if (loadStartedAt.current !== null) { setLoadingMs(performance.now() - loadStartedAt.current); loadStartedAt.current = null; }
       logAiAssist(modelLabel, "initialize-failed", { error: reason }, "error");
       setError(reason instanceof Error ? reason.message : "Could not load the hosted YOLO model.");

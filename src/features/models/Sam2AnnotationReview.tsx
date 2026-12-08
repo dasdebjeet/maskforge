@@ -191,6 +191,7 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, replaceMaskId
   const [busy, setBusy] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const modelInitRequested = useRef(false);
+  const [runtimeGeneration, setRuntimeGeneration] = useState(0);
   const lastLoggedProgress = useRef(0);
   const loadStartedAt = useRef<number | null>(null);
   // The parent preparation signal is reserved for model initialization, never image encoding or inference.
@@ -220,7 +221,30 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, replaceMaskId
       setPhase("idle"); setEncoded(false); setError(""); setStatus("Image ready. AI Assist will prepare " + activeModel.name + " when opened.");
     }).catch(reason => { logAiAssist(activeModel.name, "image-load-failed", { imageId: image.id, error: reason }, "error"); setError(reason instanceof Error ? reason.message : "Could not load the original image."); });
     return () => { cancelled = true; adapter?.dispose(); adapterRef.current = null; modelInitRequested.current = false; if (url) URL.revokeObjectURL(url); setImageUrl(""); setPhase("idle"); setEncoded(false); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); };
-  }, [image.id, selectedModelId, isBatchModelSelected, isSam3Selected]);
+  }, [image.id, selectedModelId, isBatchModelSelected, isSam3Selected, runtimeGeneration]);
+
+  useEffect(() => {
+    const handleRelease = (event: Event) => {
+      const detail = (event as CustomEvent<{ tasks: Promise<void>[] }>).detail;
+      const adapter = adapterRef.current;
+      adapterRef.current = null;
+      modelInitRequested.current = false;
+      if (adapter) detail?.tasks.push(adapter.dispose());
+      setPhase("idle");
+      setEncoded(false);
+      setMask(null);
+      setMaskCandidates([]);
+      setSelectedCandidateIndex(0);
+      setScore(null);
+      setInferenceMs(null);
+      setBackend(null);
+      setProgress(0);
+      setStatus("AI model released. Load it again when needed.");
+      setRuntimeGeneration(value => value + 1);
+    };
+    window.addEventListener("maskforge:release-ai-models", handleRelease);
+    return () => window.removeEventListener("maskforge:release-ai-models", handleRelease);
+  }, []);
 
   useEffect(() => {
     if (isBatchModelSelected || isSam3Selected || !open || !imageUrl || !adapterRef.current || modelInitRequested.current || phase !== "idle") return;

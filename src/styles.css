@@ -6479,3 +6479,33 @@ body {
 .annotate-memory-cleanup-time { display: block; margin-top: 8px; }
 .annotate-memory-footnote { display: block; margin-top: 10px; color: #7f8996; }
 @media (max-width: 560px) { .annotate-memory-manager { right: 12px; bottom: 12px; } .annotate-memory-panel { right: -2px; } }
+
+
+/* Standalone /annotate — explicit AI inference-session release controls. */
+.annotate-memory-actions { display: grid; gap: 8px; }
+.annotate-memory-release-models,
+.annotate-memory-clean {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 37px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, opacity .16s ease;
+}
+.annotate-memory-release-models {
+  border: 1px solid #76543e;
+  background: #382b24;
+  color: #f0c49b;
+}
+.annotate-memory-release-models:hover:not(:disabled) { border-color: #a8734f; background: #463328; }
+.annotate-memory-clean { border: 1px solid #454d58; background: #2b3038; color: #e7ebf0; }
+.annotate-memory-clean:hover:not(:disabled) { border-color: #687484; background: #323943; }
+.annotate-memory-release-models:disabled,
+.annotate-memory-clean:disabled { cursor: wait; opacity: .65; }
+.annotate-memory-cleanup-message { margin: 0; color: #aeb9c5; font-size: 10px; line-height: 1.5; }
