@@ -180,12 +180,15 @@ function isTokenizerPayload(bytes: ArrayBuffer) {
   if (view.length >= 2 && view[0] === 0x1f && view[1] === 0x8b) return true;
   return stripTokenizerHeader(new TextDecoder().decode(bytes.slice(0, 256))) !== null;
 }
-async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
+async function createTokenizer(id: number, assetUrls: Record<string, string[]>, expectedBytes: Record<string, number[]>) {
   log(id, "SAM 3 tokenizer validator build: sam3-tokenizer-diagnostic-310");
   // Validate cached bytes before accepting them. Older builds could persist an
   // unrelated response under this URL, and that bad entry otherwise survives
   // every retry because Cache Storage is independent of the HTTP cache.
-  const bytes = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer][0], "CLIP tokenizer vocabulary", id, undefined, isTokenizerPayload);
+  const tokenizerUrl = assetUrls[ASSET_NAMES.tokenizer][0];
+  const expectedTokenizerBytes = expectedBytes[ASSET_NAMES.tokenizer]?.[0];
+  log(id, "Using published SAM 3 tokenizer asset: " + tokenizerUrl + " (expected " + expectedTokenizerBytes + " bytes).");
+  const bytes = await cachedBytes(tokenizerUrl, "CLIP tokenizer vocabulary", id, expectedTokenizerBytes, isTokenizerPayload);
   const view = new Uint8Array(bytes);
   const isGzip = view.length >= 2 && view[0] === 0x1f && view[1] === 0x8b;
   let decoded: string;
@@ -275,8 +278,8 @@ async function initialize(id: number) {
     : "ONNX Runtime Web 1.31.1 loaded; high-performance WebGPU adapter selected.");
   const resolvedAssets = await resolveSam3AssetUrls();
   const assetUrls = resolvedAssets.urls;
-  log(id, "Resolved chunked SAM 3 assets from the MaskForge sam3-assets branch for release " + RELEASE_TAG + ".");
-  tokenizer = await createTokenizer(id, assetUrls);
+  log(id, "Resolved SAM 3 assets from the published MaskForge sam3-assets branch for release " + RELEASE_TAG + ".");
+  tokenizer = await createTokenizer(id, assetUrls, resolvedAssets.expectedBytes);
   const imageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.image], "SAM 3 FP16 fused image encoder", id, resolvedAssets.expectedBytes[ASSET_NAMES.image]);
   progress(id, "Creating SAM 3 image encoder session…");
   const imageSessionStarted = performance.now();
