@@ -53,9 +53,9 @@ function buildGroundTruth(record: StoredAnnotationRecord | undefined, width: num
     context.fill();
     hasLabels = true;
   }
+  const pixels = context.getImageData(0, 0, width, height);
   for (const raster of record.rasterMasks ?? []) {
     if (raster.mask.width !== width || raster.mask.height !== height || raster.mask.data.length !== width * height) continue;
-    const pixels = context.createImageData(width, height);
     for (let i = 0; i < raster.mask.data.length; i += 1) {
       if (raster.mask.data[i]) {
         pixels.data[i * 4] = 255;
@@ -64,9 +64,9 @@ function buildGroundTruth(record: StoredAnnotationRecord | undefined, width: num
         pixels.data[i * 4 + 3] = 255;
       }
     }
-    context.putImageData(pixels, 0, 0);
     hasLabels = true;
   }
+  context.putImageData(pixels, 0, 0);
   if (!hasLabels) return null;
   const rgba = context.getImageData(0, 0, width, height).data;
   const mask = new Uint8Array(width * height);
