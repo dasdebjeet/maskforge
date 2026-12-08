@@ -96,6 +96,7 @@ export function createSam21Adapter({ onMessage, onError }: Sam21AdapterOptions):
         worker.addEventListener("message", onDisposed);
         worker.postMessage({ id: disposeId, type: "dispose" });
       });
+      return disposePromise;
     },
   };
 }
