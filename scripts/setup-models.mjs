@@ -80,8 +80,16 @@ async function releaseAsset(tag, filename) {
 }
 
 async function downloadRelease(model, filename) {
+  const destination = join(modelsRoot, model.id, filename);
+  if (!force && await exists(destination)) {
+    const current = await stat(destination);
+    if (current.size > 0) {
+      log(`Already present: ${destination.replace(modelsRoot + "/", "")}`);
+      return;
+    }
+  }
   const metadata = await releaseAsset(model.release.tag, filename);
-  await download(metadata.url, join(modelsRoot, model.id, filename), metadata);
+  await download(metadata.url, destination, metadata);
 }
 
 async function prepareSam21(model) {
