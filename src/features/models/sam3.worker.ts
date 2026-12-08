@@ -1,6 +1,7 @@
 import { appConfig } from "../../config/appConfig";
 import { loadOnnxRuntimeModule } from "./loadOnnxRuntimeModule";
 import { ASSET_NAMES, RELEASE_TAG, resolveSam3AssetUrls } from "./sam3Assets";
+import { stripTokenizerHeader } from "./sam3Tokenizer";
 type Tensor = { data: Float32Array | Uint8Array | BigInt64Array; dims: number[] };
 type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<string, Tensor>, fetches?: string[]): Promise<Record<string, Tensor>>; release(): Promise<void> };
 type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
@@ -165,23 +166,6 @@ async function cachedObjectUrl(urls: string[], label: string, id: number, expect
   log(id, label + " ready · " + (blob.size / 1048576).toFixed(1) + " MiB across " + urls.length + " parts · " + (performance.now() - started).toFixed(0) + " ms.");
   return URL.createObjectURL(blob);
 }
-const TOKENIZER_HEADER_PREFIX = "#version: 0.2";
-const TOKENIZER_SOURCE_PREFIX = "bpe_simple_vocab_16e6.txt#version: 0.2";
-
-function stripTokenizerHeader(text: string) {
-  const normalized = text.replace(/^\uFEFF/, "");
-  const lineEnd = normalized.indexOf("\n");
-  if (lineEnd < 0) return null;
-
-  // Match the upstream OSAM/CLIP tokenizer behavior: the first line is
-  // metadata, and all BPE merge pairs begin on the following line. The
-  // pinned upstream gzip file prefixes that metadata line with a quote,
-  // so normalize that one wrapper character before validating the version.
-  const header = normalized.slice(0, lineEnd).replace(/^["']/, "").replace(/\r$/, "");
-  if (header !== TOKENIZER_SOURCE_PREFIX && header !== TOKENIZER_HEADER_PREFIX) return null;
-  return normalized.slice(lineEnd + 1);
-}
-
 function isTokenizerPayload(bytes: ArrayBuffer) {
   const view = new Uint8Array(bytes);
   if (view.length >= 2 && view[0] === 0x1f && view[1] === 0x8b) return true;
