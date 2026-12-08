@@ -9,7 +9,12 @@ export const ASSET_NAMES = {
 
 type Sam3Manifest = {
   release?: string;
+  chunkBytes?: number;
   assets?: Record<string, { parts?: string[]; bytes?: number }>;
+};
+export type Sam3ResolvedAssets = {
+  urls: Record<string, string[]>;
+  expectedBytes: Record<string, number[]>;
 };
 
 async function fetchManifest(url: string, local: boolean): Promise<Sam3Manifest> {
@@ -41,7 +46,7 @@ async function fetchManifest(url: string, local: boolean): Promise<Sam3Manifest>
  * HTTP 200 for a missing /models/sam3/manifest.json; treat that as unavailable
  * and fall back to the published CORS-readable asset branch.
  */
-export async function resolveSam3AssetUrls(): Promise<Record<string, string[]>> {
+export async function resolveSam3AssetUrls(): Promise<Sam3ResolvedAssets> {
   const isLocalHost = globalThis.location.hostname === "localhost" || globalThis.location.hostname === "127.0.0.1";
   const localBase = new URL(import.meta.env.BASE_URL + "models/sam3/", globalThis.location.origin).toString().replace(/\/$/, "");
   let assetBase = ASSET_BASE;
@@ -63,13 +68,27 @@ export async function resolveSam3AssetUrls(): Promise<Record<string, string[]>> 
     manifest = await fetchManifest(ASSET_BASE + "/manifest.json", false);
   }
 
+  if (!Number.isSafeInteger(manifest.chunkBytes) || (manifest.chunkBytes ?? 0) <= 0) {
+    throw new Error("SAM 3 manifest at " + assetBase + "/manifest.json has an invalid chunk size.");
+  }
   const resolved: Record<string, string[]> = {};
+  const expectedBytes: Record<string, number[]> = {};
   for (const name of Object.values(ASSET_NAMES)) {
-    const parts = manifest.assets?.[name]?.parts;
-    if (!Array.isArray(parts) || !parts.length || parts.some(part => typeof part !== "string" || part.includes("/") || part.includes(".."))) {
-      throw new Error("SAM 3 manifest at " + assetBase + "/manifest.json is missing valid parts for " + name + ".");
+    const asset = manifest.assets?.[name];
+    const parts = asset?.parts;
+    if (!Array.isArray(parts) || !parts.length || parts.some(part => typeof part !== "string" || part.includes("/") || part.includes(".."))
+      || !Number.isSafeInteger(asset?.bytes) || (asset?.bytes ?? 0) <= 0) {
+      throw new Error("SAM 3 manifest at " + assetBase + "/manifest.json is missing valid parts or byte metadata for " + name + ".");
+    }
+    const sizes = parts.map((_, index) => index === parts.length - 1
+      ? asset!.bytes! - manifest.chunkBytes! * (parts.length - 1)
+      : manifest.chunkBytes!);
+    if (sizes.some(size => !Number.isSafeInteger(size) || size <= 0)
+      || sizes.reduce((sum, size) => sum + size, 0) !== asset!.bytes) {
+      throw new Error("SAM 3 manifest has inconsistent chunk sizes for " + name + ".");
     }
     resolved[name] = parts.map(part => assetBase + "/" + encodeURIComponent(part));
+    expectedBytes[name] = sizes;
   }
-  return resolved;
+  return { urls: resolved, expectedBytes };
 }
