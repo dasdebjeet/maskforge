@@ -1,4 +1,5 @@
 import { appConfig } from "../../config/appConfig";
+import { loadOnnxRuntimeModule } from "./loadOnnxRuntimeModule";
 type Tensor = { data: Float32Array | Uint8Array | BigInt64Array; dims: number[] };
 type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<string, Tensor>, fetches?: string[]): Promise<Record<string, Tensor>>; release(): Promise<void> };
 type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
@@ -224,8 +225,8 @@ async function initialize(id: number) {
   patchLimits(id);
   progress(id, "Loading ONNX Runtime Web 1.31.1…");
   const runtimeBase = appConfig.onnxRuntime.baseUrl;
-  ort = await import(/* @vite-ignore */ runtimeBase + "ort.webgpu.min.mjs") as Ort;
-  ort.env.wasm.wasmPaths = runtimeBase;
+  ort = await loadOnnxRuntimeModule<Ort>(runtimeBase);
+  ort.env.wasm.wasmPaths = new URL(runtimeBase, self.location.origin).toString();
   ort.env.debug = false;
   const windowsPlatform = isWindowsPlatform();
   const adapter = await gpu.requestAdapter(windowsPlatform ? undefined : { powerPreference: "high-performance" });
