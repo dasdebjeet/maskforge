@@ -93,7 +93,8 @@ flowchart TD
 
 - **Implemented:** vector-first editing, class/instance metadata, persistence, image navigation, history, previews and format import/export.
 - **Needs QA:** external-tool round trips, touch interactions and physical-device gesture behavior.
-- **Planned:** assisted annotation suggestions and a human review queue. Model outputs must remain candidates until accepted or corrected by a person.
+- **Implemented:** single-image AI Assist integrations for SAM 2.1 Tiny, SAM 3, YOLO11n-seg, YOLO26n-seg and YOLOE-26n-seg. Model outputs must remain candidates until accepted or corrected by a person.
+- **Planned:** dataset-level batch prediction, confidence-based review and training handoff; see the [model architecture and training guide](../../models/common/README.md).
 
 ## Product rule
 
