@@ -130,6 +130,7 @@ export function ModelSetupModal() {
       {!managerOnline && <div className="model-setup-service-note"><WifiOff size={15}/><span>Local Model Manager is not running. In a terminal at the MaskForge project root, run <code>npm run models:manager</code>, then reopen this modal.</span></div>}
       {managerOnline && !allReady && !downloading && <div className="model-setup-service-note"><AlertCircle size={15}/><span>Downloads require an internet connection. Once completed, model files are available locally.</span></div>}
       <div className="model-setup-footer">
+        {downloading && <div className="model-setup-progress" role="progressbar" aria-label="Current model asset download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }}/></div>}
         <span className={allReady ? "is-ready" : ""}>{message}</span>
         <div>
           <button type="button" className="model-setup-secondary" onClick={() => setOpen(false)}>Close</button>
