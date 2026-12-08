@@ -212,9 +212,9 @@ async function initialize(id: number) {
   if (!gpu) throw new Error("WebGPU is unavailable. Use a recent desktop Chrome or Edge browser.");
   patchLimits(id);
   progress(id, "Loading ONNX Runtime Web 1.31.1…");
-  const runtimeBase = appConfig.onnxRuntime.packageUrl;
-  ort = await import(/* @vite-ignore */ runtimeBase + "/webgpu/+esm") as Ort;
-  ort.env.wasm.wasmPaths = runtimeBase + "/dist/";
+  const runtimeBase = appConfig.onnxRuntime.baseUrl;
+  ort = await import(/* @vite-ignore */ runtimeBase + "ort.webgpu.min.mjs") as Ort;
+  ort.env.wasm.wasmPaths = runtimeBase;
   ort.env.debug = false;
   const windowsPlatform = isWindowsPlatform();
   const adapter = await gpu.requestAdapter(windowsPlatform ? undefined : { powerPreference: "high-performance" });
