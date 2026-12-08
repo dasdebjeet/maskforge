@@ -1,0 +1,71 @@
+name: Model Runtime Integration Tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [development]
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: model-runtime-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-model-inference:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.label.name == 'run-model-runtime-tests') }}
+    name: Model Runtime · Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Download YOLOE model and ONNX Runtime browser assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p public/models/yoloe-26n-seg public/models/onnxruntime
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://github.com/dasdebjeet/maskforge/releases/download/yoloe-26n-seg-profile-v1/yoloe-26n-seg.onnx \
+            --output public/models/yoloe-26n-seg/yoloe-26n-seg.onnx
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://github.com/dasdebjeet/maskforge/releases/download/yoloe-26n-seg-profile-v1/yoloe-26n-seg-profile.json \
+            --output public/models/yoloe-26n-seg/yoloe-26n-seg-profile.json
+          for asset in \
+            ort.webgpu.min.mjs \
+            ort-wasm-simd-threaded.mjs \
+            ort-wasm-simd-threaded.wasm \
+            ort-wasm-simd-threaded.jsep.mjs \
+            ort-wasm-simd-threaded.jsep.wasm \
+            ort-wasm-simd-threaded.asyncify.mjs \
+            ort-wasm-simd-threaded.asyncify.wasm; do
+            curl --fail --location --retry 3 --retry-delay 2 \
+              "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/$asset" \
+              --output "public/models/onnxruntime/$asset"
+          done
+          test -s public/models/yoloe-26n-seg/yoloe-26n-seg.onnx
+          test -s public/models/onnxruntime/ort-wasm-simd-threaded.wasm
+      - name: Run real YOLOE browser inference
+        run: npx playwright test tests/e2e/model-runtime-inference.spec.mjs
+        env:
+          CI: true
+      - name: Upload model runtime diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-runtime-inference-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

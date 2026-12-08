@@ -71,6 +71,16 @@ async function readResponse(
   return bytes.buffer;
 }
 
+async function isValidJsonResponse(response: Response): Promise<boolean> {
+  if (!response.ok) return false;
+  try {
+    JSON.parse(await response.clone().text());
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function getCachedOrFetch(
   url: string,
   version: string,
@@ -80,19 +90,35 @@ async function getCachedOrFetch(
 ): Promise<{ response: Response; cached: boolean; persist: Promise<void> }> {
   const key = versionedCacheRequest(url, version);
   const cached = cache ? await cache.match(key).catch(() => undefined) : undefined;
+  let invalidCachedJson = false;
   if (cached) {
-    report(callbacks, "asset-cache-hit", { asset: label, url });
-    return { response: cached, cached: true, persist: Promise.resolve() };
+    if (/\.json$/i.test(label) && !(await isValidJsonResponse(cached))) {
+      invalidCachedJson = true;
+      await cache?.delete(key).catch(() => false);
+      report(callbacks, "asset-cache-invalidated", {
+        asset: label,
+        url,
+        reason: "cached-response-is-not-valid-json",
+      });
+    } else {
+      report(callbacks, "asset-cache-hit", { asset: label, url });
+      return { response: cached, cached: true, persist: Promise.resolve() };
+    }
   }
 
-  report(callbacks, "asset-download-start", { asset: label, url });
+  report(callbacks, "asset-download-start", { asset: label, url, bypassHttpCache: invalidCachedJson });
   let response: Response;
   try {
-    response = await fetch(url, { mode: "cors", cache: "force-cache" });
+    response = await fetch(url, { mode: "cors", cache: invalidCachedJson ? "no-store" : "force-cache" });
   } catch (error) {
-    throw new Error(label + " could not be fetched: " + (error instanceof Error ? error.message : String(error)));
+    throw new Error(label + " could not be fetched from " + url + ": " + (error instanceof Error ? error.message : String(error)));
   }
-  if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + ").");
+  if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + ") from " + url + ".");
+  if (/\.json$/i.test(label) && !(await isValidJsonResponse(response))) {
+    const preview = (await response.clone().text()).slice(0, 100).replace(/\s+/g, " ");
+    throw new Error(label + " returned invalid JSON from " + url + " (content-type: "
+      + (response.headers.get("content-type") || "unknown") + "; body starts: " + JSON.stringify(preview) + ").");
+  }
   const persist = cache
     ? cache.put(key, response.clone()).then(() => undefined).catch(error => {
       report(callbacks, "asset-cache-write-skipped", { asset: label, message: error instanceof Error ? error.message : String(error) });

@@ -185,6 +185,14 @@ async function prepareSingleFileModel(model) {
 
 async function prepareRuntime(version) {
   const runtimeDirectory = join(modelsRoot, "onnxruntime");
+  const versionMarker = join(runtimeDirectory, ".runtime-version");
+  let installedVersion = null;
+  try { installedVersion = (await readFile(versionMarker, "utf8")).trim(); } catch { /* no version marker */ }
+  if (installedVersion !== version) {
+    log(`ONNX Runtime version mismatch (installed: ${installedVersion ?? "unknown"}, required: ${version}); refreshing local runtime assets.`);
+    await rm(runtimeDirectory, { recursive: true, force: true });
+  }
+  await mkdir(runtimeDirectory, { recursive: true });
   const base = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${version}/dist/`;
   const files = [
     "ort.webgpu.min.mjs",
@@ -192,10 +200,14 @@ async function prepareRuntime(version) {
     "ort-wasm-simd-threaded.wasm",
     "ort-wasm-simd-threaded.jsep.mjs",
     "ort-wasm-simd-threaded.jsep.wasm",
+    // The WebGPU build dynamically imports the Asyncify variant at runtime.
+    "ort-wasm-simd-threaded.asyncify.mjs",
+    "ort-wasm-simd-threaded.asyncify.wasm",
   ];
   for (const filename of files) {
     await download(new URL(filename, base).toString(), join(runtimeDirectory, filename));
   }
+  await writeFile(versionMarker, version + "\n", "utf8");
 }
 
 async function checkStatus(manifest) {

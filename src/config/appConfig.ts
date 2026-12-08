@@ -5,9 +5,14 @@ function readNumber(value: string | undefined, fallback: number, min: number, ma
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 }
 
-const runtimeVersion = import.meta.env.VITE_ONNX_RUNTIME_VERSION?.trim() || "1.31.1";
-const runtimeCdn = (import.meta.env.VITE_ONNX_RUNTIME_CDN?.trim() || "https://cdn.jsdelivr.net/npm/onnxruntime-web").replace(/\/$/, "");
 const localHost = typeof globalThis.location !== "undefined" && (globalThis.location.hostname === "localhost" || globalThis.location.hostname === "127.0.0.1");
+// The local setup script pins and downloads this exact runtime build. Do not let
+// a stale .env override silently pair it with a different local WASM bundle.
+const localRuntimeVersion = "1.31.1";
+const runtimeVersion = localHost
+  ? localRuntimeVersion
+  : import.meta.env.VITE_ONNX_RUNTIME_VERSION?.trim() || localRuntimeVersion;
+const runtimeCdn = (import.meta.env.VITE_ONNX_RUNTIME_CDN?.trim() || "https://cdn.jsdelivr.net/npm/onnxruntime-web").replace(/\/$/, "");
 const runtimeBaseUrl = localHost ? import.meta.env.BASE_URL + "models/onnxruntime/" : runtimeCdn + "@" + runtimeVersion + "/dist/";
 
 /** Central defaults shared by browser features. VITE_* values are public build-time configuration. */
