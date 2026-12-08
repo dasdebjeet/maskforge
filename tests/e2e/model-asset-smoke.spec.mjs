@@ -28,7 +28,7 @@ test("YOLOE discards an HTML response from its persistent JSON cache and reloads
     }));
 
     const { loadModelAssetBuffer } = await import("/src/features/models/modelAssetManager.ts");
-    const diagnostics: Array<{ event: string; details: Record<string, unknown> }> = [];
+    const diagnostics = [];
     const bytes = await loadModelAssetBuffer("yoloe-26n-seg", "yoloe-26n-seg-profile.json", {
       onDiagnostic: (event, details) => diagnostics.push({ event, details }),
     });
