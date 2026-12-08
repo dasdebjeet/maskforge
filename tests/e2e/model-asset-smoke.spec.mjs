@@ -53,15 +53,27 @@ test("SAM 3 ignores a local SPA fallback and can fetch its published tokenizer a
     const response = await fetch(tokenizerUrl, { mode: "cors", cache: "no-store" });
     if (!response.ok) throw new Error("SAM 3 tokenizer request failed with HTTP " + response.status + " at " + tokenizerUrl);
     const bytes = await response.arrayBuffer();
+    const modelPartUrls = Object.entries(urls)
+      .filter(([name]) => name !== "bpe_simple_vocab_16e6.txt.gz")
+      .flatMap(([, parts]) => parts);
+    const partChecks = await Promise.all(modelPartUrls.map(async url => {
+      const head = await fetch(url, { method: "HEAD", mode: "cors", cache: "no-store" });
+      return { url, status: head.status, ok: head.ok };
+    }));
+    const failedParts = partChecks.filter(item => !item.ok);
+    if (failedParts.length) {
+      throw new Error("SAM 3 model chunk endpoint checks failed: " + failedParts.map(item => item.status + " " + item.url).join("; "));
+    }
     return {
       manifestResolved: Object.keys(urls).length === 4,
       tokenizerUrl,
       tokenizerBytes: bytes.byteLength,
       tokenizerContentType: response.headers.get("content-type"),
+      checkedModelParts: partChecks.length,
     };
   });
 
   expect(result.manifestResolved).toBe(true);
   expect(result.tokenizerUrl).toContain("raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets/");
-  expect(result.tokenizerBytes).toBeGreaterThan(1_000_000);
+  expect(result.tokenizerBytes).toBeGreaterThan(1_000_000);\n  expect(result.checkedModelParts).toBeGreaterThanOrEqual(3);
 });
