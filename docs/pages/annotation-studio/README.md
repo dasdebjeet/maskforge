@@ -1,3 +1,11 @@
+<p align="center">
+  <img src="../../../public/favicon.svg" alt="maskforge logo" width="64" height="64" />
+</p>
+<h1 align="center">maskforge</h1>
+<p align="center"><strong>From Pixels to Intelligence.</strong></p>
+
+---
+
 # Annotation Studio
 
 ## Purpose
@@ -7,6 +15,8 @@ Annotation Studio is the human-authored labelling environment. It displays an or
 The editor is project-aware: the same image may be used by multiple projects, but each project maintains its own classes and annotation records.
 
 ## Entry points
+
+- [Standalone `/annotate` user guide](../../annotate/README.md) — the primary operational guide for quick annotation and online/offline AI Assist.
 
 - Open an image from the Images page or from a linked dataset's contents.
 - Open the standalone `/annotate` route for a quick, project-free annotation workflow using a dedicated local quick project/dataset.
