@@ -33,7 +33,7 @@ export function MemoryManager({ imageBytes, imageCount }: MemoryManagerProps) {
   const [snapshot, setSnapshot] = useState<MemorySnapshot>(readMemory);
   const [open, setOpen] = useState(false);
   const [lastCleanup, setLastCleanup] = useState("");
-  const estimatedDecodedBytes = imageBytes * 4;
+  const estimatedDecodedBytes = imageBytes;
   const percent = useMemo(() => snapshot.used && snapshot.limit
     ? Math.min(100, Math.round(snapshot.used / snapshot.limit * 100))
     : null, [snapshot]);
