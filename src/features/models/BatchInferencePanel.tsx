@@ -175,7 +175,7 @@ export function BatchInferencePanel({ datasetId, projectId, images }: Props) {
               ? `The run was cancelled. ${result.savedCandidates} completed prediction candidates remain saved locally.`
               : result.savedCandidates > 0
                 ? `${result.savedCandidates} prediction candidates were saved locally and are waiting for human review.`
-                : "No prediction candidates were saved. The model ran, but no usable masks passed decoding. Per-image diagnostics:"}
+                : "No prediction candidates were saved. Check the per-image diagnostics to see whether confidence filtering, box validation, or mask decoding removed the outputs:"}
             {result.savedCandidates === 0 && result.diagnostics.length > 0 && <ul>{result.diagnostics.map(item => <li key={item.imageId}>
               <strong>{item.imageName}</strong>: {item.outputContract}; {item.rawRows} raw outputs; {item.aboveThreshold} above threshold; {item.validBoxes} valid boxes; {item.emptyMasks} empty masks; max confidence {item.maxScore === null ? "unavailable" : `${(item.maxScore * 100).toFixed(1)}%`}.
             </li>)}</ul>}
