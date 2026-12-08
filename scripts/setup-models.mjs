@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { access, mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -6,139 +7,171 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const manifestPath = join(root, "public", "models", "manifest.json");
 const modelsRoot = join(root, "public", "models");
+const manifestPath = join(modelsRoot, "manifest.json");
 const force = process.argv.includes("--force");
-const MIB = 1024 * 1024;
-const EXPECTED_BYTES = {
-  "sam2.1-tiny": {
-    "vision_encoder_fp16.onnx": 67_313_499,
-    "prompt_encoder_mask_decoder_fp16.onnx": 8_755_200,
-    "vision_encoder.onnx": 134_429_092,
-    "prompt_encoder_mask_decoder.onnx": 17_068_058,
-  },
-  "yolo26n-seg": {
-    "yolo26n-seg.onnx": 11_219_178,
-  },
-};
-const WASM_ENCODER_PART_BYTES = 90 * MIB;
+const checkOnly = process.argv.includes("--check");
+const repo = "dasdebjeet/maskforge";
 
-async function exists(path) {
-  try { await access(path); return true; } catch { return false; }
-}
+async function exists(path) { try { await access(path); return true; } catch { return false; } }
+function log(message) { console.log(`[models] ${message}`); }
 
-async function isValidFile(path, expectedBytes) {
-  if (force || !(await exists(path))) return false;
-  const details = await stat(path);
-  if (details.size === expectedBytes) return true;
-  console.warn(`Re-downloading incomplete asset: ${path} (${details.size}/${expectedBytes} bytes)`);
-  return false;
-}
-
-async function downloadAsset(modelId, tag, filename, destination) {
-  const expectedBytes = EXPECTED_BYTES[modelId]?.[filename];
-  if (!expectedBytes) throw new Error(`No expected size is registered for ${modelId}/${filename}.`);
+async function download(url, destination, expected = {}) {
   await mkdir(dirname(destination), { recursive: true });
-  if (await isValidFile(destination, expectedBytes)) {
-    console.log(`Already present: ${modelId}/${filename}`);
-    return;
+  if (!force && await exists(destination)) {
+    const current = await stat(destination);
+    if ((!expected.size || current.size === expected.size)) {
+      if (!expected.digest) { log(`Already present: ${destination.replace(modelsRoot + "/", "")}`); return; }
+      const hash = createHash("sha256");
+      const bytes = await readFile(destination);
+      hash.update(bytes);
+      if (hash.digest("hex") === expected.digest) { log(`Verified existing: ${destination.replace(modelsRoot + "/", "")}`); return; }
+    }
+    log(`Replacing incomplete or invalid file: ${destination.replace(modelsRoot + "/", "")}`);
   }
-
-  const url = `https://github.com/dasdebjeet/maskforge/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(filename)}`;
-  const temporary = `${destination}.download`;
+  const temporary = destination + ".download";
   await rm(temporary, { force: true });
-  console.log(`Downloading ${modelId}/${filename} (${(expectedBytes / MIB).toFixed(1)} MiB)…`);
-
+  log(`Downloading ${destination.replace(modelsRoot + "/", "")}${expected.size ? ` (${(expected.size / 1048576).toFixed(1)} MiB)` : ""}`);
+  const response = await fetch(url, { redirect: "follow" });
+  if (!response.ok || !response.body) throw new Error(`Download failed (HTTP ${response.status}): ${url}`);
+  const hash = createHash("sha256");
+  let received = 0;
+  const meter = new Transform({
+    transform(chunk, _encoding, callback) {
+      received += chunk.length;
+      hash.update(chunk);
+      if (expected.size && received > expected.size) return callback(new Error("Downloaded asset exceeded its published size."));
+      callback(null, chunk);
+    },
+  });
   try {
-    const response = await fetch(url, { redirect: "follow" });
-    if (!response.ok || !response.body) {
-      throw new Error(`GitHub Release download failed (HTTP ${response.status}) for ${filename}.`);
-    }
-    const contentType = response.headers.get("content-type") ?? "";
-    if (contentType.includes("text/html")) {
-      throw new Error(`GitHub returned HTML instead of the model asset ${filename}. Check that release tag ${tag} contains this asset.`);
-    }
-
-    let received = 0;
-    const meter = new Transform({
-      transform(chunk, _encoding, callback) {
-        received += chunk.length;
-        if (received > expectedBytes) {
-          callback(new Error(`Downloaded ${filename} is larger than expected (${received}/${expectedBytes} bytes).`));
-          return;
-        }
-        callback(null, chunk);
-      },
-    });
     await pipeline(Readable.fromWeb(response.body), meter, createWriteStream(temporary));
-    if (received !== expectedBytes) {
-      throw new Error(`Downloaded ${filename} has an unexpected size (${received}/${expectedBytes} bytes).`);
-    }
+    const digest = hash.digest("hex");
+    if (expected.size && received !== expected.size) throw new Error(`Size mismatch: expected ${expected.size}, received ${received}.`);
+    if (expected.digest && digest !== expected.digest) throw new Error(`SHA-256 mismatch for ${destination}.`);
     await rename(temporary, destination);
-    console.log(`Saved ${filename} (${received.toLocaleString()} bytes).`);
+    log(`Verified ${destination.replace(modelsRoot + "/", "")} · ${received.toLocaleString()} bytes · sha256:${digest.slice(0, 12)}…`);
   } catch (error) {
     await rm(temporary, { force: true });
     throw error;
   }
 }
 
-async function prepareSam(model) {
-  const target = join(modelsRoot, "sam2.1-tiny");
-  const releaseTag = model.release?.tag;
-  const assets = model.assets;
-  if (!releaseTag || !assets?.webgpu?.length || assets.webgpu.length !== 2 ||
-      !assets.wasmEncoderParts?.length || assets.wasmEncoderParts.length !== 2 || !assets.wasmDecoder) {
-    throw new Error("The SAM 2.1 Tiny entry in public/models/manifest.json is incomplete.");
-  }
-
-  for (const filename of assets.webgpu) {
-    await downloadAsset("sam2.1-tiny", releaseTag, filename, join(target, filename));
-  }
-  await downloadAsset("sam2.1-tiny", releaseTag, assets.wasmDecoder, join(target, assets.wasmDecoder));
-
-  const partPaths = assets.wasmEncoderParts.map(filename => join(target, filename));
-  const partsReady = await Promise.all(partPaths.map(async (path, index) => {
-    const expected = index === 0 ? WASM_ENCODER_PART_BYTES : EXPECTED_BYTES["sam2.1-tiny"]["vision_encoder.onnx"] - WASM_ENCODER_PART_BYTES;
-    return isValidFile(path, expected);
-  }));
-  if (partsReady.every(Boolean)) {
-    console.log("Already present: split SAM WASM image encoder");
-    return;
-  }
-
-  const fullEncoder = join(target, "vision_encoder.onnx");
-  await downloadAsset("sam2.1-tiny", releaseTag, "vision_encoder.onnx", fullEncoder);
-  const bytes = await readFile(fullEncoder);
-  const splitAt = WASM_ENCODER_PART_BYTES;
-  await writeFile(`${partPaths[0]}.download`, bytes.subarray(0, splitAt));
-  await writeFile(`${partPaths[1]}.download`, bytes.subarray(splitAt));
-  await rename(`${partPaths[0]}.download`, partPaths[0]);
-  await rename(`${partPaths[1]}.download`, partPaths[1]);
-  await rm(fullEncoder, { force: true });
-  console.log(`Prepared split SAM WASM encoder: ${partPaths.map(path => path.split(/[\\/]/).pop()).join(" + ")}`);
+async function releaseAsset(tag, filename) {
+  const response = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`, {
+    headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+  });
+  if (!response.ok) throw new Error(`Could not inspect release ${tag} (HTTP ${response.status}).`);
+  const release = await response.json();
+  const asset = release.assets?.find(item => item.name === filename);
+  if (!asset) throw new Error(`Release ${tag} does not contain ${filename}.`);
+  return {
+    url: asset.browser_download_url,
+    size: asset.size,
+    digest: asset.digest?.startsWith("sha256:") ? asset.digest.slice(7) : undefined,
+  };
 }
 
-async function prepareYolo(model) {
-  const releaseTag = model.release?.tag;
-  const filename = model.assets?.default;
-  if (!releaseTag || !filename) throw new Error("The YOLO26-seg entry in public/models/manifest.json is incomplete.");
-  await downloadAsset("yolo26n-seg", releaseTag, filename, join(modelsRoot, "yolo26n-seg", filename));
+async function downloadRelease(model, filename) {
+  const metadata = await releaseAsset(model.release.tag, filename);
+  await download(metadata.url, join(modelsRoot, model.id, filename), metadata);
+}
+
+async function prepareSam21(model) {
+  const target = join(modelsRoot, model.id);
+  for (const filename of model.assets.webgpu) await downloadRelease(model, filename);
+  await downloadRelease(model, model.assets.wasmDecoder);
+  const parts = model.assets.wasmEncoderParts;
+  const partPaths = parts.map(name => join(target, name));
+  const full = join(target, "vision_encoder.onnx");
+  if (!force && (await Promise.all(partPaths.map(exists))).every(Boolean)) {
+    log("SAM 2.1 split WASM encoder already present.");
+    return;
+  }
+  await downloadRelease(model, "vision_encoder.onnx");
+  const bytes = await readFile(full);
+  const splitAt = Math.floor(bytes.length / 2);
+  const buffers = [bytes.subarray(0, splitAt), bytes.subarray(splitAt)];
+  for (let index = 0; index < parts.length; index++) {
+    const path = partPaths[index];
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path + ".download", buffers[index]);
+    await rename(path + ".download", path);
+    log(`Prepared ${parts[index]} · ${buffers[index].length.toLocaleString()} bytes`);
+  }
+  await rm(full, { force: true });
+}
+
+async function prepareSam3(model) {
+  const base = `https://raw.githubusercontent.com/${repo}/${model.delivery.branch}/`;
+  const response = await fetch(model.delivery.manifestUrl, { cache: "no-store" });
+  if (!response.ok) throw new Error(`SAM 3 asset manifest request failed (HTTP ${response.status}).`);
+  const chunkManifest = await response.json();
+  if (chunkManifest.release !== model.release.tag) throw new Error("SAM 3 manifest release does not match public/models/manifest.json.");
+  const directory = join(modelsRoot, model.id);
+  await mkdir(directory, { recursive: true });
+  await writeFile(join(directory, "manifest.json"), JSON.stringify(chunkManifest, null, 2) + "\n");
+  for (const [assetName, asset] of Object.entries(chunkManifest.assets ?? {})) {
+    let total = 0;
+    for (const part of asset.parts ?? []) {
+      const partUrl = new URL(part, base).toString();
+      const partPath = join(directory, part);
+      const partMeta = { size: part === asset.parts.at(-1) ? undefined : chunkManifest.chunkBytes };
+      await download(partUrl, partPath, partMeta);
+      total += (await stat(partPath)).size;
+    }
+    if (typeof asset.bytes === "number" && total !== asset.bytes) throw new Error(`SAM 3 ${assetName} assembled size mismatch: ${total}/${asset.bytes}.`);
+    log(`SAM 3 asset ready: ${assetName} · ${total.toLocaleString()} bytes`);
+  }
+}
+
+async function prepareSingleFileModel(model) {
+  const files = [model.assets.default, model.assets.profile].filter(Boolean);
+  for (const filename of files) await downloadRelease(model, filename);
+}
+
+async function checkStatus(manifest) {
+  const result = {};
+  for (const [id, model] of Object.entries(manifest.models ?? {})) {
+    const directory = join(modelsRoot, id);
+    let required = [];
+    if (id === "sam2.1-tiny") required = [...model.assets.webgpu, model.assets.wasmDecoder, ...model.assets.wasmEncoderParts];
+    else if (id === "sam3") {
+      try {
+        const chunkManifest = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
+        required = Object.values(chunkManifest.assets ?? {}).flatMap(asset => asset.parts ?? []);
+      } catch { required = []; }
+    } else required = [model.assets.default, model.assets.profile].filter(Boolean);
+    const checks = await Promise.all(required.map(async name => {
+      try { return (await stat(join(directory, name))).size > 0; } catch { return false; }
+    }));
+    result[id] = { ready: required.length > 0 && checks.every(Boolean), present: checks.filter(Boolean).length, total: required.length };
+  }
+  return result;
 }
 
 async function main() {
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-  const models = manifest.models ?? {};
-  if (!models["sam2.1-tiny"] || !models["yolo26n-seg"]) {
-    throw new Error("The model manifest must define sam2.1-tiny and yolo26n-seg.");
-  }
-
   await mkdir(modelsRoot, { recursive: true });
-  await prepareSam(models["sam2.1-tiny"]);
-  await prepareYolo(models["yolo26n-seg"]);
-  console.log("\nLocal model assets are ready. Restart or refresh the Vite dev server before testing AI Assist.");
+  if (checkOnly) { console.log(JSON.stringify(await checkStatus(manifest))); return; }
+  const models = manifest.models ?? {};
+  const sam = models["sam2.1-tiny"];
+  const sam3 = models.sam3;
+  if (!sam || !sam3) throw new Error("Model manifest is missing SAM 2.1 or SAM 3.");
+  await prepareSam21({ ...sam, id: "sam2.1-tiny" });
+  await prepareSam3({ ...sam3, id: "sam3" });
+  for (const id of ["yolo11n-seg", "yolo26n-seg", "yoloe-26n-seg"]) {
+    const model = models[id];
+    if (!model) throw new Error(`Model manifest is missing ${id}.`);
+    await prepareSingleFileModel({ ...model, id });
+  }
+  const status = await checkStatus(manifest);
+  const incomplete = Object.entries(status).filter(([, value]) => !value.ready);
+  if (incomplete.length) throw new Error("Some model assets are still missing: " + incomplete.map(([id]) => id).join(", "));
+  log("All five model integrations are downloaded and verified. Restart or refresh the Vite dev server.");
 }
 
 main().catch(error => {
-  console.error("\nModel setup failed:", error instanceof Error ? error.message : error);
+  console.error("[models] Setup failed:", error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });
