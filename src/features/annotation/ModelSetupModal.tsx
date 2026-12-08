@@ -54,6 +54,20 @@ export function ModelSetupModal() {
   useEffect(() => { void refreshStatus(); }, [refreshStatus]);
 
   useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  useEffect(() => {
     if (!hasChecked || !managerOnline || allReady) return;
     setOpen(true);
   }, [hasChecked, managerOnline, allReady]);
@@ -127,7 +141,7 @@ export function ModelSetupModal() {
       </header>
       <span className="section-kicker">OFFLINE AI ASSIST</span>
       <h2 id="model-setup-title">Prepare your models</h2>
-      <p className="model-setup-description">Download the model assets once. MaskForge will keep them in your local <code>public/models/</code> folder for offline use when running this project locally.</p>
+      <p className="model-setup-description">Download the model assets once. Expect roughly 2 GB for all five models and the runtime. MaskForge will keep them in your local <code>public/models/</code> folder for offline use when running this project locally.</p>
 
       <div className="model-setup-list">
         {MODEL_LABELS.map(model => {
