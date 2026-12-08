@@ -1,52 +1,11 @@
 import { appConfig } from "../../config/appConfig";
 import { loadOnnxRuntimeModule } from "./loadOnnxRuntimeModule";
+import { resolveSam3AssetUrls } from "./sam3Assets";
 type Tensor = { data: Float32Array | Uint8Array | BigInt64Array; dims: number[] };
 type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<string, Tensor>, fetches?: string[]): Promise<Record<string, Tensor>>; release(): Promise<void> };
 type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
 type Message = { id: number; type: "init" } | { id: number; type: "encode"; bitmap: ImageBitmap } | { id: number; type: "segment"; prompt: string; width: number; height: number } | { id: number; type: "dispose" };
-const RELEASE_TAG = "sam3-onnx-v0.7.0";
-const ASSET_BASE = "https://raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets";
-const ASSET_NAMES = {
-  image: "sam3_image_encoder_fused_fp16.onnx",
-  language: "sam3_language_encoder_fp16.onnx",
-  decoder: "sam3_decoder_fp16.onnx",
-  tokenizer: "bpe_simple_vocab_16e6.txt.gz",
-};
-let releaseAssetsPromise: Promise<Record<string, string[]>> | null = null;
-
-/** Resolve the chunk list published on the dedicated, CORS-readable assets branch. */
-async function resolveReleaseAssets(): Promise<Record<string, string[]>> {
-  if (!releaseAssetsPromise) {
-    releaseAssetsPromise = (async () => {
-      const isLocalHost = globalThis.location.hostname === "localhost" || globalThis.location.hostname === "127.0.0.1";
-      const localBase = new URL(import.meta.env.BASE_URL + "models/sam3/", globalThis.location.origin).toString().slice(0, -1);
-      let assetBase = ASSET_BASE;
-      let response: Response;
-      if (isLocalHost) {
-        response = await fetch(localBase + "/manifest.json", { cache: "no-cache" });
-        if (response.ok) assetBase = localBase;
-        else response = await fetch(ASSET_BASE + "/manifest.json", { mode: "cors", cache: "no-cache" });
-      } else {
-        response = await fetch(ASSET_BASE + "/manifest.json", { mode: "cors", cache: "no-cache" });
-      }
-      if (!response.ok) throw new Error("SAM 3 chunk manifest request failed (HTTP " + response.status + ").");
-      const manifest = await response.json() as { release?: string; assets?: Record<string, { parts?: string[]; bytes?: number }> };
-      if (manifest.release !== RELEASE_TAG || !manifest.assets) throw new Error("SAM 3 chunk manifest does not match the pinned release " + RELEASE_TAG + ".");
-      const resolved: Record<string, string[]> = {};
-      for (const name of Object.values(ASSET_NAMES)) {
-        const parts = manifest.assets[name]?.parts;
-        if (!Array.isArray(parts) || !parts.length || parts.some(part => typeof part !== "string" || part.includes("/") || part.includes(".."))) {
-          throw new Error("SAM 3 chunk manifest is missing valid parts for " + name + ".");
-        }
-        resolved[name] = parts.map(part => assetBase + "/" + encodeURIComponent(part));
-      }
-      return resolved;
-    })().catch(error => { releaseAssetsPromise = null; throw error; });
-  }
-  try { return await releaseAssetsPromise; }
-  catch (error) { throw new Error("Could not resolve SAM 3 chunk assets: " + (error instanceof Error ? error.message : String(error))); }
-}
-
+const CACHE_NAME = "maskforge-sam3-models-v7";
 const CACHE_NAME = "maskforge-sam3-models-v7";
 const worker = self as unknown as { postMessage(message: unknown, transfer?: Transferable[]): void; onmessage: ((event: MessageEvent<Message>) => void) | null };
 let ort: Ort | null = null;
@@ -154,7 +113,7 @@ async function cachedObjectUrl(urls: string[], label: string, id: number): Promi
       } else {
         progress(id, "Downloading " + label + " · part " + (index + 1) + "/" + urls.length + "…");
         try { response = await fetch(url, { mode: "cors", cache: "force-cache" }); }
-        catch (error) { throw new Error(label + " part " + (index + 1) + " could not be fetched: " + (error instanceof Error ? error.message : String(error))); }
+        catch (error) { throw new Error(label + " part " + (index + 1) + " could not be fetched from " + url + ": " + (error instanceof Error ? error.message : String(error))); }
         if (!response.ok) throw new Error(label + " part " + (index + 1) + " download failed (HTTP " + response.status + ").");
         if (cache) await cache.put(url, response.clone()).catch(() => log(id, label + " part " + (index + 1) + " could not be cached; continuing without persistent caching."));
       }
@@ -238,7 +197,7 @@ async function initialize(id: number) {
   log(id, windowsPlatform
     ? "ONNX Runtime Web 1.31.1 loaded; default WebGPU adapter selected on Windows."
     : "ONNX Runtime Web 1.31.1 loaded; high-performance WebGPU adapter selected.");
-  const assetUrls = await resolveReleaseAssets();
+  const assetUrls = await resolveSam3AssetUrls();
   log(id, "Resolved chunked SAM 3 assets from the MaskForge sam3-assets branch for release " + RELEASE_TAG + ".");
   tokenizer = await createTokenizer(id, assetUrls);
   const imageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.image], "SAM 3 FP16 fused image encoder", id);
