@@ -92,7 +92,7 @@ async function getCachedOrFetch(
   const cached = cache ? await cache.match(key).catch(() => undefined) : undefined;
   let invalidCachedJson = false;
   if (cached) {
-    if (/\\.json$/i.test(label) && !(await isValidJsonResponse(cached))) {
+    if (/\.json$/i.test(label) && !(await isValidJsonResponse(cached))) {
       invalidCachedJson = true;
       await cache?.delete(key).catch(() => false);
       report(callbacks, "asset-cache-invalidated", {
@@ -114,8 +114,8 @@ async function getCachedOrFetch(
     throw new Error(label + " could not be fetched from " + url + ": " + (error instanceof Error ? error.message : String(error)));
   }
   if (!response.ok) throw new Error(label + " download failed (HTTP " + response.status + ") from " + url + ".");
-  if (/\\.json$/i.test(label) && !(await isValidJsonResponse(response))) {
-    const preview = (await response.clone().text()).slice(0, 100).replace(/\\s+/g, " ");
+  if (/\.json$/i.test(label) && !(await isValidJsonResponse(response))) {
+    const preview = (await response.clone().text()).slice(0, 100).replace(/\s+/g, " ");
     throw new Error(label + " returned invalid JSON from " + url + " (content-type: "
       + (response.headers.get("content-type") || "unknown") + "; body starts: " + JSON.stringify(preview) + ").");
   }
