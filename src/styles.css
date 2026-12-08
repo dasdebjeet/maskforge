@@ -6722,3 +6722,55 @@ body {
 
 .model-setup-progress { height:5px; overflow:hidden; border-radius:99px; background:#343b45; }
 .model-setup-progress > span { display:block; height:100%; border-radius:inherit; background:#ff7048; transition:width .18s ease; }
+
+
+/* Annotation Studio — keep human-authored labels distinct from accepted model masks. */
+.studio-annotation-sources {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 15px;
+  padding: 10px 0 12px;
+  border-top: 1px solid #303741;
+  border-bottom: 1px solid #303741;
+}
+.studio-annotation-sources-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+.studio-annotation-sources-heading > span:last-child {
+  color: #697481;
+  font: 8px var(--mono);
+  letter-spacing: .08em;
+}
+.studio-source-toggle {
+  display: grid;
+  grid-template-columns: 8px minmax(0,1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #77818d;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, opacity .15s ease;
+}
+.studio-source-toggle:hover { background: #242930; }
+.studio-source-toggle.is-visible { background: #20252b; border-color: #343c46; color: #d9dde2; }
+.studio-source-toggle > span:nth-child(2) { display: grid; gap: 3px; min-width: 0; }
+.studio-source-toggle strong { font-size: 10px; font-weight: 620; }
+.studio-source-toggle small { overflow: hidden; color: #7f8995; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
+.studio-source-toggle > b { color: #78838f; font: 8px var(--mono); letter-spacing: .05em; }
+.studio-source-toggle.is-visible > b { color: #aeb8c3; }
+.studio-source-indicator { width: 7px; height: 7px; border-radius: 2px; background: #76828f; }
+.studio-source-indicator.is-manual { background: #8eabbf; }
+.studio-source-indicator.is-ai { background: #ff8b64; }
+.studio-instance-name { display: grid; gap: 3px; min-width: 0; }
+.studio-instance-name small { overflow: hidden; color: #7e8995; font-size: 8px; font-weight: 450; text-overflow: ellipsis; white-space: nowrap; }
+.studio-instance-ai { color: #e7a17e !important; }
+.studio-instance-manual { color: #9db7c8 !important; }
