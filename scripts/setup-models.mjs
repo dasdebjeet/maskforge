@@ -81,13 +81,8 @@ async function releaseAsset(tag, filename) {
 
 async function downloadRelease(model, filename) {
   const destination = join(modelsRoot, model.id, filename);
-  if (!force && await exists(destination)) {
-    const current = await stat(destination);
-    if (current.size > 0) {
-      log(`Already present: ${destination.replace(modelsRoot + "/", "")}`);
-      return;
-    }
-  }
+  // Resolve published metadata before accepting an existing file. download()
+  // verifies size and SHA-256 and atomically replaces stale or truncated assets.
   const metadata = await releaseAsset(model.release.tag, filename);
   await download(metadata.url, destination, metadata);
 }
@@ -141,7 +136,14 @@ async function prepareSam3(model) {
         for (const asset of Object.values(localManifest.assets ?? {})) {
           if (!Array.isArray(asset.parts) || asset.parts.length === 0) { complete = false; break; }
           for (const name of asset.parts) {
-            try { if ((await stat(join(directory, name))).size <= 0) complete = false; }
+            const asset = Object.values(localManifest.assets ?? {}).find(value => value.parts?.includes(name));
+            const partIndex = asset?.parts?.indexOf(name) ?? -1;
+            const expectedSize = asset && partIndex >= 0
+              ? (partIndex === asset.parts.length - 1
+                ? asset.bytes - localManifest.chunkBytes * (asset.parts.length - 1)
+                : localManifest.chunkBytes)
+              : 0;
+            try { if ((await stat(join(directory, name))).size !== expectedSize || expectedSize <= 0) complete = false; }
             catch { complete = false; }
           }
         }
@@ -215,15 +217,28 @@ async function checkStatus(manifest) {
   for (const [id, model] of Object.entries(manifest.models ?? {})) {
     const directory = join(modelsRoot, id);
     let required = [];
-    if (id === "sam2.1-tiny") required = [...model.assets.webgpu, model.assets.wasmDecoder, ...model.assets.wasmEncoderParts];
-    else if (id === "sam3") {
+    if (id === "sam2.1-tiny") {
+      required = [...model.assets.webgpu, model.assets.wasmDecoder, ...model.assets.wasmEncoderParts]
+        .map(name => ({ name }));
+    } else if (id === "sam3") {
       try {
         const chunkManifest = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
-        required = Object.values(chunkManifest.assets ?? {}).flatMap(asset => asset.parts ?? []);
+        required = Object.values(chunkManifest.assets ?? {}).flatMap(asset => (asset.parts ?? []).map((name, index) => ({
+          name,
+          expectedSize: index === asset.parts.length - 1
+            ? asset.bytes - chunkManifest.chunkBytes * (asset.parts.length - 1)
+            : chunkManifest.chunkBytes,
+        })));
       } catch { required = []; }
-    } else required = [model.assets.default, model.assets.profile].filter(Boolean);
-    const checks = await Promise.all(required.map(async name => {
-      try { return (await stat(join(directory, name))).size > 0; } catch { return false; }
+    } else {
+      required = [model.assets.default, model.assets.profile].filter(Boolean)
+        .map(name => ({ name, expectedSize: model.assetMetadata?.[name]?.size }));
+    }
+    const checks = await Promise.all(required.map(async asset => {
+      try {
+        const size = (await stat(join(directory, asset.name))).size;
+        return size > 0 && (!asset.expectedSize || size === asset.expectedSize);
+      } catch { return false; }
     }));
     result[id] = { ready: required.length > 0 && checks.every(Boolean), present: checks.filter(Boolean).length, total: required.length };
   }

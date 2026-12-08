@@ -73,12 +73,6 @@ export function ModelSetupModal() {
   }, [hasChecked, managerOnline, allReady]);
 
   useEffect(() => {
-    if (managerOnline || !LOCAL_APP_HOSTS.has(window.location.hostname)) return;
-    const retry = window.setInterval(() => { void refreshStatus(); }, 4000);
-    return () => window.clearInterval(retry);
-  }, [managerOnline, refreshStatus]);
-
-  useEffect(() => {
     if (!managerOnline) return;
     let source: EventSource | null = null;
     try {
