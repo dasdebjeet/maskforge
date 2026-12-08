@@ -78,8 +78,12 @@ async function cachedBytes(url: string, label: string, id: number, expectedSize?
         throw new Error("size mismatch: expected " + expectedSize + " bytes, received " + bytes.byteLength);
       }
       if (validate && !validate(bytes)) {
-        const preview = new TextDecoder().decode(bytes.slice(0, 96)).replace(/[\r\n\t]/g, " ");
-        throw new Error("downloaded payload is not a CLIP BPE vocabulary (first bytes: " + preview + ").");
+        const sample = bytes.slice(0, 64);
+        const decoded = new TextDecoder().decode(sample);
+        const preview = JSON.stringify(decoded);
+        const charCodes = Array.from(decoded).slice(0, 32).map(character => character.codePointAt(0)?.toString(16).padStart(4, "0")).join(" ");
+        const hex = Array.from(new Uint8Array(sample)).map(value => value.toString(16).padStart(2, "0")).join(" ");
+        throw new Error("downloaded payload is not a CLIP BPE vocabulary (bytes=" + bytes.byteLength + ", preview=" + preview + ", codepoints=" + charCodes + ", hex=" + hex + ").");
       }
       if (cache) await cache.put(url, new Response(bytes.slice(0), { headers: { "content-length": String(bytes.byteLength) } }))
         .catch(() => log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."));
@@ -177,6 +181,7 @@ function isTokenizerPayload(bytes: ArrayBuffer) {
   return stripTokenizerHeader(new TextDecoder().decode(bytes.slice(0, 256))) !== null;
 }
 async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
+  log(id, "SAM 3 tokenizer validator build: sam3-tokenizer-diagnostic-310");
   // Validate cached bytes before accepting them. Older builds could persist an
   // unrelated response under this URL, and that bad entry otherwise survives
   // every retry because Cache Storage is independent of the HTTP cache.
