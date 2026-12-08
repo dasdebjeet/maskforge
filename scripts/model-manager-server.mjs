@@ -1,14 +1,23 @@
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { stat } from "node:fs/promises";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const modelsRoot = join(root, "public", "models");
 const port = Number(process.env.MASKFORGE_MODEL_MANAGER_PORT || 4179);
 const allowedOrigins = new Set([
   "http://localhost:5173", "http://127.0.0.1:5173",
   "http://localhost:4173", "http://127.0.0.1:4173",
 ]);
+const runtimeFiles = [
+  "ort.webgpu.min.mjs",
+  "ort-wasm-simd-threaded.mjs",
+  "ort-wasm-simd-threaded.wasm",
+  "ort-wasm-simd-threaded.jsep.mjs",
+  "ort-wasm-simd-threaded.jsep.wasm",
+];
 const clients = new Set();
 let job = null;
 let lastStatus = { state: "idle", message: "Ready" };
@@ -35,6 +44,13 @@ function isLocalRequest(req) {
   const localHost = host === "localhost" || host.startsWith("localhost:") || host === "127.0.0.1" || host.startsWith("127.0.0.1:");
   return (!origin || allowedOrigins.has(origin)) && localHost;
 }
+async function getRuntimeStatus() {
+  const checks = await Promise.all(runtimeFiles.map(async filename => {
+    try { return (await stat(join(modelsRoot, "onnxruntime", filename))).size > 0; }
+    catch { return false; }
+  }));
+  return { ready: checks.every(Boolean), present: checks.filter(Boolean).length, total: runtimeFiles.length };
+}
 async function getStatus() {
   return await new Promise(resolveStatus => {
     const child = spawn(process.execPath, ["scripts/setup-models.mjs", "--check"], {
@@ -44,9 +60,20 @@ async function getStatus() {
     child.stdout.on("data", chunk => { output += chunk.toString(); });
     child.stderr.on("data", () => {});
     child.on("error", error => resolveStatus({ state: "error", message: error.message }));
-    child.on("close", code => {
-      try { resolveStatus({ state: code === 0 ? "ready" : "error", models: JSON.parse(output.trim()) }); }
-      catch { resolveStatus({ state: "error", message: "Could not read local model status." }); }
+    child.on("close", async code => {
+      try {
+        const modelStatuses = JSON.parse(output.trim());
+        const runtime = await getRuntimeStatus();
+        const models = { ...modelStatuses, "onnxruntime-web": runtime };
+        const ready = Object.values(models).every(item => item.ready);
+        resolveStatus({
+          state: code === 0 && ready ? "ready" : "incomplete",
+          models,
+          message: ready ? "All model and runtime files are present." : "Some model or runtime files are missing.",
+        });
+      } catch {
+        resolveStatus({ state: "error", message: "Could not read local model status." });
+      }
     });
   });
 }
@@ -99,12 +126,12 @@ const server = createServer(async (req, res) => {
       for (const line of chunk.toString().split(/\r?\n/).filter(Boolean)) publish("log", { state: "downloading", level: "error", message: line });
     });
     job.on("error", error => {
-      publish("complete", { state: "error", message: error.message });
       job = null;
+      publish("complete", { state: "error", message: error.message });
     });
     job.on("close", code => {
-      publish("complete", { state: code === 0 ? "ready" : "error", message: code === 0 ? "All model assets are ready." : `Model setup exited with code ${code}.` });
       job = null;
+      publish("complete", { state: code === 0 ? "ready" : "error", message: code === 0 ? "Download command completed. Verifying every local asset…" : `Model setup exited with code ${code}.` });
     });
     return send(res, 202, { accepted: true }, origin);
   }

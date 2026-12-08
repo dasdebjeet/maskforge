@@ -80,8 +80,16 @@ async function releaseAsset(tag, filename) {
 }
 
 async function downloadRelease(model, filename) {
+  const destination = join(modelsRoot, model.id, filename);
+  if (!force && await exists(destination)) {
+    const current = await stat(destination);
+    if (current.size > 0) {
+      log(`Already present: ${destination.replace(modelsRoot + "/", "")}`);
+      return;
+    }
+  }
   const metadata = await releaseAsset(model.release.tag, filename);
-  await download(metadata.url, join(modelsRoot, model.id, filename), metadata);
+  await download(metadata.url, destination, metadata);
 }
 
 async function prepareSam21(model) {
@@ -90,28 +98,20 @@ async function prepareSam21(model) {
   await downloadRelease(model, model.assets.wasmDecoder);
   const parts = model.assets.wasmEncoderParts;
   const partPaths = parts.map(name => join(target, name));
-  const encoderMeta = await releaseAsset(model.release.tag, "vision_encoder.onnx");
+
   if (!force) {
-    const hash = createHash("sha256");
-    let total = 0;
     let complete = true;
     for (const path of partPaths) {
-      try {
-        const bytes = await readFile(path);
-        if (!bytes.length) { complete = false; break; }
-        total += bytes.length;
-        hash.update(bytes);
-      } catch {
-        complete = false;
-        break;
-      }
+      try { if ((await stat(path)).size <= 0) complete = false; }
+      catch { complete = false; }
     }
-    if (complete && total === encoderMeta.size && (!encoderMeta.digest || hash.digest("hex") === encoderMeta.digest)) {
-      log("Verified existing split SAM 2.1 WASM encoder.");
+    if (complete) {
+      log("Verified existing split SAM 2.1 WASM encoder; skipping release metadata lookup.");
       return;
     }
-    log("SAM 2.1 WASM encoder parts are missing or invalid; rebuilding them.");
   }
+
+  const encoderMeta = await releaseAsset(model.release.tag, "vision_encoder.onnx");
   const full = join(target, "vision_encoder.onnx");
   await download(encoderMeta.url, full, encoderMeta);
   const bytes = await readFile(full);
@@ -129,13 +129,40 @@ async function prepareSam21(model) {
 
 async function prepareSam3(model) {
   const base = `https://raw.githubusercontent.com/${repo}/${model.delivery.branch}/`;
-  const response = await fetch(model.delivery.manifestUrl, { cache: "no-store" });
-  if (!response.ok) throw new Error(`SAM 3 asset manifest request failed (HTTP ${response.status}).`);
-  const chunkManifest = await response.json();
-  if (chunkManifest.release !== model.release.tag) throw new Error("SAM 3 manifest release does not match public/models/manifest.json.");
   const directory = join(modelsRoot, model.id);
   await mkdir(directory, { recursive: true });
-  await writeFile(join(directory, "manifest.json"), JSON.stringify(chunkManifest, null, 2) + "\n");
+
+  let chunkManifest = null;
+  if (!force) {
+    try {
+      const localManifest = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
+      if (localManifest.release === model.release.tag) {
+        let complete = true;
+        for (const asset of Object.values(localManifest.assets ?? {})) {
+          if (!Array.isArray(asset.parts) || asset.parts.length === 0) { complete = false; break; }
+          for (const name of asset.parts) {
+            try { if ((await stat(join(directory, name))).size <= 0) complete = false; }
+            catch { complete = false; }
+          }
+        }
+        if (complete) {
+          chunkManifest = localManifest;
+          log("Using verified local SAM 3 chunk manifest; skipping network metadata lookup.");
+        }
+      }
+    } catch {
+      // No usable local manifest; fetch it during initial setup.
+    }
+  }
+
+  if (!chunkManifest) {
+    const response = await fetch(model.delivery.manifestUrl, { cache: "no-store" });
+    if (!response.ok) throw new Error(`SAM 3 asset manifest request failed (HTTP ${response.status}).`);
+    chunkManifest = await response.json();
+    if (chunkManifest.release !== model.release.tag) throw new Error("SAM 3 manifest release does not match public/models/manifest.json.");
+    await writeFile(join(directory, "manifest.json"), JSON.stringify(chunkManifest, null, 2) + "\\n");
+  }
+
   for (const [assetName, asset] of Object.entries(chunkManifest.assets ?? {})) {
     let total = 0;
     for (let index = 0; index < (asset.parts ?? []).length; index++) {

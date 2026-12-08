@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Download, HardDriveDownload, LoaderCircle, X, AlertCircle, WifiOff } from "lucide-react";
+import "./ModelSetupModal.css";
 
 const MANAGER_URL = "http://127.0.0.1:4179";
 const LOCAL_APP_HOSTS = new Set(["localhost", "127.0.0.1"]);
@@ -21,7 +22,6 @@ export function ModelSetupModal() {
   const [models, setModels] = useState<Record<string, ModelState>>({});
   const [downloading, setDownloading] = useState(false);
   const [message, setMessage] = useState("Checking local model files…");
-  const [progress, setProgress] = useState(0);
   const [hasChecked, setHasChecked] = useState(false);
 
   const allReady = useMemo(() => MODEL_LABELS.every(model => models[model.id]?.ready), [models]);
@@ -41,8 +41,8 @@ export function ModelSetupModal() {
       setModels(status.models ?? {});
       setDownloading(Boolean(status.downloading));
       if (status.downloading) setMessage("A model download is already running.");
-      else if (MODEL_LABELS.every(model => status.models?.[model.id]?.ready)) setMessage("All five model integrations are ready on this computer.");
-      else setMessage("Some model files are missing. Download them to prepare offline AI Assist.");
+      else if (MODEL_LABELS.every(model => status.models?.[model.id]?.ready)) setMessage("All five model integrations and the local runtime are ready.");
+      else setMessage("Some assets are still missing or incomplete. Review the file counts above.");
     } catch {
       setManagerOnline(false);
       setMessage("Start the Local Model Manager to check and download files into public/models.");
@@ -84,13 +84,11 @@ export function ModelSetupModal() {
     try {
       source = new EventSource(MANAGER_URL + "/api/events");
       source.addEventListener("start", () => {
-        setProgress(0);
         setDownloading(true);
-        setMessage("Downloading model assets…");
+        setMessage("Preparing model downloads…");
       });
       source.addEventListener("progress", event => {
         const payload = JSON.parse((event as MessageEvent<string>).data) as { progress?: number; message?: string };
-        setProgress(Math.max(0, Math.min(100, payload.progress ?? 0)));
         if (payload.message) setMessage(payload.message);
       });
       source.addEventListener("log", event => {
@@ -103,9 +101,9 @@ export function ModelSetupModal() {
       source.addEventListener("complete", event => {
         const payload = JSON.parse((event as MessageEvent<string>).data) as { state?: string; message?: string };
         setDownloading(false);
-        setMessage(payload.message ?? "Model download finished.");
-        if (payload.state === "ready") void refreshStatus();
-        else console.error("[MaskForge Model Manager]", payload.message);
+        setMessage(payload.message ?? "Model download finished. Rechecking local files…");
+        void refreshStatus();
+        if (payload.state !== "ready") console.error("[MaskForge Model Manager]", payload.message);
       });
     } catch {
       // The status check below provides the actionable service state.
@@ -151,15 +149,15 @@ export function ModelSetupModal() {
           return <div className="model-setup-row" key={model.id}>
             <span className={`model-setup-status${ready ? " is-ready" : ""}`}>{ready ? <Check size={13}/> : <span/>}</span>
             <div><strong>{model.name}</strong><span>{model.detail}</span></div>
-            <small>{ready ? "Ready" : status ? `${status.present}/${status.total}` : "Missing"}</small>
+            <small>{ready ? "Ready" : status ? `${status.present}/${status.total}` : "Checking"}</small>
           </div>;
         })}
       </div>
 
-      {!managerOnline && <div className="model-setup-service-note"><WifiOff size={15}/><span>Local Model Manager is not running. In a terminal at the MaskForge project root, run <code>npm run models:manager</code>, then reopen this modal.</span></div>}
-      {managerOnline && !allReady && !downloading && <div className="model-setup-service-note"><AlertCircle size={15}/><span>Downloads require an internet connection. Once completed, model files are available locally.</span></div>}
+      {!managerOnline && <div className="model-setup-service-note"><WifiOff size={15}/><span>Local Model Manager is not running. In a terminal at the MaskForge project root, run <code>npm run models:manager</code>, then retry the connection.</span></div>}
+      {managerOnline && !allReady && !downloading && <div className="model-setup-service-note"><AlertCircle size={15}/><span>Internet is needed only for the initial download. After all files are verified locally, AI Assist can use them without an internet connection.</span></div>}
       <div className="model-setup-footer">
-        {downloading && <div className="model-setup-progress" role="progressbar" aria-label="Current model asset download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }}/></div>}
+        {downloading && <div className="model-setup-progress" role="progressbar" aria-label="Downloading model assets" aria-valuetext="Downloading current model asset"><span/></div>}
         <span className={allReady ? "is-ready" : ""}>{message}</span>
         <div>
           {!managerOnline && <button type="button" className="model-setup-secondary" onClick={() => void refreshStatus()}>Retry connection</button>}
