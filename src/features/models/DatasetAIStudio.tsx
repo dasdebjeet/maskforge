@@ -15,7 +15,7 @@ type Props = {
   images: ImportedImage[];
   links: ProjectDatasetLink[];
   onOpenDatasets: () => void;
-  onOpenImage: (image: ImportedImage, projectId: string) => void;
+  onOpenImage: (image: ImportedImage, projectId: string, datasetId: string) => void;
 };
 
 export function DatasetAIStudio({
@@ -38,8 +38,9 @@ export function DatasetAIStudio({
   useEffect(() => {
     let cancelled = false;
     if (!activeProject) { setProjectWorkflow({}); return; }
+    setProjectWorkflow({});
     void Promise.all(datasetImages.map(async image => [image.id, await getImageWorkflow(image.id, activeProject.id)] as const))
-      .then(entries => { if (!cancelled) setProjectWorkflow(Object.fromEntries(entries.filter((entry): entry is readonly [string, ImageWorkflowStatus] => Boolean(entry[1]))); })
+      .then(entries => { if (!cancelled) setProjectWorkflow(Object.fromEntries(entries.filter((entry): entry is readonly [string, ImageWorkflowStatus] => Boolean(entry[1])))); })
       .catch(() => { if (!cancelled) setProjectWorkflow({}); });
     return () => { cancelled = true; };
   }, [datasetImages, activeProject?.id]);
@@ -137,7 +138,7 @@ export function DatasetAIStudio({
                 <span><i className="status-unlabelled" /> Unannotated <b>{stats.unannotated}</b></span>
               </div>
               {previewImages.length ? <div className="ai-studio-image-grid">{previewImages.map(image => (
-                <button className="ai-studio-image" key={image.id} onClick={() => activeProject && onOpenImage(image, activeProject.id)} disabled={!activeProject} title={activeProject ? `Open ${image.name} in Annotation Studio` : "Link this dataset to a project first"}>
+                <button className="ai-studio-image" key={image.id} onClick={() => activeProject && activeDataset && onOpenImage(image, activeProject.id, activeDataset.id)} disabled={!activeProject} title={activeProject ? `Open ${image.name} in Annotation Studio` : "Link this dataset to a project first"}>
                   <img src={image.thumbnailUrl} alt="" /><span>{image.name}</span>
                 </button>
               ))}</div> : <div className="ai-studio-no-images">Images added to this dataset will appear here.</div>}
