@@ -7,6 +7,8 @@ function readNumber(value: string | undefined, fallback: number, min: number, ma
 
 const runtimeVersion = import.meta.env.VITE_ONNX_RUNTIME_VERSION?.trim() || "1.31.1";
 const runtimeCdn = (import.meta.env.VITE_ONNX_RUNTIME_CDN?.trim() || "https://cdn.jsdelivr.net/npm/onnxruntime-web").replace(/\/$/, "");
+const localHost = typeof globalThis.location !== "undefined" && (globalThis.location.hostname === "localhost" || globalThis.location.hostname === "127.0.0.1");
+const runtimeBaseUrl = localHost ? import.meta.env.BASE_URL + "models/onnxruntime/" : runtimeCdn + "@" + runtimeVersion + "/dist/";
 
 /** Central defaults shared by browser features. VITE_* values are public build-time configuration. */
 export const appConfig = {
@@ -15,8 +17,8 @@ export const appConfig = {
   modelCache: (import.meta.env.VITE_MODEL_CACHE?.trim() || "no-cache") as RequestCache,
   onnxRuntime: {
     version: runtimeVersion,
-    packageUrl: `${runtimeCdn}@${runtimeVersion}`,
-    baseUrl: `${runtimeCdn}@${runtimeVersion}/dist/`,
+    packageUrl: runtimeBaseUrl,
+    baseUrl: runtimeBaseUrl,
   },
   yolo: {
     confidenceThreshold: readNumber(import.meta.env.VITE_YOLO_CONFIDENCE_THRESHOLD, 0.35, 0.05, 0.95),

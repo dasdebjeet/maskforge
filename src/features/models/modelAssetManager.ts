@@ -126,9 +126,20 @@ async function loadChunkedAsset(
   model: Awaited<ReturnType<typeof getModelManifest>>["models"][string],
   callbacks: AssetCallbacks,
 ): Promise<ArrayBuffer> {
-  const manifestUrl = model.delivery?.manifestUrl;
-  if (!manifestUrl) throw new Error("The " + modelId + " delivery manifest URL is missing.");
-  const manifestResponse = await fetch(manifestUrl, { mode: "cors", cache: "no-cache" });
+  const remoteManifestUrl = model.delivery?.manifestUrl;
+  if (!remoteManifestUrl) throw new Error("The " + modelId + " delivery manifest URL is missing.");
+  const basePath = model.delivery?.basePath ?? `models/${modelId}`;
+  const appBase = import.meta.env.BASE_URL;
+  const localManifestUrl = new URL(`${basePath}/manifest.json`, new URL(appBase, globalThis.location.origin)).toString();
+  let manifestUrl = remoteManifestUrl;
+  let manifestResponse: Response;
+  if (globalThis.location.hostname === "localhost" || globalThis.location.hostname === "127.0.0.1") {
+    manifestResponse = await fetch(localManifestUrl, { cache: "no-cache" });
+    if (manifestResponse.ok) manifestUrl = localManifestUrl;
+    else manifestResponse = await fetch(remoteManifestUrl, { mode: "cors", cache: "no-cache" });
+  } else {
+    manifestResponse = await fetch(remoteManifestUrl, { mode: "cors", cache: "no-cache" });
+  }
   if (!manifestResponse.ok) throw new Error("The " + modelId + " chunk manifest could not be fetched (HTTP " + manifestResponse.status + ").");
   const chunkManifest = await manifestResponse.json() as ChunkManifest;
   if (chunkManifest.release !== model.release.tag) {

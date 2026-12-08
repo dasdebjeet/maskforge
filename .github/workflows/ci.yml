@@ -40,6 +40,8 @@ jobs:
             ${{ runner.os }}-node-24-npm-
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Validate local model manager scripts
+        run: npm run models:validate
       # npm run build already runs tsc -b before Vite, so a separate typecheck
       # would compile the TypeScript project twice without adding coverage.
       - name: TypeScript checks and production build

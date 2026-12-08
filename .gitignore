@@ -13,3 +13,6 @@ coverage/
 /public/models/sam2.1-tiny/*.onnx
 /public/models/sam2.1-tiny/*.onnx.part-*
 /public/models/yolo26n-seg/*.onnx
+
+# Locally downloaded model and ONNX Runtime assets
+/public/models/*/

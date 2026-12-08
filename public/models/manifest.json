@@ -105,7 +105,8 @@
         "manifestUrl": "https://raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets/manifest.json",
         "cache": "persistent",
         "chunkSizeBytes": 94371840,
-        "fetchConcurrency": 3
+        "fetchConcurrency": 3,
+        "basePath": "models/sam3"
       },
       "assets": {
         "imageEncoder": "sam3_image_encoder_fused_fp16.onnx",
