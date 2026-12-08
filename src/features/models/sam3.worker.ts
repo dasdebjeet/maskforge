@@ -170,9 +170,16 @@ const TOKENIZER_SOURCE_PREFIX = "bpe_simple_vocab_16e6.txt#version: 0.2";
 
 function stripTokenizerHeader(text: string) {
   const normalized = text.replace(/^\uFEFF/, "");
-  if (normalized.startsWith(TOKENIZER_SOURCE_PREFIX)) return normalized.slice(TOKENIZER_SOURCE_PREFIX.length);
-  if (normalized.startsWith(TOKENIZER_HEADER_PREFIX)) return normalized.slice(TOKENIZER_HEADER_PREFIX.length);
-  return null;
+  const lineEnd = normalized.indexOf("\n");
+  if (lineEnd < 0) return null;
+
+  // Match the upstream OSAM/CLIP tokenizer behavior: the first line is
+  // metadata, and all BPE merge pairs begin on the following line. The
+  // pinned upstream gzip file prefixes that metadata line with a quote,
+  // so normalize that one wrapper character before validating the version.
+  const header = normalized.slice(0, lineEnd).replace(/^["']/, "").replace(/\r$/, "");
+  if (header !== TOKENIZER_SOURCE_PREFIX && header !== TOKENIZER_HEADER_PREFIX) return null;
+  return normalized.slice(lineEnd + 1);
 }
 
 function isTokenizerPayload(bytes: ArrayBuffer) {
