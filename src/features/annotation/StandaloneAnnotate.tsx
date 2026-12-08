@@ -11,6 +11,7 @@ import {
 } from "../../storage/database";
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "../datasets/imageIngestion";
 import type { DatasetRecord, ImportedImage, RejectedFile, StoredAnnotationRecord } from "../datasets/types";
+import { MemoryManager } from "./MemoryManager";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
@@ -247,6 +248,7 @@ export function StandaloneAnnotate() {
     return result;
   }, [images, query, sort]);
 
+  const totalImageBytes = useMemo(() => images.reduce((total, image) => total + image.size, 0), [images]);
   const selectedVisible = visibleImages.filter(image => selected.includes(image.id)).length;
   const allVisibleSelected = visibleImages.length > 0 && selectedVisible === visibleImages.length;
   const statusCounts = useMemo(() => images.reduce((counts, image) => {
@@ -312,7 +314,8 @@ export function StandaloneAnnotate() {
   }
 
   if (activeImage) {
-    return <main className="standalone-annotate-editor">
+    return <>
+    <main className="standalone-annotate-editor">
       <AnnotationCanvas
         image={activeImage}
         images={images}
@@ -320,7 +323,9 @@ export function StandaloneAnnotate() {
         onClose={closeEditor}
         backLabel="Back to images"
       />
-    </main>;
+    </main>
+    <MemoryManager imageBytes={totalImageBytes} imageCount={images.length} />
+    </>;
   }
 
   return <main
@@ -418,6 +423,7 @@ export function StandaloneAnnotate() {
 
     {isDragging && <div className="standalone-drag-overlay" aria-hidden="true"><div><CloudUpload size={34}/><strong>Drop images to add them</strong><span>They’ll appear in your image library</span></div></div>}
 
+    <MemoryManager imageBytes={totalImageBytes} imageCount={images.length} />
     {confirmDelete && <div className="standalone-delete-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !isDeleting) setConfirmDelete(false); }}><section className="standalone-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="standalone-delete-title"><div className="standalone-delete-dialog-top"><span className="section-kicker">DELETE IMAGES</span><button type="button" className="icon-button small" onClick={() => setConfirmDelete(false)} disabled={isDeleting} aria-label="Close"><X size={15}/></button></div><div className="standalone-delete-icon"><Trash2 size={19}/></div><h2 id="standalone-delete-title">Delete {selected.length} image{selected.length === 1 ? "" : "s"}?</h2><p>This permanently removes the original files, thumbnails and all annotations associated with {selected.length === 1 ? "this image" : "these images"}. This cannot be undone.</p><div className="standalone-delete-dialog-actions"><button type="button" className="cancel-button" onClick={() => setConfirmDelete(false)} disabled={isDeleting}>Cancel</button><button type="button" className="standalone-delete-confirm" onClick={() => void removeSelected()} disabled={isDeleting}>{isDeleting ? "Deleting…" : "Delete permanently"}</button></div></section></div>}
   </main>;
 }
