@@ -1,6 +1,6 @@
 import { appConfig } from "../../config/appConfig";
 import { loadOnnxRuntimeModule } from "./loadOnnxRuntimeModule";
-import { resolveSam3AssetUrls } from "./sam3Assets";
+import { ASSET_NAMES, RELEASE_TAG, resolveSam3AssetUrls } from "./sam3Assets";
 type Tensor = { data: Float32Array | Uint8Array | BigInt64Array; dims: number[] };
 type Session = { inputNames: string[]; outputNames: string[]; run(feeds: Record<string, Tensor>, fetches?: string[]): Promise<Record<string, Tensor>>; release(): Promise<void> };
 type Ort = { env: { wasm: { wasmPaths: string }; webgpu?: { adapter?: unknown; powerPreference?: string }; debug?: boolean; logLevel?: string }; Tensor: new (type: string, data: Float32Array | Uint8Array | BigInt64Array, dims: number[]) => Tensor; InferenceSession: { create(source: string | ArrayBuffer, options: Record<string, unknown>): Promise<Session> } };
