@@ -6452,3 +6452,30 @@ body {
   .standalone-status-mode { width: auto; align-self: stretch; }
   .standalone-status-mode button { flex: 1; }
 }
+
+
+/* Standalone /annotate memory monitor */
+.annotate-memory-manager { position: fixed; z-index: 120; right: 22px; bottom: 18px; font-family: inherit; }
+.annotate-memory-trigger { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 11px; border: 1px solid #343940; border-radius: 999px; background: rgba(25,28,33,.96); color: #c9ced5; box-shadow: 0 8px 24px rgba(0,0,0,.24); font-size: 11px; font-weight: 650; cursor: pointer; backdrop-filter: blur(12px); }
+.annotate-memory-trigger svg:first-child { color: #9ca8b8; }
+.annotate-memory-trigger.is-high { border-color: rgba(226,157,74,.55); color: #efbd79; }
+.annotate-memory-trigger > svg:last-child { transition: transform .18s ease; }
+.annotate-memory-trigger > svg:last-child.is-open { transform: rotate(180deg); }
+.annotate-memory-panel { position: absolute; right: 0; bottom: 43px; width: min(340px, calc(100vw - 28px)); padding: 17px; border: 1px solid #363c45; border-radius: 13px; background: #202329; color: #e9edf2; box-shadow: 0 18px 50px rgba(0,0,0,.42); }
+.annotate-memory-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.annotate-memory-heading h3 { margin: 4px 0 0; font-size: 15px; font-weight: 650; }
+.annotate-memory-heading > button { display: grid; place-items: center; width: 27px; height: 27px; border: 0; border-radius: 7px; background: #2b3038; color: #aeb6c1; cursor: pointer; }
+.annotate-memory-primary { display: flex; flex-direction: column; gap: 3px; margin: 17px 0 10px; }
+.annotate-memory-primary strong { font-size: 25px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.annotate-memory-primary span,.annotate-memory-note,.annotate-memory-footnote,.annotate-memory-cleanup-time { color: #929ba7; font-size: 10px; line-height: 1.5; }
+.annotate-memory-meter { height: 5px; overflow: hidden; border-radius: 99px; background: #343a43; }
+.annotate-memory-meter span { display: block; height: 100%; border-radius: inherit; background: #d79b55; transition: width .3s ease; }
+.annotate-memory-stats { display: grid; gap: 10px; margin: 15px 0; }
+.annotate-memory-stats > div { display: flex; justify-content: space-between; gap: 12px; color: #9da6b1; font-size: 11px; }
+.annotate-memory-stats strong { color: #e1e5ea; font-size: 11px; font-weight: 600; text-align: right; }
+.annotate-memory-note { margin: 0 0 13px; }
+.annotate-memory-clean { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 36px; border: 1px solid #454d58; border-radius: 8px; background: #2b3038; color: #e7ebf0; font-size: 11px; font-weight: 650; cursor: pointer; }
+.annotate-memory-clean:hover { border-color: #687484; background: #323943; }
+.annotate-memory-cleanup-time { display: block; margin-top: 8px; }
+.annotate-memory-footnote { display: block; margin-top: 10px; color: #7f8996; }
+@media (max-width: 560px) { .annotate-memory-manager { right: 12px; bottom: 12px; } .annotate-memory-panel { right: -2px; } }
