@@ -134,6 +134,7 @@ export function ModelSetupModal() {
         {downloading && <div className="model-setup-progress" role="progressbar" aria-label="Current model asset download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }}/></div>}
         <span className={allReady ? "is-ready" : ""}>{message}</span>
         <div>
+          {!managerOnline && <button type="button" className="model-setup-secondary" onClick={() => void refreshStatus()}>Retry connection</button>}
           <button type="button" className="model-setup-secondary" onClick={() => setOpen(false)}>Close</button>
           <button type="button" className="model-setup-primary" onClick={() => void startDownload()} disabled={!managerOnline || downloading || allReady}>
             {downloading ? <LoaderCircle size={14} className="is-spinning"/> : allReady ? <Check size={14}/> : <Download size={14}/>}
