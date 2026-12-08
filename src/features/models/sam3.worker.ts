@@ -161,10 +161,16 @@ async function cachedObjectUrl(urls: string[], label: string, id: number, expect
   log(id, label + " ready · " + (blob.size / 1048576).toFixed(1) + " MiB across " + urls.length + " parts · " + (performance.now() - started).toFixed(0) + " ms.");
   return URL.createObjectURL(blob);
 }
+const TOKENIZER_HEADER = /^(?:bpe_simple_vocab_16e6\.txt)?#version:\s*0\.2(?=\s|$)/;
+
+function hasTokenizerHeader(text: string) {
+  return TOKENIZER_HEADER.test(text.replace(/^\uFEFF/, ""));
+}
+
 function isTokenizerPayload(bytes: ArrayBuffer) {
   const view = new Uint8Array(bytes);
   if (view.length >= 2 && view[0] === 0x1f && view[1] === 0x8b) return true;
-  return /^(?:bpe_simple_vocab_16e6\.txt)?#version:\s*0\.2(?:\r?\n)/.test(new TextDecoder().decode(bytes.slice(0, 128)).replace(/^\uFEFF/, ""));
+  return hasTokenizerHeader(new TextDecoder().decode(bytes.slice(0, 256)));
 }
 async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
   // Validate cached bytes before accepting them. Older builds could persist an
@@ -182,13 +188,21 @@ async function createTokenizer(id: number, assetUrls: Record<string, string[]>) 
     throw new Error("CLIP tokenizer gzip decompression failed: " + (error instanceof Error ? error.message : String(error)));
   }
   decoded = decoded.replace(/^\uFEFF/, "");
-  if (!/^(?:bpe_simple_vocab_16e6\.txt)?#version:\s*0\.2(?:\r?\n)/.test(decoded)) {
-    const preview = JSON.stringify(decoded.slice(0, 96));
+  if (!hasTokenizerHeader(decoded)) {
+    const preview = JSON.stringify(decoded.slice(0, 160));
     throw new Error("CLIP tokenizer vocabulary has an invalid header after download/decompression: " + preview);
   }
-  const text = decoded;
-  const lines = text.split("\n").slice(1, 49152 - 256 - 2 + 1);
-  const merges = lines.map(line => line.trim().split(" ")).filter(pair => pair.length === 2);
+  // Normalize the header explicitly. Some local static servers expose the
+  // source filename before the version marker and may normalize its separator.
+  const mergeText = decoded.replace(TOKENIZER_HEADER, "").trim();
+  const mergeTokens = mergeText.split(/\s+/).slice(0, 2 * (49152 - 256 - 2));
+  const merges: string[][] = [];
+  for (let index = 0; index + 1 < mergeTokens.length; index += 2) {
+    merges.push([mergeTokens[index], mergeTokens[index + 1]]);
+  }
+  if (merges.length < 1000) {
+    throw new Error("CLIP tokenizer vocabulary is truncated or malformed: only " + merges.length + " merge pairs were found.");
+  }
   const initial: number[] = [...Array(94)].map((_, i) => i + 33).concat([...Array(12)].map((_, i) => i + 161), [...Array(82)].map((_, i) => i + 174));
   const byteValues = [...initial];
   const codepoints = [...initial];
