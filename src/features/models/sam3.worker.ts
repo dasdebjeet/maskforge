@@ -157,10 +157,19 @@ async function cachedObjectUrl(urls: string[], label: string, id: number, expect
   log(id, label + " ready · " + (blob.size / 1048576).toFixed(1) + " MiB across " + urls.length + " parts · " + (performance.now() - started).toFixed(0) + " ms.");
   return URL.createObjectURL(blob);
 }
-async function createTokenizer(id: number, assetUrls: Record<string, string[]>, expectedSize: number) {
-  const gz = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer][0], "CLIP tokenizer vocabulary", id, expectedSize);
-  const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip"));
-  const text = await new Response(stream).text();
+async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
+  // Fetch APIs transparently decode HTTP Content-Encoding: gzip. GitHub raw may
+  // therefore return the uncompressed tokenizer even though the stored asset is .gz.
+  const bytes = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer][0], "CLIP tokenizer vocabulary", id);
+  const view = new Uint8Array(bytes);
+  const isGzip = view.length >= 2 && view[0] === 0x1f && view[1] === 0x8b;
+  const decoded = isGzip
+    ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text()
+    : new TextDecoder().decode(bytes);
+  if (!decoded.startsWith("#version:")) {
+    throw new Error("CLIP tokenizer vocabulary has an unexpected format (neither gzip nor a decoded CLIP BPE vocabulary).");
+  }
+  const text = decoded;
   const lines = text.split("\n").slice(1, 49152 - 256 - 2 + 1);
   const merges = lines.map(line => line.trim().split(" ")).filter(pair => pair.length === 2);
   const initial: number[] = [...Array(94)].map((_, i) => i + 33).concat([...Array(12)].map((_, i) => i + 161), [...Array(82)].map((_, i) => i + 174));
@@ -225,7 +234,7 @@ async function initialize(id: number) {
   const resolvedAssets = await resolveSam3AssetUrls();
   const assetUrls = resolvedAssets.urls;
   log(id, "Resolved chunked SAM 3 assets from the MaskForge sam3-assets branch for release " + RELEASE_TAG + ".");
-  tokenizer = await createTokenizer(id, assetUrls, resolvedAssets.expectedBytes[ASSET_NAMES.tokenizer][0]);
+  tokenizer = await createTokenizer(id, assetUrls);
   const imageUrl = await cachedObjectUrl(assetUrls[ASSET_NAMES.image], "SAM 3 FP16 fused image encoder", id, resolvedAssets.expectedBytes[ASSET_NAMES.image]);
   progress(id, "Creating SAM 3 image encoder session…");
   const imageSessionStarted = performance.now();
