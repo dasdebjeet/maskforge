@@ -73,14 +73,18 @@ async function cachedBytes(url: string, label: string, id: number): Promise<Arra
   }
   const chunks: Uint8Array[] = [];
   let received = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      chunks.push(value);
-      received += value.byteLength;
-      progress(id, total ? "Downloading " + label + " · " + Math.round(received / total * 100) + "%" : "Downloading " + label + " · " + (received / 1048576).toFixed(0) + " MiB", total ? Math.round(received / total * 100) : undefined);
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        received += value.byteLength;
+        progress(id, total ? "Downloading " + label + " · " + Math.round(received / total * 100) + "%" : "Downloading " + label + " · " + (received / 1048576).toFixed(0) + " MiB", total ? Math.round(received / total * 100) : undefined);
+      }
     }
+  } catch (error) {
+    throw new Error(label + " response body failed while reading " + url + ": " + (error instanceof Error ? error.message : String(error)));
   }
   const bytes = new Uint8Array(received);
   let offset = 0;
@@ -109,10 +113,12 @@ async function cachedObjectUrl(urls: string[], label: string, id: number, expect
       let response = cache ? await cache.match(url).catch(() => undefined) : undefined;
       const expectedSize = expectedBytes[index];
       if (response) {
-        const cachedBytes = await response.clone().arrayBuffer();
-        if (cachedBytes.byteLength !== expectedSize) {
+        let cachedBytes: ArrayBuffer | null = null;
+        try { cachedBytes = await response.clone().arrayBuffer(); }
+        catch { /* A broken cached stream is discarded and downloaded again. */ }
+        if (!cachedBytes || cachedBytes.byteLength !== expectedSize) {
           await cache?.delete(url).catch(() => false);
-          log(id, label + " part " + (index + 1) + " cache entry invalidated (expected " + expectedSize + " bytes, found " + cachedBytes.byteLength + ").");
+          log(id, label + " part " + (index + 1) + " cache entry invalidated (expected " + expectedSize + " bytes, found " + (cachedBytes?.byteLength ?? 0) + ").");
           response = undefined;
         } else {
           parts[index] = cachedBytes;
@@ -122,19 +128,25 @@ async function cachedObjectUrl(urls: string[], label: string, id: number, expect
           continue;
         }
       }
-      if (!response) {
-        progress(id, "Downloading " + label + " · part " + (index + 1) + "/" + urls.length + "…");
-        try { response = await fetch(url, { mode: "cors", cache: "no-store" }); }
-        catch (error) { throw new Error(label + " part " + (index + 1) + " request failed for " + url + ": " + (error instanceof Error ? error.message : String(error))); }
-        if (!response.ok) throw new Error(label + " part " + (index + 1) + " download failed (HTTP " + response.status + ") from " + url + ".");
+      let bytes: ArrayBuffer | null = null;
+      let lastError: unknown;
+      for (let attempt = 0; attempt < 2 && !bytes; attempt++) {
+        try {
+          progress(id, "Downloading " + label + " · part " + (index + 1) + "/" + urls.length + (attempt ? " · retrying…" : "…"));
+          const fresh = await fetch(url, { mode: "cors", cache: "no-store" });
+          if (!fresh.ok) throw new Error("HTTP " + fresh.status);
+          const receivedBytes = await fresh.arrayBuffer();
+          if (receivedBytes.byteLength !== expectedSize) {
+            throw new Error("size mismatch: expected " + expectedSize + " bytes, received " + receivedBytes.byteLength);
+          }
+          bytes = receivedBytes;
+        } catch (error) {
+          lastError = error;
+          await cache?.delete(url).catch(() => false);
+          if (attempt === 0) log(id, label + " part " + (index + 1) + " failed; retrying once from " + url + ".");
+        }
       }
-      let bytes: ArrayBuffer;
-      try { bytes = await response.arrayBuffer(); }
-      catch (error) { throw new Error(label + " part " + (index + 1) + " response body failed while reading " + url + ": " + (error instanceof Error ? error.message : String(error))); }
-      if (bytes.byteLength !== expectedSize) {
-        await cache?.delete(url).catch(() => false);
-        throw new Error(label + " part " + (index + 1) + " size mismatch from " + url + ": expected " + expectedSize + " bytes, received " + bytes.byteLength + ".");
-      }
+      if (!bytes) throw new Error(label + " part " + (index + 1) + " failed after retry from " + url + ": " + (lastError instanceof Error ? lastError.message : String(lastError)));
       if (cache) await cache.put(url, new Response(bytes.slice(0), { headers: { "content-length": String(bytes.byteLength) } }))
         .catch(() => log(id, label + " part " + (index + 1) + " could not be cached; continuing without persistent caching."));
       parts[index] = bytes;
