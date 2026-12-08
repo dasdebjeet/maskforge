@@ -78,7 +78,7 @@ async function cachedBytes(url: string, label: string, id: number, expectedSize?
         throw new Error("size mismatch: expected " + expectedSize + " bytes, received " + bytes.byteLength);
       }
       if (validate && !validate(bytes)) {
-        const preview = new TextDecoder().decode(bytes.slice(0, 96)).replace(/[\\r\\n\\t]/g, " ");
+        const preview = new TextDecoder().decode(bytes.slice(0, 96)).replace(/[\r\n\t]/g, " ");
         throw new Error("downloaded payload is not a CLIP BPE vocabulary (first bytes: " + preview + ").");
       }
       if (cache) await cache.put(url, new Response(bytes.slice(0), { headers: { "content-length": String(bytes.byteLength) } }))
