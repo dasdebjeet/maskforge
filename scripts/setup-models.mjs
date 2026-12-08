@@ -20,7 +20,7 @@ async function download(url, destination, expected = {}) {
   await mkdir(dirname(destination), { recursive: true });
   if (!force && await exists(destination)) {
     const current = await stat(destination);
-    if ((!expected.size || current.size === expected.size)) {
+    if (current.size > 0 && (!expected.size || current.size === expected.size)) {
       if (!expected.digest) { log(`Already present: ${destination.replace(modelsRoot + "/", "")}`); return; }
       const hash = createHash("sha256");
       const bytes = await readFile(destination);
@@ -34,12 +34,19 @@ async function download(url, destination, expected = {}) {
   log(`Downloading ${destination.replace(modelsRoot + "/", "")}${expected.size ? ` (${(expected.size / 1048576).toFixed(1)} MiB)` : ""}`);
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok || !response.body) throw new Error(`Download failed (HTTP ${response.status}): ${url}`);
+  if ((response.headers.get("content-type") ?? "").includes("text/html")) throw new Error("The asset server returned HTML instead of a model file.");
   const hash = createHash("sha256");
   let received = 0;
+  let lastProgress = -1;
   const meter = new Transform({
     transform(chunk, _encoding, callback) {
       received += chunk.length;
       hash.update(chunk);
+      const total = expected.size || Number(response.headers.get("content-length"));
+      if (Number.isFinite(total) && total > 0) {
+        const progress = Math.min(100, Math.floor(received / total * 100));
+        if (progress === 100 || progress >= lastProgress + 5) { lastProgress = progress; console.log(`[progress] ${destination.split(/[\\\\/]/).pop()} ${progress}`); }
+      }
       if (expected.size && received > expected.size) return callback(new Error("Downloaded asset exceeded its published size."));
       callback(null, chunk);
     },
