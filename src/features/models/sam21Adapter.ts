@@ -42,7 +42,7 @@ export type InteractiveSegmentationAdapter = {
   decode: (points: InteractivePointPrompt[], box: InteractiveBoxPrompt | null, width: number, height: number) => void;
   selectCandidate: (candidateIndex: number) => void;
   resetMaskInput: () => void;
-  dispose: () => void;
+  dispose: () => Promise<void>;
 };
 
 type Sam21AdapterOptions = {
@@ -76,10 +76,24 @@ export function createSam21Adapter({ onMessage, onError }: Sam21AdapterOptions):
     selectCandidate: candidateIndex => post("select-candidate", { candidateIndex }),
     resetMaskInput: () => post("reset-mask-input"),
     dispose: () => {
-      if (disposed) return;
-      post("dispose");
-      disposed = true;
-      worker.terminate();
+      if (disposed) return Promise.resolve();
+      return new Promise<void>(resolve => {
+        const disposeId = ++requestId;
+        const finish = () => {
+          if (disposed) return;
+          disposed = true;
+          window.clearTimeout(timeout);
+          worker.removeEventListener("message", onDisposed);
+          worker.terminate();
+          resolve();
+        };
+        const onDisposed = (event: MessageEvent<Sam21WorkerReply>) => {
+          if (event.data.id === disposeId && event.data.type === "disposed") finish();
+        };
+        const timeout = window.setTimeout(finish, 5000);
+        worker.addEventListener("message", onDisposed);
+        worker.postMessage({ id: disposeId, type: "dispose" });
+      });
     },
   };
 }
