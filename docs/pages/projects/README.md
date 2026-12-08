@@ -1,3 +1,11 @@
+<p align="center">
+  <img src="../../../public/favicon.svg" alt="maskforge logo" width="64" height="64" />
+</p>
+<h1 align="center">maskforge</h1>
+<p align="center"><strong>From Pixels to Intelligence.</strong></p>
+
+---
+
 # Projects page
 
 ## Purpose

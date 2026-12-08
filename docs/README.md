@@ -1,3 +1,11 @@
+<p align="center">
+  <img src="../public/favicon.svg" alt="maskforge logo" width="64" height="64" />
+</p>
+<h1 align="center">maskforge</h1>
+<p align="center"><strong>From Pixels to Intelligence.</strong></p>
+
+---
+
 # maskforge page documentation
 
 This directory explains what each maskforge workspace page is responsible for, how data moves through it, what it consumes and produces, and which capabilities are implemented versus planned.
@@ -18,6 +26,13 @@ maskforge is a local-first, browser-based computer-vision data and annotation wo
 | [Experiments](./pages/experiments/README.md) | Future model-training and evaluation workspace | Planned reproducible experiment records and metrics |
 
 The standalone `/annotate` route opens the Annotation Studio in a quick, project-free workflow. It is documented with Annotation Studio because it uses the same editor with a separate quick-annotation data context.
+
+## Primary user guides
+
+- [Standalone Annotation Studio — `/annotate`](./annotate/README.md): main guide to the standalone editor, annotation workflow, AI Assist, online setup and offline use.
+- [AI model guide](./models/README.md): comparison and individual guides for all five shipped models.
+- [Common model architecture and training handoff](./models/common/README.md): shared asset, runtime, provenance and future training conventions.
+- [Offline AI model setup](./offline-model-manager.md): local downloader and companion service details.
 
 ## End-to-end product workflow
 

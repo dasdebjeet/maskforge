@@ -1,3 +1,11 @@
+<p align="center">
+  <img src="../../../public/favicon.svg" alt="maskforge logo" width="64" height="64" />
+</p>
+<h1 align="center">maskforge</h1>
+<p align="center"><strong>From Pixels to Intelligence.</strong></p>
+
+---
+
 # Annotation Studio
 
 ## Purpose
@@ -7,6 +15,8 @@ Annotation Studio is the human-authored labelling environment. It displays an or
 The editor is project-aware: the same image may be used by multiple projects, but each project maintains its own classes and annotation records.
 
 ## Entry points
+
+- [Standalone `/annotate` user guide](../../annotate/README.md) — the primary operational guide for quick annotation and online/offline AI Assist.
 
 - Open an image from the Images page or from a linked dataset's contents.
 - Open the standalone `/annotate` route for a quick, project-free annotation workflow using a dedicated local quick project/dataset.
@@ -83,7 +93,8 @@ flowchart TD
 
 - **Implemented:** vector-first editing, class/instance metadata, persistence, image navigation, history, previews and format import/export.
 - **Needs QA:** external-tool round trips, touch interactions and physical-device gesture behavior.
-- **Planned:** assisted annotation suggestions and a human review queue. Model outputs must remain candidates until accepted or corrected by a person.
+- **Implemented:** single-image AI Assist integrations for SAM 2.1 Tiny, SAM 3, YOLO11n-seg, YOLO26n-seg and YOLOE-26n-seg. Model outputs must remain candidates until accepted or corrected by a person.
+- **Planned:** dataset-level batch prediction, confidence-based review and training handoff; see the [model architecture and training guide](../../models/common/README.md).
 
 ## Product rule
 
