@@ -43,7 +43,7 @@ async function fetchManifest(url: string, local: boolean): Promise<Sam3Manifest>
  */
 export async function resolveSam3AssetUrls(): Promise<Record<string, string[]>> {
   const isLocalHost = globalThis.location.hostname === "localhost" || globalThis.location.hostname === "127.0.0.1";
-  const localBase = new URL(import.meta.env.BASE_URL + "models/sam3/", globalThis.location.origin).toString().replace(/\\/$/, "");
+  const localBase = new URL(import.meta.env.BASE_URL + "models/sam3/", globalThis.location.origin).toString().replace(/\/$/, "");
   let assetBase = ASSET_BASE;
   let manifest: Sam3Manifest;
 
