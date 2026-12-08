@@ -27,6 +27,7 @@ const modelVersion = "sam3-onnx-models-v0.7.0";
 
 export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, open, embedded = true, canvasRect, viewport, onPreparationProgressChange }: Props) {
   const adapterRef = useRef<Sam3Adapter | null>(null);
+  const [runtimeGeneration, setRuntimeGeneration] = useState(0);
   const imageRef = useRef<HTMLImageElement>(null);
   const [imageUrl, setImageUrl] = useState("");
   const [canvasHost, setCanvasHost] = useState<HTMLElement | null>(null);
@@ -88,7 +89,25 @@ export function Sam3AnnotationReview({ image, projectId, onAccept, classColor, o
       if (url) URL.revokeObjectURL(url);
       setImageUrl(""); setPhase("idle"); setEncoded(false); setCandidates([]); setHoveredCandidate(null);
     };
-  }, [image.id]);
+  }, [image.id, runtimeGeneration]);
+
+  useEffect(() => {
+    const handleRelease = () => {
+      adapterRef.current?.dispose();
+      adapterRef.current = null;
+      setPhase("idle");
+      setBackend(null);
+      setEncoded(false);
+      setCandidates([]);
+      setHoveredCandidate(null);
+      setProgress(0);
+      setError("");
+      setStatus("SAM 3 memory released. Initialize it again when needed.");
+      setRuntimeGeneration(value => value + 1);
+    };
+    window.addEventListener("maskforge:release-ai-models", handleRelease);
+    return () => window.removeEventListener("maskforge:release-ai-models", handleRelease);
+  }, []);
 
   useEffect(() => {
     if (!open || !imageUrl || !adapterRef.current || phase !== "idle") return;
