@@ -54,6 +54,7 @@ export function createSam21Adapter({ onMessage, onError }: Sam21AdapterOptions):
   const worker = new Worker(new URL("./sam21.worker.ts", import.meta.url), { type: "module" });
   let requestId = 0;
   let disposed = false;
+  let disposePromise: Promise<void> | null = null;
 
   worker.onmessage = (event: MessageEvent<Sam21WorkerReply>) => {
     if (!disposed) onMessage(event.data);
@@ -77,7 +78,8 @@ export function createSam21Adapter({ onMessage, onError }: Sam21AdapterOptions):
     resetMaskInput: () => post("reset-mask-input"),
     dispose: () => {
       if (disposed) return Promise.resolve();
-      return new Promise<void>(resolve => {
+      if (disposePromise) return disposePromise;
+      disposePromise = new Promise<void>(resolve => {
         const disposeId = ++requestId;
         const finish = () => {
           if (disposed) return;
