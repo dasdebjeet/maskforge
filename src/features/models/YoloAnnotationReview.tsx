@@ -233,7 +233,8 @@ export function YoloAnnotationReview({ image, projectId, onAccept, open, modelId
         onProgress: progress => onPreparationProgressChange?.({ active: true, progress }),
         onDiagnostic: (event, details) => logAiAssist(modelLabel, event, details),
       });
-      if (loadGeneration !== loadGenerationRef.current) return;\n      if (!buffer.byteLength) throw new Error("The hosted YOLO model file is empty.");
+      if (loadGeneration !== loadGenerationRef.current) return;
+      if (!buffer.byteLength) throw new Error("The hosted YOLO model file is empty.");
       onPreparationProgressChange?.({ active: true, progress: 100 });
       ensureWorker();
       const reply = await send("init", { model: buffer, classNames }, [buffer]);
