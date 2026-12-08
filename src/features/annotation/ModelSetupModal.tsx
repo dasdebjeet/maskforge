@@ -7,7 +7,7 @@ const MODEL_LABELS = [
   { id: "sam3", name: "SAM 3", detail: "Promptable image segmentation" },
   { id: "yolo11n-seg", name: "YOLO11n-seg", detail: "Instance segmentation" },
   { id: "yolo26n-seg", name: "YOLO26n-seg", detail: "Instance segmentation" },
-  { id: "yoloe-26n-seg", name: "YOLOE-26n-seg", detail: "Promptable segmentation" },
+  { id: "yoloe-26n-seg", name: "YOLOE-26n-seg", detail: "Promptable segmentation" },\n  { id: "onnxruntime-web", name: "ONNX Runtime Web", detail: "Local WebGPU and WASM execution files" },
 ] as const;
 
 type ModelState = { ready: boolean; present: number; total: number };
