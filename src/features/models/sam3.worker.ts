@@ -49,14 +49,14 @@ function patchLimits(id: number) {
   };
   limitsPatched = true;
 }
-async function cachedBytes(url: string, label: string, id: number, expectedSize?: number): Promise<ArrayBuffer> {
+async function cachedBytes(url: string, label: string, id: number, expectedSize?: number, validate?: (bytes: ArrayBuffer) => boolean): Promise<ArrayBuffer> {
   let cache: Cache | null = null;
   try { cache = await caches.open(CACHE_NAME); } catch { log(id, "Persistent browser cache is unavailable; using the normal HTTP cache."); }
   const cached = cache ? await cache.match(url).catch(() => undefined) : undefined;
   if (cached) {
     try {
       const bytes = await cached.arrayBuffer();
-      if (expectedSize === undefined || bytes.byteLength === expectedSize) {
+      if ((expectedSize === undefined || bytes.byteLength === expectedSize) && (!validate || validate(bytes))) {
         log(id, label + " loaded from browser model cache.");
         return bytes;
       }
@@ -76,6 +76,10 @@ async function cachedBytes(url: string, label: string, id: number, expectedSize?
       if (!bytes.byteLength) throw new Error("the downloaded asset is empty");
       if (expectedSize !== undefined && bytes.byteLength !== expectedSize) {
         throw new Error("size mismatch: expected " + expectedSize + " bytes, received " + bytes.byteLength);
+      }
+      if (validate && !validate(bytes)) {
+        const preview = new TextDecoder().decode(bytes.slice(0, 96)).replace(/[\\r\\n\\t]/g, " ");
+        throw new Error("downloaded payload is not a CLIP BPE vocabulary (first bytes: " + preview + ").");
       }
       if (cache) await cache.put(url, new Response(bytes.slice(0), { headers: { "content-length": String(bytes.byteLength) } }))
         .catch(() => log(id, label + " could not be persisted because browser cache quota is limited; continuing with the downloaded copy."));
@@ -157,17 +161,30 @@ async function cachedObjectUrl(urls: string[], label: string, id: number, expect
   log(id, label + " ready · " + (blob.size / 1048576).toFixed(1) + " MiB across " + urls.length + " parts · " + (performance.now() - started).toFixed(0) + " ms.");
   return URL.createObjectURL(blob);
 }
+function isTokenizerPayload(bytes: ArrayBuffer) {
+  const view = new Uint8Array(bytes);
+  if (view.length >= 2 && view[0] === 0x1f && view[1] === 0x8b) return true;
+  return new TextDecoder().decode(bytes.slice(0, 96)).replace(/^\\uFEFF/, "").startsWith("#version:");
+}
 async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
-  // Fetch APIs transparently decode HTTP Content-Encoding: gzip. GitHub raw may
-  // therefore return the uncompressed tokenizer even though the stored asset is .gz.
-  const bytes = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer][0], "CLIP tokenizer vocabulary", id);
+  // Validate cached bytes before accepting them. Older builds could persist an
+  // unrelated response under this URL, and that bad entry otherwise survives
+  // every retry because Cache Storage is independent of the HTTP cache.
+  const bytes = await cachedBytes(assetUrls[ASSET_NAMES.tokenizer][0], "CLIP tokenizer vocabulary", id, undefined, isTokenizerPayload);
   const view = new Uint8Array(bytes);
   const isGzip = view.length >= 2 && view[0] === 0x1f && view[1] === 0x8b;
-  const decoded = isGzip
-    ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text()
-    : new TextDecoder().decode(bytes);
+  let decoded: string;
+  try {
+    decoded = isGzip
+      ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text()
+      : new TextDecoder().decode(bytes);
+  } catch (error) {
+    throw new Error("CLIP tokenizer gzip decompression failed: " + (error instanceof Error ? error.message : String(error)));
+  }
+  decoded = decoded.replace(/^\\uFEFF/, "");
   if (!decoded.startsWith("#version:")) {
-    throw new Error("CLIP tokenizer vocabulary has an unexpected format (neither gzip nor a decoded CLIP BPE vocabulary).");
+    const preview = JSON.stringify(decoded.slice(0, 96));
+    throw new Error("CLIP tokenizer vocabulary has an invalid header after download/decompression: " + preview);
   }
   const text = decoded;
   const lines = text.split("\n").slice(1, 49152 - 256 - 2 + 1);
