@@ -531,7 +531,13 @@ export function Sam2AnnotationReview({ image, projectId, onAccept, replaceMaskId
             setSelectedModelId(value);
             setChildPreparation({ active: false, progress: null });
             setMode(capabilities?.positivePoint ? "positive" : capabilities?.negativePoint ? "negative" : "box");
-            setPoints([]); setBox(null); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0); setScore(null); setEncoded(false); setPhase("idle"); modelInitRequested.current = false;
+            // Clear model-specific runtime state so the next selection never
+            // inherits the previous model's backend, timings, progress or error.
+            setPoints([]); setBox(null); setMask(null); setMaskCandidates([]); setSelectedCandidateIndex(0);
+            setScore(null); setEncoded(false); setBackend(null); setProgress(0);
+            setLoadingMs(null); setInferenceMs(null); setError(""); setBusy(false);
+            setStatus("Selected " + (nextProvider?.descriptor.name ?? value) + ". Initialize the model to continue.");
+            setPhase("idle"); modelInitRequested.current = false; lastLoggedProgress.current = 0; loadStartedAt.current = null;
           }}
         />
         <p className="sam2-model-availability">{isSam3Selected ? "SAM 3 open-vocabulary text-prompt instance segmentation. Runs in the browser with WebGPU; large model files are cached when browser storage permits, and model sessions are reused while this page remains open." : isYoloESelected ? "YOLOE-26n-seg open-vocabulary instance segmentation using a hosted ONNX checkpoint with a fixed 80-class text prompt profile. Changing the vocabulary requires exporting a new profile. Each instance mask follows the existing vector annotation workflow." : isYolo11Selected ? "YOLO11n-seg instance segmentation using a hosted ONNX checkpoint. Raw model outputs are decoded in the browser and each instance mask follows the existing vector annotation workflow." : isYoloSelected ? "YOLO26 instance segmentation using the hosted ONNX checkpoint. Each instance mask follows the existing vector annotation workflow." : activeModel.description + " Additional models appear here only after their adapters, per-instance masks, and vector acceptance are validated."}</p>
