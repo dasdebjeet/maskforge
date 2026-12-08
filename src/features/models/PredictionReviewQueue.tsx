@@ -203,6 +203,7 @@ export function PredictionReviewQueue({ datasetId, projectId, images, onOpenImag
         updatedAt: now,
       }));
       const legacyBlob = getLegacyMaskBlob(existing);
+      const existingMask = getLegacyMask(existing);
       const record: AnnotationRecord = {
         id: projectId + ":" + candidate.imageId,
         projectId,
@@ -211,7 +212,7 @@ export function PredictionReviewQueue({ datasetId, projectId, images, onOpenImag
         height: existing?.height ?? image.height,
         classes: nextClasses,
         instances: [...previousInstances, instance],
-        ...(getLegacyMask(existing) ? { mask: getLegacyMask(existing) } : {}),
+        ...(existingMask ? { mask: existingMask } : {}),
         ...(legacyBlob ? { mask: await legacyBlob.arrayBuffer() } : {}),
         ...(existing?.instanceMask ? { instanceMask: existing.instanceMask } : {}),
         ...(existing?.polygons ? { polygons: existing.polygons } : {}),
@@ -277,7 +278,7 @@ export function PredictionReviewQueue({ datasetId, projectId, images, onOpenImag
                 key={candidate.id}
                 candidate={candidate}
                 image={image}
-                busy={busyId === candidate.id}
+                busy={Boolean(busyId)}
                 className={classToApply.name}
                 onAccept={() => void accept(candidate)}
                 onReject={() => void reject(candidate)}
