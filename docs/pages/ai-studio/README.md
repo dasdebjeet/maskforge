@@ -13,7 +13,7 @@ Dataset AI Studio is the dataset-level workspace for model-assisted inference an
 - Open an image in Annotation Studio for manual inspection.
 - Explain the human-review boundary: model predictions remain separate from trusted annotations.
 
-The current page is a preparation and visibility foundation. It does not yet run batch inference, create prediction candidates, or train models.
+The workspace now includes a browser-based batch inference flow for the hosted YOLO26n-seg, YOLO11n-seg and YOLOE-26n-seg ONNX profiles. It runs sequentially over selected training-split images, supports cancellation between/within image requests, and saves each detected instance as a pending lossless prediction candidate. It does not train models.
 
 ## Planned workflow
 
@@ -35,6 +35,15 @@ flowchart TD
     K --> M
     L --> M
 ```
+
+## Batch inference scope
+
+- Supported first-pass models: YOLO26n-seg, YOLO11n-seg and YOLOE-26n-seg using the existing ONNX worker and model asset manifest.
+- Ultralytics model and weight terms are AGPL-3.0; the UI requires explicit acknowledgement before running.
+- Only images assigned to the selected dataset's training split can enter this pseudo-labelling batch. Validation, test and unassigned images are not selectable.
+- Model weights load once per run; images are processed sequentially to bound browser memory.
+- Completed image predictions are committed immediately. Cancelling a run preserves candidates already saved.
+- A worker/model failure for one image is recorded and the queue attempts to continue with subsequent images.
 
 ## Data safeguards
 

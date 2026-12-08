@@ -1009,6 +1009,20 @@ export async function getPredictionCandidates(imageId: string, projectId: string
   });
 }
 
+/** Load prediction candidates for a project and a bounded set of image IDs. */
+export async function getProjectPredictionCandidates(projectId: string, imageIds: string[]): Promise<PredictionCandidate[]> {
+  if (!imageIds.length) return [];
+  const allowedImages = new Set(imageIds);
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("modelPredictions", "readonly").objectStore("modelPredictions").getAll();
+    request.onsuccess = () => resolve((request.result as PredictionCandidate[])
+      .filter(candidate => candidate.projectId === projectId && allowedImages.has(candidate.imageId))
+      .sort((a, b) => b.createdAt - a.createdAt));
+    request.onerror = () => reject(request.error ?? new Error("Could not load project prediction candidates."));
+  });
+}
+
 /** Record a human review decision while retaining the original model output. */
 export async function updatePredictionCandidateReview(
   candidateId: string,

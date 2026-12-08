@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import "./DatasetAIStudio.css";
 import { getProjectImageWorkflows } from "../../storage/database";
+import { BatchInferencePanel } from "./BatchInferencePanel";
 import {
   ArrowRight, BrainCircuit, CheckCircle2, CircleAlert, Database,
   Image as ImageIcon, Layers3, LockKeyhole, Sparkles,
@@ -113,6 +114,8 @@ export function DatasetAIStudio({
             <article className="ai-studio-metric"><span>NEEDS REVIEW</span><strong>{stats.needsReview}</strong><small>Existing image workflow status</small></article>
           </section>
 
+          {activeProject && activeDataset && <BatchInferencePanel datasetId={activeDataset.id} projectId={activeProject.id} images={datasetImages} />}
+
           <div className="ai-studio-workflow-grid">
             <section className="ai-studio-pool panel">
               <div className="ai-studio-section-heading"><div><span className="section-kicker">02 / SPLIT ISOLATION</span><h2>Dataset pools</h2></div><Layers3 size={18} /></div>
@@ -148,8 +151,8 @@ export function DatasetAIStudio({
 
           <section className="ai-studio-next panel">
             <div className="ai-studio-next-icon"><BrainCircuit size={21} /></div>
-            <div className="ai-studio-next-copy"><span className="section-kicker">NEXT IMPLEMENTATION STEP</span><h2>Batch inference and prediction review</h2><p>The dataset selector, split-aware preparation view, and image workflow summary are the foundation. The next stage will connect eligible model adapters, run cancellable batch jobs, and persist lossless prediction candidates for human review.</p></div>
-            <span className="ai-studio-stage">FOUNDATION</span>
+            <div className="ai-studio-next-copy"><span className="section-kicker">NEXT IMPLEMENTATION STEP</span><h2>Prediction review queue</h2><p>Batch inference now saves separate, lossless prediction candidates with model, runtime, confidence and dataset provenance. The next stage will add a dedicated review queue to compare masks, accept or reject suggestions, and route corrections into Annotation Studio.</p></div>
+            <span className="ai-studio-stage">NEXT</span>
           </section>
         </>
       )}
