@@ -1,5 +1,6 @@
 import { appConfig, getModelManifest } from "../../config/appConfig";
 import { loadModelAssetBuffer } from "./modelAssetManager";
+import { loadOnnxRuntimeModule } from "./loadOnnxRuntimeModule";
 type Backend = "webgpu" | "wasm";
 type OrtTensor = { data: Float32Array | BigInt64Array; dims: number[] };
 type OrtSession = {
@@ -55,9 +56,8 @@ function reply(id: number, type: string, payload: Record<string, unknown> = {}, 
 
 async function loadOrt(): Promise<OrtModule> {
   if (ort) return ort;
-  const moduleUrl = `${ORT_BASE}ort.webgpu.min.mjs`;
-  const loaded = await import(/* @vite-ignore */ moduleUrl) as OrtModule;
-  loaded.env.wasm.wasmPaths = ORT_BASE;
+  const loaded = await loadOnnxRuntimeModule<OrtModule>(ORT_BASE);
+  loaded.env.wasm.wasmPaths = new URL(ORT_BASE, self.location.origin).toString();
   // SharedArrayBuffer-backed WASM threads require cross-origin isolation.
   // Without those headers, the worker deliberately uses the single-threaded fallback.
   loaded.env.wasm.numThreads = self.crossOriginIsolated
