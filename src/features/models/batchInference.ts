@@ -151,8 +151,7 @@ export async function runYoloBatchInference(options: {
     const id = ++requestId;
     return new Promise<WorkerReply>((resolve, reject) => {
       const timeout = window.setTimeout(() => {
-        pending.delete(id);
-        reject(new Error("The model worker timed out. Try a smaller batch or a lower-resolution image."));
+        terminateWorker(new Error("The model worker timed out. Try a smaller batch or a lower-resolution image."));
       }, 180000);
       pending.set(id, { resolve, reject, timeout });
       try {
@@ -200,7 +199,9 @@ export async function runYoloBatchInference(options: {
 
     progress("loading", "Downloading or restoring model weights…", undefined, 0);
     const buffer = await abortable(loadModelAssetBuffer(modelId, asset, {
-      onProgress: value => progress("loading", value === null ? "Loading model weights…" : `Loading model weights · ${value}%`, undefined, value),
+      onProgress: value => {
+        if (!signal.aborted) progress("loading", value === null ? "Loading model weights…" : "Loading model weights · " + value + "%", undefined, value);
+      },
     }), signal);
     throwIfAborted(signal);
     if (!buffer.byteLength) throw new Error("The hosted model file is empty.");
