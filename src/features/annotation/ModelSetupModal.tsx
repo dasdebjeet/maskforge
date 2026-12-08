@@ -47,9 +47,15 @@ export function ModelSetupModal() {
   useEffect(() => { void refreshStatus(); }, [refreshStatus]);
 
   useEffect(() => {
-    if (!hasChecked || allReady) return;
+    if (!hasChecked || !managerOnline || allReady) return;
     setOpen(true);
-  }, [hasChecked, allReady]);
+  }, [hasChecked, managerOnline, allReady]);
+
+  useEffect(() => {
+    if (managerOnline) return;
+    const retry = window.setInterval(() => { void refreshStatus(); }, 4000);
+    return () => window.clearInterval(retry);
+  }, [managerOnline, refreshStatus]);
 
   useEffect(() => {
     let source: EventSource | null = null;
