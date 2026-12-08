@@ -2237,3 +2237,82 @@
   background: #c65338 !important;
   border-color: #c65338 !important;
 }
+
+
+/* Actual floating toolkit DOM uses ai-floating-toolkit / ai-toolkit-* classes.
+   These overrides cover the live component (not legacy SAM2 class aliases). */
+[data-theme="light"] .annotation-studio .ai-floating-toolkit {
+  color: #34404e !important;
+  background: #f5f7fa !important;
+  border: 1px solid #c5cfdb !important;
+  box-shadow: 0 18px 48px #26313e30, 0 2px 8px #26313e12 !important;
+  scrollbar-color: #b9c5d2 #edf1f5 !important;
+}
+[data-theme="light"] .annotation-studio .ai-toolkit-fixed {
+  background: #edf1f5 !important;
+}
+[data-theme="light"] .annotation-studio .ai-toolkit-header {
+  color: #34404e !important;
+  background: #edf1f5 !important;
+  border-bottom: 1px solid #d7dfe8 !important;
+}
+[data-theme="light"] .annotation-studio .ai-toolkit-drag-handle {
+  color: #8491a0 !important;
+}
+[data-theme="light"] .annotation-studio .ai-toolkit-drag-handle:hover {
+  color: #b94d2e !important;
+  background: #fbe9e1 !important;
+}
+[data-theme="light"] .annotation-studio .ai-toolkit-scroll {
+  color: #455263 !important;
+  background: #f5f7fa !important;
+  scrollbar-color: #b9c5d2 #edf1f5 !important;
+}
+[data-theme="light"] .annotation-studio .ai-toolkit-scroll::-webkit-scrollbar-track {
+  background: #edf1f5 !important;
+}
+[data-theme="light"] .annotation-studio .ai-toolkit-scroll::-webkit-scrollbar-thumb {
+  background: #b9c5d2 !important;
+  border-color: #edf1f5 !important;
+}
+[data-theme="light"] .annotation-studio .sam2-model-picker {
+  color: #455263 !important;
+}
+[data-theme="light"] .annotation-studio .ai-model-dropdown .pil-dropdown-trigger {
+  color: #435061 !important;
+  background: #fff !important;
+  border-color: #cbd5e0 !important;
+}
+[data-theme="light"] .annotation-studio .ai-model-dropdown .pil-dropdown-trigger:hover,
+[data-theme="light"] .annotation-studio .ai-model-dropdown .pil-dropdown-trigger[aria-expanded="true"] {
+  border-color: #d99b84 !important;
+  background: #fffaf7 !important;
+}
+[data-theme="light"] .annotation-studio .sam2-model-availability {
+  color: #687585 !important;
+}
+[data-theme="light"] .annotation-studio .ai-floating-toolkit .ai-model-status .ai-diagnostics-summary {
+  color: #526071 !important;
+  background: #eef2f6 !important;
+  border-color: #d5dde7 !important;
+}
+[data-theme="light"] .annotation-studio .ai-floating-toolkit .ai-model-status .ai-diagnostics-summary > span:first-child {
+  color: #586575 !important;
+}
+[data-theme="light"] .annotation-studio .ai-floating-toolkit .ai-model-status .ai-diagnostics-summary > span:nth-child(2) {
+  color: #778495 !important;
+}
+[data-theme="light"] .annotation-studio .sam2-yolo-review-heading,
+[data-theme="light"] .annotation-studio .sam2-yolo-review-heading small {
+  color: #586575 !important;
+}
+[data-theme="light"] .annotation-studio .sam2-yolo-count {
+  color: #a94325 !important;
+  background: #fbece5 !important;
+  border-color: #dfa68f !important;
+}
+[data-theme="light"] .annotation-studio .sam2-yolo-empty {
+  color: #718091 !important;
+  background: #f8fafc !important;
+  border-color: #d5dde7 !important;
+}
