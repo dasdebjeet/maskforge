@@ -1741,3 +1741,43 @@
 [data-theme="light"] .annotation-studio * {
   scrollbar-color: #bdc7d3 transparent;
 }
+
+/* Final canvas affordances that are easy to miss during a static palette pass. */
+[data-theme="light"] .annotation-studio .studio-header-navigation,
+[data-theme="light"] .annotation-studio .studio-header-actions,
+[data-theme="light"] .annotation-studio .studio-command-group {
+  color: #526071;
+}
+[data-theme="light"] .annotation-studio .studio-preview-close,
+[data-theme="light"] .annotation-studio .studio-shortcuts-close {
+  color: #687585;
+  background: #f1f4f7;
+  border-color: #d3dce6;
+}
+[data-theme="light"] .annotation-studio .studio-preview-close:hover,
+[data-theme="light"] .annotation-studio .studio-shortcuts-close:hover {
+  color: #a84729;
+  background: #e8edf3;
+  border-color: #c4cfdb;
+}
+[data-theme="light"] .annotation-studio .studio-preview-data-heading {
+  color: #536173;
+  background: #edf1f5;
+  border-color: #dce3eb;
+}
+[data-theme="light"] .annotation-studio .studio-shortcuts-content {
+  color: #455263;
+}
+[data-theme="light"] .annotation-studio .studio-raster-brush-cursor {
+  border-color: #c95534;
+  background: #d85c3820;
+}
+[data-theme="light"] .annotation-studio .studio-vector-layer {
+  color-scheme: light;
+}
+[data-theme="light"] .standalone-annotate-shell {
+  color: #293441;
+}
+[data-theme="light"] .standalone-annotate-shell .brand-lockup {
+  color: #293441;
+}
