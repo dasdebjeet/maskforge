@@ -763,3 +763,96 @@
   [data-theme="light"] *::before,
   [data-theme="light"] *::after { scroll-behavior: auto; }
 }
+
+/* Remaining model-specific panels: help, YOLO controls and SAM 3 review */
+[data-theme="light"] .sam2-help-panel {
+  color: #34404e;
+  background: #fbfcfd;
+  border-color: #d4dce6;
+  box-shadow: 0 18px 50px #26313e24;
+}
+[data-theme="light"] .sam2-help-heading,
+[data-theme="light"] .sam2-help-workflow,
+[data-theme="light"] .sam2-help-step,
+[data-theme="light"] .sam2-help-note {
+  color: #455263;
+  background: #f1f4f7;
+  border-color: #dce3eb;
+}
+[data-theme="light"] .sam2-help-title-copy h2,
+[data-theme="light"] .sam2-help-step > div > strong { color: #2c3744; }
+[data-theme="light"] .sam2-help-title-copy > p,
+[data-theme="light"] .sam2-help-step > div > p,
+[data-theme="light"] .sam2-help-note > p,
+[data-theme="light"] .sam2-help-footer > span { color: #6b7888; }
+[data-theme="light"] .sam2-help-workflow-heading,
+[data-theme="light"] .sam2-help-workflow-heading span:last-child { color: #657181; }
+[data-theme="light"] .sam2-help-step-number { color: #bd4d2b; background: #f8e5dc; border-color: #e8c2b2; }
+[data-theme="light"] .sam2-help-done,
+[data-theme="light"] .sam2-help-done:hover { color: #fff; background: #d85c38; border-color: #d85c38; }
+[data-theme="light"] .sam2-toolkit-help,
+[data-theme="light"] .sam2-toolkit-help:hover { color: #586575; background: #f0f3f7; border-color: #d3dce6; }
+[data-theme="light"] .sam2-help-overlay { background: #27313d70; }
+[data-theme="light"] .sam2-yolo-intro,
+[data-theme="light"] .sam2-yolo-controls,
+[data-theme="light"] .sam2-yolo-review,
+[data-theme="light"] .sam2-yolo-candidate,
+[data-theme="light"] .sam2-yolo-runtime,
+[data-theme="light"] .sam3-toolkit,
+[data-theme="light"] .sam3-candidate-list {
+  color: #455263;
+  background: #edf1f5;
+  border-color: #d8e0e9;
+}
+[data-theme="light"] .sam2-yolo-heading,
+[data-theme="light"] .sam2-yolo-control-heading,
+[data-theme="light"] .sam2-yolo-review-heading,
+[data-theme="light"] .sam2-yolo-candidate-top,
+[data-theme="light"] .sam2-yolo-model-line strong,
+[data-theme="light"] .sam2-yolo-candidate-top > div strong { color: #2e3947; }
+[data-theme="light"] .sam2-yolo-intro > p,
+[data-theme="light"] .sam2-yolo-model-line small,
+[data-theme="light"] .sam2-yolo-range-labels,
+[data-theme="light"] .sam2-yolo-review-heading small,
+[data-theme="light"] .sam2-yolo-candidate-top > div span,
+[data-theme="light"] .sam2-yolo-confidence small,
+[data-theme="light"] .sam2-yolo-empty,
+[data-theme="light"] .sam2-yolo-license { color: #6b7888; }
+[data-theme="light"] .sam2-yolo-model-mark { color: #bd4d2b; background: #f8e5dc; }
+[data-theme="light"] .sam2-yolo-experimental { color: #93602f; background: #fbf1e3; border-color: #ecd7b9; }
+[data-theme="light"] .sam2-yolo-run,
+[data-theme="light"] .sam2-yolo-candidate-actions .sam2-yolo-accept { color: #fff; background: #d85c38; border-color: #d85c38; }
+[data-theme="light"] .sam2-yolo-candidate-actions button,
+[data-theme="light"] .sam3-prompt-row button,
+[data-theme="light"] .sam3-candidate-save { color: #4c5969; background: #f8f9fb; border-color: #d3dce6; }
+[data-theme="light"] .sam2-yolo-candidate-actions .sam2-yolo-reject { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
+[data-theme="light"] .sam2-yolo-status { color: #526071; background: #e7edf4; border-color: #d5dde7; }
+[data-theme="light"] .sam2-yolo-status.is-ready { color: #326b43; background: #edf7ef; border-color: #c8e2cd; }
+[data-theme="light"] .sam2-yolo-status.has-error { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
+[data-theme="light"] .sam2-yolo-error { color: #9b4f3e; background: #fff1ed; border-color: #edc9bf; }
+[data-theme="light"] .sam2-yolo-empty-mark { color: #bd4d2b; background: #f8e5dc; }
+[data-theme="light"] .sam2-yolo-range { accent-color: #d85c38; }
+[data-theme="light"] .sam2-yolo-range::-webkit-slider-thumb { border-color: #fff; background: #d85c38; }
+[data-theme="light"] .sam2-yolo-range::-moz-range-thumb { border-color: #fff; background: #d85c38; }
+[data-theme="light"] .sam3-prompt-row input { color: #27313d; background: #fff; border-color: #d3dce6; }
+[data-theme="light"] .sam3-candidate { color: #435061; background: #f8f9fb; border-color: #d5dde7; }
+[data-theme="light"] .sam3-candidate.active { background: #fbece5; border-color: #dfa68f; }
+[data-theme="light"] .sam3-candidate-select strong { color: #354252; }
+[data-theme="light"] .sam3-candidate-save:hover:not(:disabled) { color: #a94325; background: #fbece5; border-color: #dfa68f; }
+[data-theme="light"] .sam2-clear-prompts,
+[data-theme="light"] .sam2-clear-prompts:hover:not(:disabled) { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
+[data-theme="light"] .sam2-clear-prompts:disabled { color: #a0aab6; background: #f0f3f6; border-color: #dce3eb; }
+[data-theme="light"] .sam2-model-availability { color: #6b7888; }
+[data-theme="light"] .ai-model-status .ai-model-phase-error,
+[data-theme="light"] .ai-model-status-error { color: #9b4f3e; background: #fff1ed; border-color: #edc9bf; }
+[data-theme="light"] .ai-model-status-error button { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
+[data-theme="light"] .ai-model-status .ai-model-phase-loading,
+[data-theme="light"] .ai-model-status .ai-model-phase-encoding,
+[data-theme="light"] .ai-model-status .ai-model-phase-decoding { color: #8a642e; background: #fbf3e5; border-color: #ecd9bb; }
+[data-theme="light"] .ai-model-status .ai-model-phase-ready { color: #326b43; background: #edf7ef; border-color: #c8e2cd; }
+[data-theme="light"] .ai-model-status .sam2-toolkit-runtime { color: #455263; background: #edf1f5; }
+[data-theme="light"] .ai-model-status .sam2-toolkit-runtime small { color: #718091; }
+[data-theme="light"] .ai-model-status .sam2-toolkit-runtime button { color: #4c5969; background: #f8f9fb; border-color: #d3dce6; }
+[data-theme="light"] .sam2-toolkit-ready { color: #7a6846; background: #f7f1e5; border-color: #e9dcc1; }
+[data-theme="light"] .sam2-toolkit-ready.is-ready { color: #326b43; background: #edf7ef; border-color: #c8e2cd; }
+[data-theme="light"] .sam2-toolkit-ready.has-error { color: #9b4f3e; background: #fbeee9; border-color: #edc9bf; }
