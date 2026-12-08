@@ -164,7 +164,7 @@ async function cachedObjectUrl(urls: string[], label: string, id: number, expect
 function isTokenizerPayload(bytes: ArrayBuffer) {
   const view = new Uint8Array(bytes);
   if (view.length >= 2 && view[0] === 0x1f && view[1] === 0x8b) return true;
-  return new TextDecoder().decode(bytes.slice(0, 96)).replace(/^\\uFEFF/, "").startsWith("#version:");
+  return new TextDecoder().decode(bytes.slice(0, 96)).replace(/^\uFEFF/, "").startsWith("#version:");
 }
 async function createTokenizer(id: number, assetUrls: Record<string, string[]>) {
   // Validate cached bytes before accepting them. Older builds could persist an
@@ -181,7 +181,7 @@ async function createTokenizer(id: number, assetUrls: Record<string, string[]>) 
   } catch (error) {
     throw new Error("CLIP tokenizer gzip decompression failed: " + (error instanceof Error ? error.message : String(error)));
   }
-  decoded = decoded.replace(/^\\uFEFF/, "");
+  decoded = decoded.replace(/^\uFEFF/, "");
   if (!decoded.startsWith("#version:")) {
     const preview = JSON.stringify(decoded.slice(0, 96));
     throw new Error("CLIP tokenizer vocabulary has an invalid header after download/decompression: " + preview);
