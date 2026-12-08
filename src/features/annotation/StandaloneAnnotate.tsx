@@ -248,7 +248,7 @@ export function StandaloneAnnotate() {
     return result;
   }, [images, query, sort]);
 
-  const totalImageBytes = useMemo(() => images.reduce((total, image) => total + image.size, 0), [images]);
+  const totalImageBytes = useMemo(() => images.reduce((total, image) => total + image.width * image.height * 4, 0), [images]);
   const selectedVisible = visibleImages.filter(image => selected.includes(image.id)).length;
   const allVisibleSelected = visibleImages.length > 0 && selectedVisible === visibleImages.length;
   const statusCounts = useMemo(() => images.reduce((counts, image) => {
