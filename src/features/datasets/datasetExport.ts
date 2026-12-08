@@ -62,7 +62,7 @@ export async function buildDatasetSnapshot(
     for (const annotation of source.annotations) {
       const record = await encodeValue(annotation);
       annotations.push({ projectId: source.projectId, imageId: annotation.imageId, record });
-      const hasLabels = !!(annotation.vectorObjects?.length || annotation.polygons?.length
+      const hasLabels = !!(annotation.vectorObjects?.length || annotation.polygons?.length || annotation.rasterMasks?.length
         || (annotation.mask instanceof Blob ? annotation.mask.size : annotation.mask?.byteLength)
         || (annotation.instanceMask instanceof Blob ? annotation.instanceMask.size : annotation.instanceMask?.byteLength));
       if (hasLabels) annotatedImages += 1;

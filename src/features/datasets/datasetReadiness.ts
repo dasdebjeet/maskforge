@@ -12,6 +12,8 @@ export type DatasetReadinessProjectResult = {
   outOfBoundsGeometries: number;
   invalidClassReferences: number;
   validVectorObjects: number;
+  validRasterMasks: number;
+  invalidRasterMasks: number;
   taskSpecificIssues: number;
   taskRuleMessage?: string;
 };
@@ -63,6 +65,8 @@ export function buildDatasetReadinessReport(
     let outOfBoundsGeometries = 0;
     let invalidClassReferences = 0;
     let validVectorObjects = 0;
+    let validRasterMasks = 0;
+    let invalidRasterMasks = 0;
     let taskSpecificIssues = 0;
 
     images.forEach(image => {
@@ -135,7 +139,28 @@ export function buildDatasetReadinessReport(
 
       const hasSemanticRaster = hasRasterData(annotation.mask);
       const hasInstanceRaster = hasRasterData(annotation.instanceMask);
-      hasRasterLabel = hasSemanticRaster || hasInstanceRaster;
+      const rawRasterMasks: unknown = annotation.rasterMasks;
+      if (rawRasterMasks != null && !Array.isArray(rawRasterMasks)) invalidRasterMasks += 1;
+      const rasterMasks = Array.isArray(rawRasterMasks) ? rawRasterMasks : [];
+      rasterMasks.forEach(item => {
+        if (!item || typeof item !== "object") { invalidRasterMasks += 1; return; }
+        const raster = item as NonNullable<typeof annotation.rasterMasks>[number];
+        const classRecord = classById.get(raster.classId);
+        if (!classRecord || classRecord.value !== raster.classValue) invalidClassReferences += 1;
+        const validMask = !!raster.id && !!raster.instanceId
+          && !!raster.mask && raster.mask.width === image.width && raster.mask.height === image.height
+          && raster.mask.data instanceof Uint8Array && raster.mask.data.length === image.width * image.height
+          && raster.mask.data.some(value => value !== 0)
+          && !!raster.provenance?.predictionId && !!raster.provenance?.modelId
+          && !!raster.provenance?.modelName && !!raster.provenance?.modelVersion;
+        if (!validMask) { invalidRasterMasks += 1; return; }
+        validRasterMasks += 1;
+        hasRasterLabel = true;
+        hasValidLabel = true;
+        hasAreaLabel = true;
+        hasInstanceLabel = true;
+      });
+      hasRasterLabel = hasRasterLabel || hasSemanticRaster || hasInstanceRaster;
       if (hasRasterLabel) hasValidLabel = true;
       if (hasValidLabel) labelledImages += 1;
 
@@ -181,6 +206,8 @@ export function buildDatasetReadinessReport(
       outOfBoundsGeometries,
       invalidClassReferences,
       validVectorObjects,
+      validRasterMasks,
+      invalidRasterMasks,
       taskSpecificIssues,
       taskRuleMessage,
     };

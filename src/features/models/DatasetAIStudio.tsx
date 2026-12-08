@@ -84,7 +84,7 @@ export function DatasetAIStudio({
 
       <div className="ai-studio-callout">
         <div className="ai-studio-callout-icon"><LockKeyhole size={17} /></div>
-        <div><strong>Human approval stays in control</strong><p>Model output will be stored as a separate prediction candidate. It will never silently overwrite your existing annotations.</p></div>
+        <div><strong>Human approval stays in control</strong><p>Predictions remain separate until reviewed. Accepted masks preserve existing annotations and retain model provenance; rejected candidates remain in the review history.</p></div>
       </div>
 
       <section className="ai-studio-source panel">
@@ -153,8 +153,8 @@ export function DatasetAIStudio({
 
           <section className="ai-studio-next panel">
             <div className="ai-studio-next-icon"><BrainCircuit size={21} /></div>
-            <div className="ai-studio-next-copy"><span className="section-kicker">NEXT IMPLEMENTATION STEP</span><h2>Prediction review queue</h2><p>Batch inference now saves separate, lossless prediction candidates with model, runtime, confidence and dataset provenance. The next stage will add a dedicated review queue to compare masks, accept or reject suggestions, and route corrections into Annotation Studio.</p></div>
-            <span className="ai-studio-stage">NEXT</span>
+            <div className="ai-studio-next-copy"><span className="section-kicker">NEXT IMPLEMENTATION STEP</span><h2>Training handoff &amp; reproducibility</h2><p>Batch inference and human review are operational. Accepted masks are preserved as source-image-sized raster annotations and vector contours, with model provenance. Next, validate those records end to end and package them into split-aware, reproducible training snapshots without mixing validation or test data into training.</p></div>
+            <span className="ai-studio-stage">IN PROGRESS</span>
           </section>
         </>
       )}
