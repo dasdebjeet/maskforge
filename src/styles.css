@@ -6278,7 +6278,7 @@ body {
 .standalone-status-controls > div:first-child span { color:#828a95; font-size:9px; }
 .standalone-status-mode { display:flex; gap:3px; padding:3px; border:1px solid #343b45; border-radius:4px; background: #1d2025; }
 .standalone-status-mode button { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:27px; padding:0 10px; border:0; border-radius:3px; color:#8e96a0; background:transparent; font-size:9px; cursor:pointer; }
-.standalone-status-mode button.is-active { color:#f0e9df; background:#343a43; }
+.standalone-status-mode button.is-active { color:rgb(27, 28, 30); background:#ff7048; }
 .standalone-status-select-label { display:inline-flex; align-items:center; gap:5px; min-width:0; }
 .standalone-status-select-label select { max-width:105px; padding:3px 4px; border:1px solid #353d47; border-radius:3px; color:#aeb5be; background: #1d2025; font-size:8px; }
 @media (max-width:560px) { .standalone-status-controls { align-items:flex-start; flex-direction:column; } .standalone-status-mode { width:100%; } .standalone-status-mode button { flex:1; } }
@@ -6432,8 +6432,8 @@ body {
 }
 .standalone-status-mode button:hover { color: #e1e4e8; }
 .standalone-status-mode button.is-active {
-  color: #f4e9e2;
-  background: #373b40;
+  color:rgb(27, 28, 30); 
+  background:#ff7048;
   box-shadow: inset 0 0 0 1px #ffffff0a, 0 1px 2px #0005;
 }
 @media (max-width: 900px) {
@@ -6569,8 +6569,8 @@ body {
 }
 .standalone-status-mode button:hover { color: #e1e5e9; }
 .standalone-status-mode button.is-active {
-  color: #f2e8df;
-  background: #4a382e;
+  color:rgb(27, 28, 30);
+  background:#ff7048;
   box-shadow: inset 0 0 0 1px #b47b5655, 0 1px 3px #0006;
 }
 .standalone-status-mode button:focus-visible {
@@ -6603,7 +6603,7 @@ body {
 }
 .standalone-library-stat:hover {
   border-color: #4a5867;
-  background: #27313b;
+  background: #1c2025;
   transform: translateY(-1px);
 }
 .standalone-library-stat::after {
