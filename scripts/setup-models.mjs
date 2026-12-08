@@ -199,7 +199,8 @@ async function main() {
   const sam = models["sam2.1-tiny"];
   const sam3 = models.sam3;
   if (!sam || !sam3) throw new Error("Model manifest is missing SAM 2.1 or SAM 3.");
-  await prepareRuntime("1.31.1");\n  await prepareSam21({ ...sam, id: "sam2.1-tiny" });
+  await prepareRuntime("1.31.1");
+  await prepareSam21({ ...sam, id: "sam2.1-tiny" });
   await prepareSam3({ ...sam3, id: "sam3" });
   for (const id of ["yolo11n-seg", "yolo26n-seg", "yoloe-26n-seg"]) {
     const model = models[id];
