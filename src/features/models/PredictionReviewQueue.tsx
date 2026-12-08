@@ -105,7 +105,8 @@ export function PredictionReviewQueue({ datasetId, projectId, images, onOpenImag
         getProjectPredictionCandidates(projectId, images.map(image => image.id)),
         getProject(projectId),
       ]);
-      setCandidates(stored.filter(candidate => candidate.prediction.metadata?.datasetId === datasetId));
+      setCandidates(stored.filter(candidate => candidate.prediction.metadata?.datasetId === datasetId
+        && (candidate.prediction.metadata?.split ?? "train") === "train"));
       const nextClasses = project?.classes?.length ? project.classes : [DEFAULT_CLASS];
       setClasses(nextClasses);
       setSelectedClassId(current => nextClasses.some(item => item.id === current) ? current : nextClasses[0].id);
