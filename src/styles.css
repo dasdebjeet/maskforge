@@ -6688,7 +6688,7 @@ body {
 
 /* Offline AI model setup modal — standalone /annotate. */
 .model-setup-backdrop { position:fixed; inset:0; z-index:180; display:grid; place-items:center; padding:20px; background:rgba(5,7,10,.76); backdrop-filter:blur(9px); }
-.model-setup-modal { width:min(100%,520px); max-height:min(88vh,760px); overflow:auto; padding:25px; border:1px solid #343c47; border-radius:14px; background:#1d2025; color:#e8ebef; box-shadow:0 28px 90px #0009; }
+.model-setup-modal { width:min(100%,520px); max-height:min(88vh,800px); overflow:auto; padding:25px; border:1px solid #343c47; border-radius:14px; background:#1d2025; color:#e8ebef; box-shadow:0 28px 90px #0009; }
 .model-setup-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:19px; }
 .model-setup-icon { display:grid; place-items:center; width:40px; height:40px; border:1px solid #554333; border-radius:10px; background:#302820; color:#e1ad7d; }
 .model-setup-close { display:grid; place-items:center; width:31px; height:31px; border:0; border-radius:7px; background:#292f37; color:#aeb7c2; cursor:pointer; }
@@ -6713,8 +6713,8 @@ body {
 .model-setup-footer > div { display:flex; justify-content:flex-end; gap:8px; }
 .model-setup-secondary,.model-setup-primary { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px; padding:0 13px; border-radius:7px; font-size:10px; font-weight:650; cursor:pointer; }
 .model-setup-secondary { border:1px solid #3a424d; background:#252a31; color:#bdc5ce; }
-.model-setup-primary { border:1px solid #8b5d40; background:#70462f; color:#fff0e4; }
-.model-setup-primary:hover:not(:disabled) { background:#805238; }
+.model-setup-primary { border:1px solid #8b5d40; background:#ff7048; color:#1b1c1f; }
+/* .model-setup-primary:hover:not(:disabled) { background:#805238; } */
 .model-setup-primary:disabled { cursor:not-allowed; opacity:.55; }
 .model-setup-primary .is-spinning { animation:model-setup-spin 1s linear infinite; }
 @keyframes model-setup-spin { to { transform:rotate(360deg); } }
