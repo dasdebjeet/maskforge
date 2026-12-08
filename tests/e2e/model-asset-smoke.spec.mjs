@@ -111,5 +111,6 @@ test("SAM 3 ignores a local SPA fallback and can fetch its published tokenizer a
   expect(result.manifestResolved).toBe(true);
   expect(result.chunkSizesValid).toBe(true);
   expect(result.tokenizerUrl).toContain("raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets/");
-  expect(result.tokenizerBytes).toBeGreaterThan(1_000_000);\n  expect(result.checkedModelParts).toBeGreaterThanOrEqual(3);
+  expect(result.tokenizerBytes).toBeGreaterThan(1_000_000);
+  expect(result.checkedModelParts).toBeGreaterThanOrEqual(3);
 });
