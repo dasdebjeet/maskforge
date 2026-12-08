@@ -86,6 +86,13 @@ test("SAM 3 ignores a local SPA fallback and can fetch its published tokenizer a
     const response = await fetch(tokenizerUrl, { mode: "cors", cache: "no-store" });
     if (!response.ok) throw new Error("SAM 3 tokenizer request failed with HTTP " + response.status + " at " + tokenizerUrl);
     const bytes = await response.arrayBuffer();
+    const tokenizerText = await new Response(
+      new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")),
+    ).text();
+    const { stripTokenizerHeader } = await import("/src/features/models/sam3Tokenizer.ts");
+    const mergeText = stripTokenizerHeader(tokenizerText);
+    if (!mergeText) throw new Error("SAM 3 tokenizer header was not accepted by the browser parser");
+    const mergePairs = mergeText.trim().split(/\\s+/).length / 2;
     const modelPartUrls = Object.entries(urls)
       .filter(([name]) => name !== "bpe_simple_vocab_16e6.txt.gz")
       .flatMap(([, parts]) => parts);
@@ -104,6 +111,8 @@ test("SAM 3 ignores a local SPA fallback and can fetch its published tokenizer a
       tokenizerUrl,
       tokenizerBytes: bytes.byteLength,
       tokenizerContentType: response.headers.get("content-type"),
+      tokenizerHeaderAccepted: Boolean(mergeText),
+      tokenizerMergePairs: mergePairs,
       checkedModelParts: partChecks.length,
     };
   });
@@ -112,5 +121,7 @@ test("SAM 3 ignores a local SPA fallback and can fetch its published tokenizer a
   expect(result.chunkSizesValid).toBe(true);
   expect(result.tokenizerUrl).toContain("raw.githubusercontent.com/dasdebjeet/maskforge/sam3-assets/");
   expect(result.tokenizerBytes).toBeGreaterThan(1_000_000);
+  expect(result.tokenizerHeaderAccepted).toBe(true);
+  expect(result.tokenizerMergePairs).toBeGreaterThan(1_000);
   expect(result.checkedModelParts).toBeGreaterThanOrEqual(3);
 });
