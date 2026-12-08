@@ -204,7 +204,7 @@ async function prepareRuntime(version) {
   for (const filename of files) {
     await download(new URL(filename, base).toString(), join(runtimeDirectory, filename));
   }
-  await writeFile(versionMarker, version + "\\n", "utf8");
+  await writeFile(versionMarker, version + "\n", "utf8");
 }
 
 async function checkStatus(manifest) {
