@@ -12,6 +12,7 @@ import {
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "../datasets/imageIngestion";
 import type { DatasetRecord, ImportedImage, RejectedFile, StoredAnnotationRecord } from "../datasets/types";
 import { MemoryManager } from "./MemoryManager";
+import { ModelSetupModal } from "./ModelSetupModal";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
@@ -315,6 +316,7 @@ export function StandaloneAnnotate() {
 
   if (activeImage) {
     return <>
+    <ModelSetupModal />
     <main className="standalone-annotate-editor">
       <AnnotationCanvas
         image={activeImage}
@@ -335,6 +337,7 @@ export function StandaloneAnnotate() {
     onDragLeave={event => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setIsDragging(false); } }}
     onDrop={event => { if (event.dataTransfer.files.length) { event.preventDefault(); dragDepth.current = 0; setIsDragging(false); void handleFiles(event.dataTransfer.files); } }}
   >
+    <ModelSetupModal />
     <div className="standalone-annotate-shell standalone-library-shell">
       <header className="standalone-annotate-header">
         <a className="standalone-brand-link" href={window.location.pathname.replace(/annotate\/?$/, "") || "/"} aria-label="maskforge home">
