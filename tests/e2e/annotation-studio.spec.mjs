@@ -27,6 +27,7 @@ async function uploadImages(page) {
     { name: "studio-first.png", mimeType: "image/png", buffer: first },
     { name: "studio-second.png", mimeType: "image/png", buffer: second },
   ]);
+  await page.getByRole("button", { name: "Open studio-first.png for annotation" }).click();
   await expect(page.locator(".studio-vector-layer")).toBeVisible();
   await expect(page.locator(".studio-file strong")).toHaveText("studio-first.png");
 }
