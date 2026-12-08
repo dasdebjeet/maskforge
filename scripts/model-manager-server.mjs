@@ -126,12 +126,12 @@ const server = createServer(async (req, res) => {
       for (const line of chunk.toString().split(/\r?\n/).filter(Boolean)) publish("log", { state: "downloading", level: "error", message: line });
     });
     job.on("error", error => {
-      publish("complete", { state: "error", message: error.message });
       job = null;
+      publish("complete", { state: "error", message: error.message });
     });
     job.on("close", code => {
-      publish("complete", { state: code === 0 ? "ready" : "error", message: code === 0 ? "Download command completed. Verifying every local asset…" : `Model setup exited with code ${code}.` });
       job = null;
+      publish("complete", { state: code === 0 ? "ready" : "error", message: code === 0 ? "Download command completed. Verifying every local asset…" : `Model setup exited with code ${code}.` });
     });
     return send(res, 202, { accepted: true }, origin);
   }
