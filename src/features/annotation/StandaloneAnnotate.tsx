@@ -11,7 +11,6 @@ import {
 } from "../../storage/database";
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "../datasets/imageIngestion";
 import type { DatasetRecord, ImportedImage, RejectedFile, StoredAnnotationRecord } from "../datasets/types";
-import { ThemeToggle } from "../../theme/ThemeProvider";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
@@ -314,7 +313,6 @@ export function StandaloneAnnotate() {
 
   if (activeImage) {
     return <main className="standalone-annotate-editor">
-      <div className="standalone-editor-theme"><ThemeToggle /></div>
       <AnnotationCanvas
         image={activeImage}
         images={images}
@@ -337,7 +335,7 @@ export function StandaloneAnnotate() {
         <a className="standalone-brand-link" href={window.location.pathname.replace(/annotate\/?$/, "") || "/"} aria-label="maskforge home">
           <div className="brand-lockup"><div className="brand-mark" aria-hidden="true"><span/><span/><span/><span/></div><span className="brand-name">mask<span>forge</span></span></div>
         </a>
-        <div className="standalone-library-header-actions"><span className="standalone-local-note">YOUR IMAGES STAY IN THIS BROWSER</span><ThemeToggle /><button className="create-button" type="button" onClick={() => fileRef.current?.click()} disabled={!isReady || isImporting}><Upload size={14}/>{isImporting ? "Adding…" : "Add images"}</button></div>
+        <div className="standalone-library-header-actions"><span className="standalone-local-note">YOUR IMAGES STAY IN THIS BROWSER</span><button className="create-button" type="button" onClick={() => fileRef.current?.click()} disabled={!isReady || isImporting}><Upload size={14}/>{isImporting ? "Adding…" : "Add images"}</button></div>
       </header>
 
       <section className="standalone-library-hero">
