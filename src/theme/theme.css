@@ -1781,3 +1781,257 @@
 [data-theme="light"] .standalone-annotate-shell .brand-lockup {
   color: #293441;
 }
+
+
+/* --------------------------------------------------------------------------
+   Standalone /annotate — fixed brand identity and complete AI Assist palette.
+   The brand mark and wordmark retain their original dark-theme brand colors;
+   light surfaces are built around them rather than recoloring the identity.
+   -------------------------------------------------------------------------- */
+[data-theme="light"] .standalone-library-shell .brand-mark span {
+  background: #ff7048;
+}
+[data-theme="light"] .standalone-library-shell .brand-mark span:nth-child(4) {
+  background: #e9e5dc;
+}
+[data-theme="light"] .standalone-library-shell .brand-name {
+  color: #e9e5dc !important;
+}
+[data-theme="light"] .standalone-library-shell .brand-name span {
+  color: #a6a29b !important;
+}
+[data-theme="light"] .standalone-library-shell .standalone-annotate-header .brand-lockup,
+[data-theme="light"] .standalone-library-shell .standalone-library-hero-brand {
+  padding: 9px 13px;
+  border: 1px solid #35414b;
+  border-radius: 8px;
+  background: #202a33;
+  box-shadow: 0 3px 10px #26313e18, inset 0 1px 0 #ffffff0d;
+}
+[data-theme="light"] .standalone-library-shell .standalone-library-hero-brand {
+  padding: 10px 17px;
+}
+[data-theme="light"] .standalone-library-shell .standalone-annotate-header .brand-lockup {
+  gap: 9px;
+}
+[data-theme="light"] .standalone-library-shell .standalone-library-hero-brand .brand-mark span,
+[data-theme="light"] .standalone-library-shell .standalone-annotate-header .brand-mark span {
+  background: #ff7048;
+}
+[data-theme="light"] .standalone-library-shell .standalone-library-hero-brand .brand-mark span:nth-child(4),
+[data-theme="light"] .standalone-library-shell .standalone-annotate-header .brand-mark span:nth-child(4) {
+  background: #e9e5dc;
+}
+
+/* AI Assist trigger: branded terracotta accent, neutral light control surface. */
+[data-theme="light"] .annotation-studio .studio-ai-assist-trigger {
+  color: #a84729;
+  background: #fff8f4;
+  border-color: #dfb6a7;
+  box-shadow: 0 1px 2px #26313e0a;
+}
+[data-theme="light"] .annotation-studio .studio-ai-assist-trigger:hover,
+[data-theme="light"] .annotation-studio .studio-ai-assist-trigger.active,
+[data-theme="light"] .annotation-studio .studio-ai-assist-trigger.is-loading {
+  color: #923b24;
+  background: #fbe9e1;
+  border-color: #c98268;
+}
+[data-theme="light"] .annotation-studio .studio-ai-assist-spinner {
+  color: #b94d2e;
+}
+
+/* Floating toolkit shell and draggable title bar. */
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit {
+  color: #34404e !important;
+  background: #f5f7fa !important;
+  border: 1px solid #c5cfdb !important;
+  border-radius: 10px !important;
+  box-shadow: 0 18px 48px #26313e30, 0 2px 8px #26313e12 !important;
+  backdrop-filter: blur(16px);
+  scrollbar-color: #b9c5d2 transparent;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-header {
+  color: #e9e5dc;
+  background: #202a33 !important;
+  border-bottom: 1px solid #35414b !important;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-brand-icon {
+  color: #ffad8e;
+  background: #382b26;
+  border-color: #805b48;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-brand strong {
+  color: #e9e5dc;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-brand strong span {
+  color: #c59a82;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-brand small {
+  color: #b7c2ca;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-ready {
+  color: #93643d;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-ready.is-ready {
+  color: #347047;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-ready.has-error {
+  color: #a34235;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-close {
+  color: #d5dce2;
+  background: #2b3943;
+  border-color: #52616c;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-close:hover {
+  color: #fff2eb;
+  background: #80523d;
+  border-color: #a86e50;
+}
+
+/* Toolkit sections, labels, status and model metadata. */
+[data-theme="light"] .annotation-studio .sam2-toolkit-section {
+  color: #455263;
+  background: #eaf0f5;
+  border: 1px solid #d1dae4;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 #ffffffb8;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-kicker {
+  color: #9b563d;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-status {
+  color: #455263;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-progress {
+  background: #d5dee8;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-progress span {
+  background: #c85a37;
+  box-shadow: 0 0 8px #c85a3730;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-meta span {
+  color: #778495;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-meta b {
+  color: #34404e;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-hint {
+  color: #687585;
+}
+
+/* Prompt modes and raster-mask editing controls. */
+[data-theme="light"] .annotation-studio .sam2-prompt-modes button,
+[data-theme="light"] .annotation-studio .studio-raster-edit-toolbar button {
+  color: #526071;
+  background: #f8fafc;
+  border: 1px solid #cbd5e0;
+  border-radius: 6px;
+}
+[data-theme="light"] .annotation-studio .sam2-prompt-modes button svg,
+[data-theme="light"] .annotation-studio .studio-raster-edit-toolbar button svg {
+  color: #b65a3b;
+}
+[data-theme="light"] .annotation-studio .sam2-prompt-modes button:hover,
+[data-theme="light"] .annotation-studio .sam2-prompt-modes button.active,
+[data-theme="light"] .annotation-studio .studio-raster-edit-toolbar button:hover:not(:disabled),
+[data-theme="light"] .annotation-studio .studio-raster-edit-toolbar button.active {
+  color: #923b24;
+  background: #fbe9e1;
+  border-color: #d99b84;
+  box-shadow: inset 0 0 0 1px #d85c3810;
+}
+[data-theme="light"] .annotation-studio .sam2-prompt-modes button:disabled,
+[data-theme="light"] .annotation-studio .studio-raster-edit-toolbar button:disabled {
+  color: #9aa5b2;
+  background: #edf1f5;
+  border-color: #dce3eb;
+  opacity: .65;
+}
+[data-theme="light"] .annotation-studio .studio-raster-edit-toolbar button.danger {
+  color: #a34235;
+}
+[data-theme="light"] .annotation-studio .studio-raster-edit-toolbar button.danger svg {
+  color: #a34235;
+}
+[data-theme="light"] .annotation-studio .studio-raster-edit-toolbar label {
+  color: #687585;
+}
+[data-theme="light"] .annotation-studio .studio-raster-edit-toolbar input {
+  accent-color: #c95534;
+}
+[data-theme="light"] .annotation-studio .studio-raster-edit-toolbar output {
+  color: #34404e;
+}
+
+/* Prompt guidance, action row, and the model-detail block. */
+[data-theme="light"] .annotation-studio .sam2-prompt-guidance {
+  color: #526071;
+  background: #fff8f4;
+  border: 1px solid #ead0c5;
+}
+[data-theme="light"] .annotation-studio .sam2-prompt-guidance-icon {
+  color: #a84729;
+  background: #f7e5dc;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-actions button {
+  color: #4d5a6a;
+  background: #eef2f6;
+  border: 1px solid #cbd5e0;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-actions button:hover:not(:disabled) {
+  color: #293441;
+  background: #e3eaf1;
+  border-color: #b8c5d3;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-actions button.primary {
+  color: #fff7f2;
+  background: #a94e32;
+  border-color: #a94e32;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-actions button.primary:hover:not(:disabled) {
+  color: #fff;
+  background: #913f29;
+  border-color: #913f29;
+}
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit > div[style*="borderTop"] {
+  border-top-color: #d5dde6 !important;
+}
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit > div[style*="borderTop"] > strong {
+  color: #34404e !important;
+}
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit > div[style*="borderTop"] > span,
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit > div[style*="borderTop"] > div div {
+  color: #687585 !important;
+}
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit > div[style*="borderTop"] > div {
+  border-bottom-color: #dfe5ec !important;
+}
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit > div[style*="borderTop"] > div strong {
+  color: #455263;
+}
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit > div[style*="borderTop"] button {
+  color: #526071 !important;
+  background: #eef2f6 !important;
+  border-color: #cbd5e0 !important;
+}
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit > div[style*="borderTop"] button:hover:not(:disabled) {
+  color: #923b24 !important;
+  background: #fbe9e1 !important;
+  border-color: #d99b84 !important;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-section :is(input, select, textarea) {
+  color: #34404e;
+  background: #fff;
+  border-color: #cbd5e0;
+}
+[data-theme="light"] .annotation-studio .sam2-toolkit-section :is(input, select, textarea)::placeholder {
+  color: #929dab;
+}
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit :is(button, input, select, textarea):focus-visible {
+  outline-color: #c95534;
+}
+[data-theme="light"] .annotation-studio .sam2-floating-toolkit * {
+  scrollbar-color: #b9c5d2 transparent;
+}
