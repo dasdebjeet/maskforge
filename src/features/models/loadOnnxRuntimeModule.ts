@@ -11,7 +11,7 @@ export async function loadOnnxRuntimeModule<T>(baseUrl: string): Promise<T> {
   const moduleUrl = new URL("ort.webgpu.min.mjs", runtimeBaseUrl).toString();
   const response = await fetch(moduleUrl, { cache: "force-cache" });
   if (!response.ok) {
-    throw new Error(`ONNX Runtime Web could not be loaded (HTTP ${response.status}): ${moduleUrl}`);
+    throw new Error(\`ONNX Runtime Web could not be loaded (HTTP \${response.status}): \${moduleUrl}\`);
   }
 
   let source = await response.text();
@@ -19,9 +19,9 @@ export async function loadOnnxRuntimeModule<T>(baseUrl: string): Promise<T> {
 
   // Preserve native browser resolution for the runtime's companion ESM files.
   // This also prevents relative imports from being resolved against blob: URLs.
-  source = source.replace(/\\bimport\\.meta\\.url\\b/g, JSON.stringify(moduleUrl));
+  source = source.replace(/\bimport\.meta\.url\b/g, JSON.stringify(moduleUrl));
   source = source.replace(
-    /(\\bfrom\\s*|\\bimport\\s*\\(\\s*)(["'])\\.\\/([^"']+\\.mjs)\\2/g,
+    /(\bfrom\s*|\bimport\s*\(\s*)(["'])\.\/([^"']+\.mjs)\2/g,
     (_match, prefix: string, _quote: string, relativePath: string) =>
       prefix + JSON.stringify(new URL(relativePath, moduleUrl).toString()),
   );
