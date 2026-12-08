@@ -301,6 +301,18 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel
     redoRasterRef.current = []; redoRasterAnnotationsRef.current = []; redoRasterInstancesRef.current = [];
     redoOrderRef.current = [];
   };
+  useEffect(() => {
+    const releaseEditingHistory = () => {
+      undoRef.current = []; redoRef.current = [];
+      undoInstancesRef.current = []; redoInstancesRef.current = [];
+      undoRasterRef.current = []; redoRasterRef.current = [];
+      undoRasterAnnotationsRef.current = []; redoRasterAnnotationsRef.current = [];
+      undoRasterInstancesRef.current = []; redoRasterInstancesRef.current = [];
+      undoOrderRef.current = []; redoOrderRef.current = [];
+    };
+    window.addEventListener("maskforge:memory-cleanup", releaseEditingHistory);
+    return () => window.removeEventListener("maskforge:memory-cleanup", releaseEditingHistory);
+  }, []);
   const trimUndoHistory = () => {
     if (undoOrderRef.current.length <= 50) return;
     const oldest = undoOrderRef.current.shift();
