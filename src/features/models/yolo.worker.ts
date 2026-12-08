@@ -144,6 +144,10 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number, class
   const protoHeight = protoTensor.dims[2];
   const protoWidth = protoTensor.dims[3];
   const selected: Array<{ query: number; classIndex: number; score: number; values: Float32Array }> = [];
+  let aboveThreshold = 0;
+  let validBoxes = 0;
+  let emptyMasks = 0;
+  let maxScore = -Infinity;
   if (outputContract === "yolo11-raw" || outputContract === "yoloe-raw") {
     const count = rowsTensor.dims[2];
     const classCount = rowsTensor.dims[1] - 4 - 32;
@@ -162,7 +166,9 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number, class
       value[2] = cx + width / 2; value[3] = cy + height / 2;
       value[4] = score; value[5] = classIndex;
       for (let channel = 0; channel < 32; channel++) value[6 + channel] = read(4 + classCount + channel);
+      if (Number.isFinite(score)) maxScore = Math.max(maxScore, score);
       if (Number.isFinite(score) && score >= threshold && width > 0 && height > 0) {
+        aboveThreshold++;
         selected.push({ query, classIndex, score, values: value });
       }
     }
@@ -190,7 +196,9 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number, class
       const values = rows.slice(offset, offset + 38);
       const score = values[4], classIndex = Math.round(values[5]);
       if (classIndices && !classIndices.includes(classIndex)) continue;
+      if (Number.isFinite(score)) maxScore = Math.max(maxScore, score);
       if (Number.isFinite(score) && score >= threshold && Number.isFinite(classIndex) && classIndex >= 0) {
+        aboveThreshold++;
         selected.push({ query, classIndex, score, values });
       }
     }
@@ -207,6 +215,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number, class
     const x2 = Math.max(0, Math.min(bitmap.width, (x2m - padX) / scale));
     const y2 = Math.max(0, Math.min(bitmap.height, (y2m - padY) / scale));
     if (x2 <= x1 || y2 <= y1) continue;
+    validBoxes++;
     const protoLogits = new Float32Array(protoWidth * protoHeight);
     for (let py = 0; py < protoHeight; py++) for (let px = 0; px < protoWidth; px++) {
       let value = 0;
@@ -230,7 +239,7 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number, class
         }
       }
     }
-    if (!foreground) continue;
+    if (!foreground) { emptyMasks++; continue; }
     const imageArea = bitmap.width * bitmap.height;
     const boxArea = Math.max(1, (x2 - x1) * (y2 - y1));
     const maskCoverage = foreground / imageArea;
@@ -249,7 +258,18 @@ async function predict(id: number, bitmap: ImageBitmap, threshold: number, class
   }
   bitmap.close();
   const transfer = candidates.map(item => item.mask.buffer);
-  reply(id, "predictions", { candidates }, transfer);
+  const rawRows = outputContract === "yolo26-nms-free" ? rowsTensor.dims[1] : rowsTensor.dims[2];
+  reply(id, "predictions", {
+    candidates,
+    diagnostics: {
+      outputContract,
+      rawRows,
+      aboveThreshold,
+      validBoxes,
+      emptyMasks,
+      maxScore: Number.isFinite(maxScore) ? maxScore : null,
+    },
+  }, transfer);
 }
 let queue = Promise.resolve();
 scope.onmessage = event => {

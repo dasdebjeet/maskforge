@@ -55,7 +55,7 @@ export function BatchInferencePanel({ datasetId, projectId, images }: Props) {
     let active = true;
     void getProjectPredictionCandidates(projectId, images.map(image => image.id))
       .then(candidates => {
-        if (active) setSavedBatchCandidates(candidates.filter(candidate => typeof candidate.prediction.metadata?.batchRunId === "string").length);
+        if (active) setSavedBatchCandidates(candidates.filter(candidate => typeof candidate.prediction.metadata?.batchRunId === "string" && candidate.prediction.metadata?.datasetId === datasetId).length);
       })
       .catch(() => { if (active) setSavedBatchCandidates(0); });
     return () => { active = false; };
@@ -171,7 +171,14 @@ export function BatchInferencePanel({ datasetId, projectId, images }: Props) {
             <span><b>{progress.failedImages}</b> image errors</span>
           </div>
           {result && <div className="ai-studio-batch-result-note">
-            {result.cancelled ? "The run was cancelled. Completed predictions remain saved and pending review." : "Predictions are saved locally and are waiting for human review."}
+            {result.cancelled
+              ? `The run was cancelled. ${result.savedCandidates} completed prediction candidates remain saved locally.`
+              : result.savedCandidates > 0
+                ? `${result.savedCandidates} prediction candidates were saved locally and are waiting for human review.`
+                : "No prediction candidates were saved. Check the per-image diagnostics to see whether confidence filtering, box validation, or mask decoding removed the outputs:"}
+            {result.savedCandidates === 0 && result.diagnostics.length > 0 && <ul>{result.diagnostics.map(item => <li key={item.imageId}>
+              <strong>{item.imageName}</strong>: {item.outputContract}; {item.rawRows} raw outputs; {item.aboveThreshold} above threshold; {item.validBoxes} valid boxes; {item.emptyMasks} empty masks; max confidence {item.maxScore === null ? "unavailable" : `${(item.maxScore * 100).toFixed(1)}%`}.
+            </li>)}</ul>}
             {result.failedImages.length > 0 && <ul>{result.failedImages.slice(0, 4).map(item => <li key={item.imageId}>{item.imageName}: {item.message}</li>)}</ul>}
           </div>}
         </div>
