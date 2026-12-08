@@ -129,8 +129,8 @@ async function loadChunkedAsset(
   const remoteManifestUrl = model.delivery?.manifestUrl;
   if (!remoteManifestUrl) throw new Error("The " + modelId + " delivery manifest URL is missing.");
   const basePath = model.delivery?.basePath ?? `models/${modelId}`;
-  const appBase = import.meta.env.BASE_URL.replace(/dev\\/$/, "");
-  const localManifestUrl = new URL(`${basePath.replace(/^\\/+|\\/+$/g, "")}/manifest.json`, new URL(appBase, globalThis.location.origin)).toString();
+  const appBase = import.meta.env.BASE_URL;
+  const localManifestUrl = new URL(`${basePath}/manifest.json`, new URL(appBase, globalThis.location.origin)).toString();
   let manifestUrl = remoteManifestUrl;
   let manifestResponse: Response;
   if (globalThis.location.hostname === "localhost" || globalThis.location.hostname === "127.0.0.1") {
