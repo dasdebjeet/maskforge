@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import "./DatasetAIStudio.css";
 import { getProjectImageWorkflows } from "../../storage/database";
 import { BatchInferencePanel } from "./BatchInferencePanel";
+import { PredictionReviewQueue } from "./PredictionReviewQueue";
 import {
   ArrowRight, BrainCircuit, CheckCircle2, CircleAlert, Database,
   Image as ImageIcon, Layers3, LockKeyhole, Sparkles,
@@ -115,6 +116,7 @@ export function DatasetAIStudio({
           </section>
 
           {activeProject && activeDataset && <BatchInferencePanel datasetId={activeDataset.id} projectId={activeProject.id} images={datasetImages} />}
+          {activeProject && activeDataset && <PredictionReviewQueue datasetId={activeDataset.id} projectId={activeProject.id} images={datasetImages} onOpenImage={onOpenImage} />}
 
           <div className="ai-studio-workflow-grid">
             <section className="ai-studio-pool panel">
