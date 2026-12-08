@@ -17,12 +17,10 @@ export type Sam3ResolvedAssets = {
   expectedBytes: Record<string, number[]>;
 };
 
-async function fetchManifest(url: string, local: boolean): Promise<Sam3Manifest> {
+async function fetchManifest(url: string): Promise<Sam3Manifest> {
   let response: Response;
   try {
-    response = await fetch(url, local
-      ? { cache: "no-cache" }
-      : { mode: "cors", cache: "no-cache" });
+    response = await fetch(url, { mode: "cors", cache: "no-cache" });
   } catch (error) {
     throw new Error("request failed for " + url + ": " + (error instanceof Error ? error.message : String(error)));
   }
@@ -42,31 +40,14 @@ async function fetchManifest(url: string, local: boolean): Promise<Sam3Manifest>
 }
 
 /**
- * Resolve SAM 3 chunks. A local Vite SPA fallback can return index.html with
- * HTTP 200 for a missing /models/sam3/manifest.json; treat that as unavailable
- * and fall back to the published CORS-readable asset branch.
+ * Always resolve SAM 3 from the published, versioned asset manifest.
+ * Local development previously preferred any manifest found under public/models/sam3.
+ * A stale or partial local manifest could silently redirect the tokenizer to a
+ * different local file than the known-good asset used by GitHub Pages.
  */
 export async function resolveSam3AssetUrls(): Promise<Sam3ResolvedAssets> {
-  const isLocalHost = globalThis.location.hostname === "localhost" || globalThis.location.hostname === "127.0.0.1";
-  const localBase = new URL(import.meta.env.BASE_URL + "models/sam3/", globalThis.location.origin).toString().replace(/\/$/, "");
-  let assetBase = ASSET_BASE;
-  let manifest: Sam3Manifest;
-
-  if (isLocalHost) {
-    try {
-      manifest = await fetchManifest(localBase + "/manifest.json", true);
-      assetBase = localBase;
-    } catch (localError) {
-      try {
-        manifest = await fetchManifest(ASSET_BASE + "/manifest.json", false);
-      } catch (remoteError) {
-        throw new Error("Local SAM 3 manifest failed (" + (localError instanceof Error ? localError.message : String(localError))
-          + "); published manifest fallback also failed (" + (remoteError instanceof Error ? remoteError.message : String(remoteError)) + ").");
-      }
-    }
-  } else {
-    manifest = await fetchManifest(ASSET_BASE + "/manifest.json", false);
-  }
+  const assetBase = ASSET_BASE;
+  const manifest = await fetchManifest(assetBase + "/manifest.json");
 
   if (!Number.isSafeInteger(manifest.chunkBytes) || (manifest.chunkBytes ?? 0) <= 0) {
     throw new Error("SAM 3 manifest at " + assetBase + "/manifest.json has an invalid chunk size.");
