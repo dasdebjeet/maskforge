@@ -507,6 +507,25 @@ export async function getImageWorkflow(imageId: string, projectId: string): Prom
   });
 }
 
+/** Read all project-scoped image workflow statuses in one IndexedDB transaction. */
+export async function getProjectImageWorkflows(projectId: string): Promise<Record<string, import("../features/datasets/types").ImageWorkflowStatus>> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("projectImageWorkflow", "readonly").objectStore("projectImageWorkflow").getAll();
+    request.onsuccess = () => {
+      const records = request.result as Array<{
+        projectId: string;
+        imageId: string;
+        status: import("../features/datasets/types").ImageWorkflowStatus;
+      }>;
+      resolve(Object.fromEntries(records
+        .filter(record => record.projectId === projectId)
+        .map(record => [record.imageId, record.status])));
+    };
+    request.onerror = () => reject(request.error ?? new Error("Could not load project image workflow statuses."));
+  });
+}
+
 export async function updateImageWorkflow(imageId: string, workflowStatus: import("../features/datasets/types").ImageWorkflowStatus, projectId?: string): Promise<void> {
   const db = await openDatabase();
   await new Promise<void>((resolve, reject) => {
