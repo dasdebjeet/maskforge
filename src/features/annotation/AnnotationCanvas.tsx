@@ -186,7 +186,7 @@ function vectorizeLegacyLabels(labels: Uint8Array, instances: Uint32Array, width
   return output;
 }
 
-export function AnnotationCanvas({ image, images, onNavigate, onClose, backLabel = "Back to dataset" }: Props) {
+export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesImported, backLabel = "Back to dataset" }: Props) {
   const imageIndex = images.findIndex((item) => item.id === image.id);
   const hasPreviousImage = imageIndex > 0;
   const hasNextImage = imageIndex >= 0 && imageIndex < images.length - 1;
