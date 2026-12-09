@@ -7,10 +7,11 @@ import { AnnotationCanvas } from "../annotation/AnnotationCanvas";
 import { validateVectorAnnotation } from "./vectorGeometry";
 import {
   deleteImageData, getAnnotation, getDatasets, getImageWorkflow, getImages, getProjects,
-  saveDataset, saveProject, updateImageWorkflow,
+  saveAnnotations, saveDataset, saveProject, saveProjectClasses, updateDatasetImageSplit, updateImageWorkflow,
 } from "../../storage/database";
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "../datasets/imageIngestion";
-import type { DatasetRecord, ImportedImage, RejectedFile, StoredAnnotationRecord } from "../datasets/types";
+import { importDatasetArchive } from "../annotation/datasetArchiveFormats";
+import type { AnnotationRecord, DatasetRecord, ImportedImage, RejectedFile, StoredAnnotationRecord } from "../datasets/types";
 import { MemoryManager } from "./MemoryManager";
 import { ModelSetupModal } from "./ModelSetupModal";
 
@@ -114,6 +115,7 @@ export function StandaloneAnnotate() {
   const [notice, setNotice] = useState("");
   const [rejectedFiles, setRejectedFiles] = useState<RejectedFile[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  const datasetArchiveRef = useRef<HTMLInputElement>(null);
   const sortMenuRef = useRef<HTMLDivElement>(null);
   const dragDepth = useRef(0);
 
@@ -284,6 +286,55 @@ export function StandaloneAnnotate() {
     }
   }
 
+  async function handleYoloDatasetArchive(fileList: FileList | null) {
+    const file = fileList?.[0];
+    if (!file || !dataset || isImporting) return;
+    setIsImporting(true);
+    setNotice("Reading YOLO segmentation archive…");
+    setRejectedFiles([]);
+    try {
+      const entries = await importDatasetArchive(file, "yolo-segmentation");
+      if (!entries.length || entries.some(entry => !(entry.original instanceof Blob))) {
+        throw new Error("This ZIP must contain images/, labels/, and data.yaml for a complete YOLO segmentation import.");
+      }
+      const names = entries.map(entry => entry.imageName.toLowerCase());
+      if (new Set(names).size !== names.length) throw new Error("The archive contains duplicate image filenames.");
+      const existing = new Set(images.map(item => item.name.split("/").pop()?.toLowerCase() ?? item.name.toLowerCase()));
+      if (names.some(name => existing.has(name))) throw new Error("Some filenames already exist in your library. Use a fresh image library or remove the duplicates before importing.");
+      const answer = window.confirm("Import " + entries.length + " images with their YOLO segmentation polygons and classes into your image library?");
+      if (!answer) return;
+      const files = entries.map(entry => new File([entry.original!], entry.imageName, { type: entry.original!.type || "image/jpeg" }));
+      const result = await importImageFiles(QUICK_PROJECT_ID, QUICK_DATASET_ID, files);
+      if (result.rejected.length || result.imported.length !== entries.length) {
+        throw new Error("Some archive images could not be added: " + result.rejected.slice(0, 4).map(item => item.name + " — " + item.reason).join("; "));
+      }
+      const importedByName = new Map(result.imported.map(item => [item.name.toLowerCase(), item]));
+      const classMap = new Map(entries.flatMap(entry => entry.bundle.classes).map(cls => [cls.id, cls]));
+      const sharedClasses = [...classMap.values()].sort((a, b) => a.value - b.value);
+      const records = entries.map(entry => {
+        const target = importedByName.get(entry.imageName.toLowerCase());
+        if (!target) throw new Error("Could not match imported image " + entry.imageName + " to its annotations.");
+        return { id: target.id, projectId: QUICK_PROJECT_ID, imageId: target.id, width: target.width, height: target.height, classes: sharedClasses, instances: entry.bundle.instances, vectorObjects: entry.bundle.annotations, updatedAt: Date.now() } satisfies AnnotationRecord;
+      });
+      await saveAnnotations(records, QUICK_PROJECT_ID);
+      await saveProjectClasses(QUICK_PROJECT_ID, sharedClasses);
+      await Promise.all(entries.filter(entry => entry.split).map(entry => {
+        const target = importedByName.get(entry.imageName.toLowerCase());
+        return target ? updateDatasetImageSplit(QUICK_DATASET_ID, target.id, entry.split!) : Promise.resolve();
+      }));
+      const nextDataset = { ...dataset, imageCount: dataset.imageCount + result.imported.length, updatedAt: Date.now() };
+      await saveDataset(nextDataset);
+      setDataset(nextDataset);
+      await refreshImages();
+      setNotice("Imported " + result.imported.length + " images, " + records.reduce((sum, record) => sum + (record.vectorObjects?.length ?? 0), 0) + " polygons, and " + sharedClasses.length + " classes. Train/validation/test splits were preserved.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "YOLO segmentation dataset import failed.");
+    } finally {
+      setIsImporting(false);
+      if (datasetArchiveRef.current) datasetArchiveRef.current.value = "";
+    }
+  }
+
   async function removeSelected() {
     if (!selected.length || isDeleting) return;
     setIsDeleting(true);
@@ -344,7 +395,7 @@ export function StandaloneAnnotate() {
         <a className="standalone-brand-link" href={window.location.pathname.replace(/annotate\/?$/, "") || "/"} aria-label="maskforge home">
           <div className="brand-lockup"><div className="brand-mark" aria-hidden="true"><span/><span/><span/><span/></div><span className="brand-name">mask<span>forge</span></span></div>
         </a>
-        <div className="standalone-library-header-actions"><span className="standalone-local-note">YOUR IMAGES STAY IN THIS BROWSER</span><button className="create-button" type="button" onClick={() => fileRef.current?.click()} disabled={!isReady || isImporting}><Upload size={14}/>{isImporting ? "Adding…" : "Add images"}</button></div>
+        <div className="standalone-library-header-actions"><span className="standalone-local-note">YOUR IMAGES STAY IN THIS BROWSER</span><button className="create-button" type="button" onClick={() => datasetArchiveRef.current?.click()} disabled={!isReady || isImporting}><FileImage size={14}/>{isImporting ? "Importing…" : "Import YOLO dataset"}</button><button className="create-button" type="button" onClick={() => fileRef.current?.click()} disabled={!isReady || isImporting}><Upload size={14}/>{isImporting ? "Adding…" : "Add images"}</button></div>
       </header>
 
       <section className="standalone-library-hero">
@@ -423,6 +474,7 @@ export function StandaloneAnnotate() {
 
       <footer className="standalone-annotate-footer"><span>MASKFORGE · STANDALONE IMAGE ANNOTATION</span><span>LOCAL-FIRST BY DESIGN</span></footer>
       <input ref={fileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={event => void handleFiles(event.target.files)}/>
+      <input ref={datasetArchiveRef} className="visually-hidden" type="file" accept=".zip,application/zip" onChange={event => void handleYoloDatasetArchive(event.target.files)}/>
     </div>
 
     {isDragging && <div className="standalone-drag-overlay" aria-hidden="true"><div><CloudUpload size={34}/><strong>Drop images to add them</strong><span>They’ll appear in your image library</span></div></div>}
