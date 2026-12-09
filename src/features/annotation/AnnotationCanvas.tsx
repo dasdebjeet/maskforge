@@ -81,12 +81,6 @@ function fitClipboardVectorToImage(annotation: VectorAnnotation, sourceWidth: nu
 }
 
 
-function hueToHex(hue: number) {
-  const s = 0.72, l = 0.66, c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((hue / 60) % 2 - 1));
-  const rgb = hue < 60 ? [c,x,0] : hue < 120 ? [x,c,0] : hue < 180 ? [0,c,x] : hue < 240 ? [0,x,c] : hue < 300 ? [x,0,c] : [c,0,x];
-  const m = l - c / 2;
-  return "#" + rgb.map(v => Math.round((v + m) * 255).toString(16).padStart(2,"0")).join("");
-}
 function geometryHandles(geometry: VectorGeometry): { key: string; point: VectorPoint }[] {
   if (geometry.type === "rectangle") {
     const x0=geometry.x, y0=geometry.y, x1=geometry.x+geometry.width, y1=geometry.y+geometry.height;
@@ -823,7 +817,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
   }
   function clearAll(){if(!annotationsRef.current.length&&!rasterMasksRef.current.length)return;pushRasterHistory();updateAnnotations([],false);commitRasterMasks([],false);setSelectedRasterMaskId(null);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
   function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:getUniqueClassColor(classes)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
-  function updateClassColor(classId:string,color:string){setClasses(current=>current.map(item=>item.id===classId?{...item,color}:item));setSaveMessage("UNSAVED CHANGES");}
+  function updateClassColor(classId:string,color:string){if(classes.some(item=>item.id!==classId&&item.color.toLowerCase()===color.toLowerCase())){setError("Each class must have a unique color. Choose a color not used by another class.");return;}setClasses(current=>current.map(item=>item.id===classId?{...item,color}:item));setError("");setSaveMessage("UNSAVED CHANGES");}
   function startClassEdit(item:AnnotationClass){setEditingClassId(item.id);setEditingClassName(item.name);}
   function cancelClassEdit(){setEditingClassId(null);setEditingClassName("");}
   function commitClassEdit(){
