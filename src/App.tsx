@@ -332,7 +332,7 @@ function DashboardApp() {
     setNotice("");
     setRejectedFiles([]);
     try {
-      const entries = await importDatasetArchive(file, "yolo-segmentation");
+      const entries = await importDatasetArchive(file, "yolo-segmentation", (completed, total) => setDatasetImportDialog({ mode: "loading", title: "Reading your dataset", description: "Inspecting image dimensions in small batches…", detail: completed.toLocaleString()+" of "+total.toLocaleString()+" images checked", progress: total ? Math.round(completed / total * 100) : null }));
       if (!entries.length || entries.some(entry => !(entry.original instanceof Blob))) throw new Error("This ZIP must contain images/, labels/, and data.yaml for a complete YOLO segmentation import.");
       const names = entries.map(entry => entry.imageName.toLowerCase());
       if (new Set(names).size !== names.length) throw new Error("The archive contains duplicate image filenames.");
