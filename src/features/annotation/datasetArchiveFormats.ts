@@ -314,7 +314,7 @@ function parseCsvDataset(input:string):ImportedDatasetItem[] {
   }
   return [...grouped].map(([name,g])=>bundleFor(name,g.width,g.height,g.annotations,g.classes,g.instances));
 }
-async function parseYolo(files:Map<string,Uint8Array>,expectedFormat:"yolo-detection"|"yolo-segmentation"):Promise<ImportedDatasetItem[]> {
+async function parseYolo(files:Map<string,Uint8Array>,expectedFormat:"yolo-detection"|"yolo-segmentation",onProgress?:(completed:number,total:number)=>void):Promise<ImportedDatasetItem[]> {
   const yaml=fileBySuffix(files,"data.yaml")||fileBySuffix(files,"data.yml");if(!yaml)throw new Error("YOLO archive is missing data.yaml.");
   const y=decoder.decode(yaml[1]),task=y.match(/maskforge_task:\s*(detect|segment)/)?.[1];if(task&&task!==(expectedFormat==="yolo-segmentation"?"segment":"detect"))throw new Error("The selected YOLO import type does not match the archive task.");
   const names=new Map<number,string>(),yamlLines=y.split(/\r?\n/);let readingNames=false,listIndex=0;
@@ -327,7 +327,10 @@ async function parseYolo(files:Map<string,Uint8Array>,expectedFormat:"yolo-detec
   }
   const labelFiles=[...files].filter(([name])=>/(^|\/)labels\//i.test(name)&&name.toLowerCase().endsWith(".txt"));
   const imageFiles=[...files].filter(([name])=>/(^|\/)images\//i.test(name)&&/\.(jpg|jpeg|png|webp|bmp|avif|tif|tiff)$/i.test(name));
-  return Promise.all(imageFiles.map(async ([imagePath,imageBytes])=>{
+  const parsed:ImportedDatasetItem[]=[];
+  const batchSize=24;
+  for(let offset=0;offset<imageFiles.length;offset+=batchSize){
+    const batch=await Promise.all(imageFiles.slice(offset,offset+batchSize).map(async ([imagePath,imageBytes])=>{
     const name=baseName(imagePath),expectedLabelPath=safe(imagePath.replace(/(^|\/)images\//i,"$1labels/").replace(/\.[^.]+$/,".txt")),label=files.has(expectedLabelPath)?[expectedLabelPath,files.get(expectedLabelPath)!] as [string,Uint8Array]:labelFiles.find(([path])=>stem(baseName(path)).toLowerCase()===stem(name).toLowerCase());
     let imageDims={width:0,height:0};try{const bitmap=await createImageBitmap(new Blob([blobPart(imageBytes)]));imageDims={width:bitmap.width,height:bitmap.height};bitmap.close();}catch{throw new Error("Could not read image dimensions for "+name+".");}const annotations:VectorAnnotation[]=[],classes:AnnotationClass[]=[...names].map(([index,name])=>({id:"yolo-class-"+index,value:index+1,name,color:"#ff7048"}));
     const getClass=(index:number)=>{let c=classes.find(v=>v.value===index+1);if(!c){c={id:"yolo-class-"+index,value:index+1,name:names.get(index)||("class"+index),color:"#ff7048"};classes.push(c);}return c;};
@@ -337,7 +340,12 @@ async function parseYolo(files:Map<string,Uint8Array>,expectedFormat:"yolo-detec
       annotations.push({id:crypto.randomUUID(),classId:c.id,classValue:c.value,geometry,createdAt:Date.now(),updatedAt:Date.now()});
     }
     return bundleFor(name,imageDims.width,imageDims.height,annotations,classes);
-  }));
+    }));
+    parsed.push(...batch);
+    onProgress?.(Math.min(offset+batch.length,imageFiles.length),imageFiles.length);
+    if(offset+batchSize<imageFiles.length)await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+  }
+  return parsed;
 }
 function parseXml(source:string):Document {const doc=new DOMParser().parseFromString(source,"application/xml");if(doc.querySelector("parsererror"))throw new Error("The XML annotation file is malformed.");return doc;}
 function parseVoc(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
@@ -460,11 +468,11 @@ function parseSupervisely(files:Map<string,Uint8Array>):ImportedDatasetItem[] {
       if(geometry){const groupTag=(o.tags||[]).find((tag:any)=>tag.name==="@label-group-id");annotations.push({id:mf?.id||crypto.randomUUID(),classId:mf?.classId||cls.id,classValue:Number(mf?.classValue??cls.value),instanceId:mf?.instanceId||groupTag?.value||undefined,geometry,createdAt:Date.now(),updatedAt:Date.now()});}
     });return bundleFor(name,Number(raw.size?.width||0),Number(raw.size?.height||0),annotations,classes);});
 }
-export async function importDatasetArchive(file:File,format:DatasetFormat):Promise<ImportedDatasetItem[]> {
+export async function importDatasetArchive(file:File,format:DatasetFormat,onProgress?:(completed:number,total:number)=>void):Promise<ImportedDatasetItem[]> {
   const files=await unzip(file);let result:ImportedDatasetItem[]=[];
   if(format==="maskforge"){const f=fileBySuffix(files,"dataset.json");if(!f)throw new Error("maskforge archive is missing dataset.json.");result=readmaskforgeBundle(JSON.parse(decoder.decode(f[1])) as Record<string,unknown>);}
   else if(format==="csv"){const f=fileBySuffix(files,"annotations.csv");if(!f)throw new Error("CSV dataset archive is missing annotations.csv.");result=parseCsvDataset(decoder.decode(f[1]));}
-  else if(format==="yolo-detection"||format==="yolo-segmentation")result=await parseYolo(files,format);
+  else if(format==="yolo-detection"||format==="yolo-segmentation")result=await parseYolo(files,format,onProgress);
   else if(format==="coco")result=parseCoco(files);
   else if(format==="pascal-voc")result=parseVoc(files);
   else if(format==="labelme")result=parseLabelMe(files);
