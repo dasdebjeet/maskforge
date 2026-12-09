@@ -11,6 +11,7 @@ import {
 } from "../../storage/database";
 import { importImageFiles, MAX_IMAGE_SIZE_BYTES } from "../datasets/imageIngestion";
 import { importDatasetArchive } from "../annotation/datasetArchiveFormats";
+import { ensureUniqueClassColors } from "../annotation/classColors";
 import type { AnnotationRecord, DatasetRecord, ImportedImage, RejectedFile, StoredAnnotationRecord } from "../datasets/types";
 import { MemoryManager } from "./MemoryManager";
 import { ModelSetupModal } from "./ModelSetupModal";
@@ -312,7 +313,7 @@ export function StandaloneAnnotate() {
       }
       const importedByName = new Map(result.imported.map(item => [item.name.toLowerCase(), item]));
       const classMap = new Map(entries.flatMap(entry => entry.bundle.classes).map(cls => [cls.id, cls]));
-      const sharedClasses = [...classMap.values()].sort((a, b) => a.value - b.value);
+      const sharedClasses = ensureUniqueClassColors([...classMap.values()].sort((a, b) => a.value - b.value));
       const records = entries.map(entry => {
         const target = importedByName.get(entry.imageName.toLowerCase());
         if (!target) throw new Error("Could not match imported image " + entry.imageName + " to its annotations.");
