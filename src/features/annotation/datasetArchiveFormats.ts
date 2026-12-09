@@ -1,5 +1,6 @@
 import type { AnnotationClass, AnnotationInstance } from "../datasets/types";
 import { importAnnotationFile } from "./annotationFormats";
+import { ensureUniqueClassColors } from "./classColors";
 import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 
 export type DatasetFormat = "maskforge" | "csv" | "yolo-detection" | "yolo-segmentation" | "coco" | "pascal-voc" | "labelme" | "cvat" | "supervisely";
@@ -472,6 +473,8 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   if(!result.length)throw new Error("No supported annotations were found in this dataset archive.");
   const sidecar=fileBySuffix(files,"maskforge-vector-metadata.json");
   if(sidecar){const exact=readmaskforgeBundle(JSON.parse(decoder.decode(sidecar[1])) as Record<string,unknown>);if(exact.length)result=exact;}
+  const classRegistry = ensureUniqueClassColors([...new Map(result.flatMap(entry => entry.bundle.classes).map(cls => [cls.id, cls])).values()].sort((a, b) => a.value - b.value));
+  result = result.map(entry => ({ ...entry, bundle: { ...entry.bundle, classes: classRegistry } }));
   const archiveImages=[...files].filter(([name])=>/\.(jpg|jpeg|png|webp|bmp|avif|tif|tiff)$/i.test(name));
   const verified:ImportedDatasetItem[]=[];
   for(const entry of result){const match=archiveImages.find(([name])=>baseName(name).toLowerCase()===entry.imageName.toLowerCase());if(match){const digest=await sha256Bytes(match[1]);if(entry.sourceHash&&entry.sourceHash!==digest)throw new Error("The maskforge metadata checksum does not match the archived image "+entry.imageName+".");const splitMatch=match[0].match(/(?:^|\/)images\/(train|val|valid|validation|test)\//i);const split=splitMatch?(splitMatch[1].toLowerCase()==="train"?"train":splitMatch[1].toLowerCase()==="test"?"test":"validation"):undefined;const ext=match[0].split(".").pop()?.toLowerCase();const mime=ext==="png"?"image/png":ext==="webp"?"image/webp":ext==="bmp"?"image/bmp":ext==="avif"?"image/avif":"image/jpeg";verified.push({...entry,sourceHash:digest,original:new Blob([blobPart(match[1])],{type:mime}),split});}else verified.push(entry);}
