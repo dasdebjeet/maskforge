@@ -9,6 +9,7 @@ import type { PredictionCandidate } from "../models/modelTypes";
 import { exportAnnotationsCsv, exportAnnotationsJson, exportAnnotationsYolo, exportAnnotationsYoloSegmentation, exportAnnotationsCoco, exportAnnotationsPascalVoc, exportAnnotationsLabelMe, exportAnnotationsCvat, exportAnnotationsSupervisely } from "./annotationFormats";
 import { createDatasetArchive, downloadArchive, hashBlob, importDatasetArchive, importSingleImageDatasetFormat, type DatasetFormat } from "./datasetArchiveFormats";
 import { Sam2AnnotationReview } from "../models/Sam2AnnotationReview";
+import { mergeUniqueProjectClasses, nextUniqueClassColor } from "./classColors";
 
 type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
 type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "resize" | "marquee" | "raster-move" | "raster-brush"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; handle?: string; original?: VectorAnnotation; originals?: VectorAnnotation[]; originalRaster?: RasterMaskAnnotation; originalVectors?: VectorAnnotation[]; moved?: boolean };
@@ -80,12 +81,6 @@ function fitClipboardVectorToImage(annotation: VectorAnnotation, sourceWidth: nu
 }
 
 
-function hueToHex(hue: number) {
-  const s = 0.72, l = 0.66, c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((hue / 60) % 2 - 1));
-  const rgb = hue < 60 ? [c,x,0] : hue < 120 ? [x,c,0] : hue < 180 ? [0,c,x] : hue < 240 ? [0,x,c] : hue < 300 ? [x,0,c] : [c,0,x];
-  const m = l - c / 2;
-  return "#" + rgb.map(v => Math.round((v + m) * 255).toString(16).padStart(2,"0")).join("");
-}
 function geometryHandles(geometry: VectorGeometry): { key: string; point: VectorPoint }[] {
   if (geometry.type === "rectangle") {
     const x0=geometry.x, y0=geometry.y, x1=geometry.x+geometry.width, y1=geometry.y+geometry.height;
@@ -821,8 +816,8 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
     setSelectedIds([]);
   }
   function clearAll(){if(!annotationsRef.current.length&&!rasterMasksRef.current.length)return;pushRasterHistory();updateAnnotations([],false);commitRasterMasks([],false);setSelectedRasterMaskId(null);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
-  function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
-  function updateClassColor(classId:string,color:string){setClasses(current=>current.map(item=>item.id===classId?{...item,color}:item));setSaveMessage("UNSAVED CHANGES");}
+  function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:nextUniqueClassColor(classes)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
+  function updateClassColor(classId:string,color:string){if(classes.some(item=>item.id!==classId&&item.color.toLowerCase()===color.toLowerCase())){setError("Each class must have a different color.");return;}setClasses(current=>current.map(item=>item.id===classId?{...item,color}:item));setError("");setSaveMessage("UNSAVED CHANGES");}
   function startClassEdit(item:AnnotationClass){setEditingClassId(item.id);setEditingClassName(item.name);}
   function cancelClassEdit(){setEditingClassId(null);setEditingClassName("");}
   function commitClassEdit(){
@@ -1086,7 +1081,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
   function exportLabelMe(){const bitmap=bitmapRef.current;if(bitmap)exportAnnotationsLabelMe({annotations:annotationsRef.current,classes,instances},{name:image.name,width:bitmap.width,height:bitmap.height});}
   function exportCvat(){const bitmap=bitmapRef.current;if(bitmap)exportAnnotationsCvat({annotations:annotationsRef.current,classes,instances},{name:image.name,width:bitmap.width,height:bitmap.height});}
   function exportSupervisely(){const bitmap=bitmapRef.current;if(bitmap)exportAnnotationsSupervisely({annotations:annotationsRef.current,classes,instances},{name:image.name,width:bitmap.width,height:bitmap.height});}
-  async function handleAnnotationImport(event:ChangeEvent<HTMLInputElement>){const files=Array.from(event.target.files??[]);if(!files.length)return;try{const bitmap=bitmapRef.current;if(!bitmap)throw new Error("The source image is not ready.");const original=await getOriginalImage(image.id);if(!original)throw new Error("The original image could not be found.");const bundle=await importSingleImageDatasetFormat(files,singleImportFormat,{annotations:annotationsRef.current,classes,instances},{name:image.name,width:bitmap.width,height:bitmap.height,original});const classMap=new Map(classes.map(item=>[item.id,item]));bundle.classes.forEach(item=>{if(!classMap.has(item.id))classMap.set(item.id,item);});const sharedClasses=[...classMap.values()];setClasses(sharedClasses);setInstances(bundle.instances);setActiveClassId(bundle.classes[0]?.id??sharedClasses[0]?.id??DEFAULT_CLASS.id);updateAnnotations(bundle.annotations);setSelectedId(null);setSaveMessage("IMPORTED · UNSAVED");setError("");}catch(error){setError(error instanceof Error?error.message:"Could not import annotations.");}finally{event.target.value="";}}
+  async function handleAnnotationImport(event:ChangeEvent<HTMLInputElement>){const files=Array.from(event.target.files??[]);if(!files.length)return;try{const bitmap=bitmapRef.current;if(!bitmap)throw new Error("The source image is not ready.");const original=await getOriginalImage(image.id);if(!original)throw new Error("The original image could not be found.");const bundle=await importSingleImageDatasetFormat(files,singleImportFormat,{annotations:annotationsRef.current,classes,instances},{name:image.name,width:bitmap.width,height:bitmap.height,original});const sharedClasses=mergeUniqueProjectClasses(classes,bundle.classes);setClasses(sharedClasses);setInstances(bundle.instances);setActiveClassId(bundle.classes[0]?.id??sharedClasses[0]?.id??DEFAULT_CLASS.id);updateAnnotations(bundle.annotations);setSelectedId(null);setSaveMessage("IMPORTED · UNSAVED");setError("");}catch(error){setError(error instanceof Error?error.message:"Could not import annotations.");}finally{event.target.value="";}}
   async function exportDataset(format:DatasetFormat){
     if(archiveBusy)return;setArchiveBusy(true);setError("");
     try{
@@ -1138,8 +1133,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
       const createdByName=new Map(created.map(item=>[item.name.split("/").pop()?.toLowerCase()??item.name.toLowerCase(),item]));
       const allMatches=[...matches,...unmatched.flatMap(entry=>{const target=createdByName.get(entry.imageName.toLowerCase());return target?[{entry,target}]:[];})];
       if(allMatches.length!==imported.length)throw new Error("Not all archive images could be matched after import. Imported image files were retained; annotations were not applied.");
-      const classMap=new Map(classes.map(item=>[item.id,item]));allMatches.forEach(({entry})=>entry.bundle.classes.forEach(item=>{if(!classMap.has(item.id))classMap.set(item.id,item);}));
-      const sharedClasses=[...classMap.values()];
+      const sharedClasses=mergeUniqueProjectClasses(classes,allMatches.flatMap(({entry})=>entry.bundle.classes));
       const records=allMatches.map(({entry,target})=>({id:target.id,imageId:target.id,projectId:image.projectId,width:target.width,height:target.height,classes:sharedClasses,instances:entry.bundle.instances,vectorObjects:entry.bundle.annotations,updatedAt:Date.now()} satisfies AnnotationRecord));
       await saveAnnotations(records,image.projectId);await saveProjectClasses(image.projectId,sharedClasses);await Promise.all(allMatches.filter(({entry})=>entry.split).map(({entry,target})=>updateDatasetImageSplit(image.datasetId,target.id,entry.split!)));
       await onImagesImported?.();
