@@ -9,6 +9,7 @@ import type { PredictionCandidate } from "../models/modelTypes";
 import { exportAnnotationsCsv, exportAnnotationsJson, exportAnnotationsYolo, exportAnnotationsYoloSegmentation, exportAnnotationsCoco, exportAnnotationsPascalVoc, exportAnnotationsLabelMe, exportAnnotationsCvat, exportAnnotationsSupervisely } from "./annotationFormats";
 import { createDatasetArchive, downloadArchive, hashBlob, importDatasetArchive, importSingleImageDatasetFormat, type DatasetFormat } from "./datasetArchiveFormats";
 import { Sam2AnnotationReview } from "../models/Sam2AnnotationReview";
+import { ensureUniqueClassColors, getUniqueClassColor } from "./classColors";
 
 type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
 type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "resize" | "marquee" | "raster-move" | "raster-brush"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; handle?: string; original?: VectorAnnotation; originals?: VectorAnnotation[]; originalRaster?: RasterMaskAnnotation; originalVectors?: VectorAnnotation[]; moved?: boolean };
@@ -356,7 +357,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
       const legacyClasses = [...siblingRecords, record].flatMap(item => item?.classes ?? []);
       const mergedClasses = new Map<string, AnnotationClass>();
       legacyClasses.forEach(item => { if (!mergedClasses.has(item.id)) mergedClasses.set(item.id, item); });
-      const nextClasses = projectRecord?.classes?.length ? projectRecord.classes : [...mergedClasses.values()];
+      const nextClasses = ensureUniqueClassColors(projectRecord?.classes?.length ? projectRecord.classes : [...mergedClasses.values()]);
       if (!nextClasses.length) nextClasses.push(DEFAULT_CLASS);
       const nextInstances = record?.instances ?? [];
       let vectors = record?.vectorObjects ? record.vectorObjects.filter(validateVectorAnnotation) : [];
@@ -821,7 +822,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
     setSelectedIds([]);
   }
   function clearAll(){if(!annotationsRef.current.length&&!rasterMasksRef.current.length)return;pushRasterHistory();updateAnnotations([],false);commitRasterMasks([],false);setSelectedRasterMaskId(null);setSelectedId(null);setSelectedIds([]);setSaveMessage("UNSAVED CHANGES");}
-  function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:hueToHex(classes.length*137.508%360)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
+  function addClass(){const name=className.trim();if(!name||classes.length>=255||classes.some(c=>c.name.toLowerCase()===name.toLowerCase()))return;const cls={id:crypto.randomUUID(),value:Math.max(...classes.map(c=>c.value),0)+1,name,color:getUniqueClassColor(classes)};setClasses(v=>[...v,cls]);setActiveClassId(cls.id);setClassName("");setSaveMessage("UNSAVED CHANGES");}
   function updateClassColor(classId:string,color:string){setClasses(current=>current.map(item=>item.id===classId?{...item,color}:item));setSaveMessage("UNSAVED CHANGES");}
   function startClassEdit(item:AnnotationClass){setEditingClassId(item.id);setEditingClassName(item.name);}
   function cancelClassEdit(){setEditingClassId(null);setEditingClassName("");}
