@@ -10,6 +10,7 @@ import { exportAnnotationsCsv, exportAnnotationsJson, exportAnnotationsYolo, exp
 import { createDatasetArchive, downloadArchive, hashBlob, importDatasetArchive, importSingleImageDatasetFormat, type DatasetFormat } from "./datasetArchiveFormats";
 import { Sam2AnnotationReview } from "../models/Sam2AnnotationReview";
 import { ensureUniqueClassColors, getUniqueClassColor } from "./classColors";
+import { DatasetImportDialog } from "./DatasetImportDialog";
 
 type Tool = "select" | "pan" | "polyline" | "polygon" | "rectangle" | "circle" | "ellipse" | "point";
 type Drag = { pointerId: number; kind: "pan" | "move" | "vertex" | "resize" | "marquee" | "raster-move" | "raster-brush"; start: VectorPoint; last: VectorPoint; annotationId?: string; vertexIndex?: number; handle?: string; original?: VectorAnnotation; originals?: VectorAnnotation[]; originalRaster?: RasterMaskAnnotation; originalVectors?: VectorAnnotation[]; moved?: boolean };
@@ -251,6 +252,18 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
   const [datasetImportFormat, setDatasetImportFormat] = useState<DatasetFormat>("maskforge");
   const [singleImportFormat, setSingleImportFormat] = useState<DatasetFormat>("maskforge");
   const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveStatus, setArchiveStatus] = useState("Reading dataset archive…");
+  const [archiveProgress, setArchiveProgress] = useState<number | null>(null);
+  const [datasetImportConfirm, setDatasetImportConfirm] = useState<{ title: string; description: string; detail: string } | null>(null);
+  const datasetImportConfirmResolver = useRef<((accepted: boolean) => void) | null>(null);
+  function requestDatasetImportConfirmation(details: { title: string; description: string; detail: string }) {
+    return new Promise<boolean>(resolve => { datasetImportConfirmResolver.current = resolve; setDatasetImportConfirm(details); });
+  }
+  function resolveDatasetImportConfirmation(accepted: boolean) {
+    setDatasetImportConfirm(null);
+    datasetImportConfirmResolver.current?.(accepted);
+    datasetImportConfirmResolver.current = null;
+  }
   const [showAiAssist, setShowAiAssist] = useState(false);
   const [aiAssistPreparing, setAiAssistPreparing] = useState(false);
   type PromptHistoryHandlers = { canUndo: boolean; canRedo: boolean; undo: () => void; redo: () => void };
@@ -1106,9 +1119,10 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
     finally{setArchiveBusy(false);}
   }
   async function handleDatasetImport(event:ChangeEvent<HTMLInputElement>){
-    const file=event.target.files?.[0];if(!file)return;setArchiveBusy(true);setError("");
+    const file=event.target.files?.[0];if(!file)return;setArchiveBusy(true);setArchiveStatus("Reading and unpacking dataset archive…");setArchiveProgress(null);setError("");
     try{
       const imported=await importDatasetArchive(file,datasetImportFormat);
+      setArchiveStatus("Checking images, labels, and class metadata…");
       const byName=new Map(images.map(item=>[item.name.split("/").pop()?.toLowerCase()??item.name.toLowerCase(),item]));
       if(byName.size!==images.length)throw new Error("The selected dataset contains duplicate image filenames; resolve duplicates before importing.");
       const importedNames=imported.map(entry=>entry.imageName.toLowerCase());if(new Set(importedNames).size!==importedNames.length)throw new Error("The archive contains duplicate image filenames and cannot be imported safely.");
@@ -1118,15 +1132,19 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
       if(unmatched.length&&!canCreate)throw new Error("Some archive images are not in the current library, and this archive does not contain importable image files for them.");
       const dimensionMismatch=matches.find(({entry,target})=>entry.width>0&&entry.height>0&&(entry.width!==target.width||entry.height!==target.height));
       if(dimensionMismatch)throw new Error("Image dimensions do not match for "+dimensionMismatch.target.name+". No annotations were changed.");
+      setArchiveStatus("Verifying image contents…");
       const hashMismatch=await Promise.all(matches.map(async ({entry,target})=>{if(!entry.sourceHash)return false;const original=await getOriginalImage(target.id);if(!original)throw new Error("Original image is missing from local storage: "+target.name);return (await hashBlob(original))!==entry.sourceHash;}));
       const mismatchIndex=hashMismatch.findIndex(Boolean);if(mismatchIndex>=0)throw new Error("The image content does not match the archive for "+matches[mismatchIndex].target.name+". No annotations were changed.");
       const total=matches.length+unmatched.length;
-      const prompt=matches.length?"Import "+total+" YOLO images ("+unmatched.length+" new) and replace annotations for "+matches.length+" matching images?":"Import "+unmatched.length+" images and their YOLO segmentation annotations into this library?";
-      if(!window.confirm(prompt))return;
+      const description=matches.length?"This archive contains "+total+" images. "+unmatched.length+" are new, and annotations for "+matches.length+" matching images will be replaced.":"This archive contains "+unmatched.length+" images and their YOLO segmentation annotations.";
+      setArchiveBusy(false);
+      const accepted=await requestDatasetImportConfirmation({title:"Import dataset?",description,detail:total.toLocaleString()+" images · "+imported.reduce((sum,entry)=>sum+entry.bundle.annotations.length,0).toLocaleString()+" polygons · "+new Set(imported.flatMap(entry=>entry.bundle.classes.map(cls=>cls.id))).size+" classes"});
+      if(!accepted)return;
+      setArchiveBusy(true);setArchiveStatus("Preparing images for the library…");setArchiveProgress(0);
       let created:Awaited<ReturnType<typeof importImageFiles>>["imported"]=[];
       if(unmatched.length){
         const files=unmatched.map(entry=>new File([entry.original!],entry.imageName,{type:entry.original!.type||"image/jpeg"}));
-        const result=await importImageFiles(image.projectId,image.datasetId,files);
+        const result=await importImageFiles(image.projectId,image.datasetId,files,(completed,total,saved)=>{setArchiveStatus("Saving image "+completed.toLocaleString()+" of "+total.toLocaleString()+" · "+saved.toLocaleString()+" saved");setArchiveProgress(total?Math.round(completed/total*100):null);});
         if(result.rejected.length)throw new Error("Could not import "+result.rejected.length+" archive image(s): "+result.rejected.slice(0,3).map(item=>item.name+" — "+item.reason).join("; "));
         created=result.imported;
       }
@@ -1134,16 +1152,20 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
       const allMatches=[...matches,...unmatched.flatMap(entry=>{const target=createdByName.get(entry.imageName.toLowerCase());return target?[{entry,target}]:[];})];
       if(allMatches.length!==imported.length)throw new Error("Not all archive images could be matched after import. Imported image files were retained; annotations were not applied.");
       const classMap=new Map(classes.map(item=>[item.id,item]));allMatches.forEach(({entry})=>entry.bundle.classes.forEach(item=>{if(!classMap.has(item.id))classMap.set(item.id,item);}));
-      const sharedClasses=[...classMap.values()];
+      const sharedClasses=ensureUniqueClassColors([...classMap.values()]);
       const records=allMatches.map(({entry,target})=>({id:target.id,imageId:target.id,projectId:image.projectId,width:target.width,height:target.height,classes:sharedClasses,instances:entry.bundle.instances,vectorObjects:entry.bundle.annotations,updatedAt:Date.now()} satisfies AnnotationRecord));
-      await saveAnnotations(records,image.projectId);await saveProjectClasses(image.projectId,sharedClasses);await Promise.all(allMatches.filter(({entry})=>entry.split).map(({entry,target})=>updateDatasetImageSplit(image.datasetId,target.id,entry.split!)));
+      setArchiveStatus("Saving annotations and class metadata…");setArchiveProgress(null);
+      for(let offset=0;offset<records.length;offset+=100){await saveAnnotations(records.slice(offset,offset+100),image.projectId);setArchiveStatus("Saving annotations "+Math.min(offset+100,records.length).toLocaleString()+" of "+records.length.toLocaleString()+"…");}
+      await saveProjectClasses(image.projectId,sharedClasses);
+      setArchiveStatus("Applying train / validation / test splits…");
+      for(let offset=0;offset<allMatches.length;offset+=50){await Promise.all(allMatches.slice(offset,offset+50).filter(({entry})=>entry.split).map(({entry,target})=>updateDatasetImageSplit(image.datasetId,target.id,entry.split!)));}
       await onImagesImported?.();
       const currentMatch=allMatches.find(({target})=>target.id===image.id);
       if(currentMatch){setClasses(sharedClasses);setInstances(currentMatch.entry.bundle.instances);setActiveClassId(currentMatch.entry.bundle.classes[0]?.id??sharedClasses[0]?.id??DEFAULT_CLASS.id);updateAnnotations(currentMatch.entry.bundle.annotations);setSelectedId(null);}
       setSaveMessage("IMPORTED "+allMatches.length+" IMAGE ANNOTATIONS · SAVED");
       setError("");
     }catch(reason){setError(reason instanceof Error?reason.message:"Could not import dataset archive.");}
-    finally{setArchiveBusy(false);event.target.value="";}
+    finally{setArchiveBusy(false);setArchiveProgress(null);setDatasetImportConfirm(null);event.target.value="";}
   }
   useEffect(()=>{if(!showPreview)return;let active=true;let url="";getOriginalImage(image.id).then(blob=>{if(blob&&active){url=URL.createObjectURL(blob);setPreviewUrl(url);}}).catch(()=>setPreviewUrl(""));return()=>{active=false;if(url)URL.revokeObjectURL(url);setPreviewUrl("");};},[showPreview,image.id]);
   function exportMasks(){
