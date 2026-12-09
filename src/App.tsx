@@ -335,7 +335,9 @@ function DashboardApp() {
       if (names.some(name => existing.has(name))) throw new Error("Some filenames already exist in this dataset. Remove duplicates or import into an empty dataset.");
       if (!window.confirm("Import " + entries.length + " images with their YOLO segmentation polygons and classes into “" + dataset.name + "”?")) return;
       const files = entries.map(entry => new File([entry.original!], entry.imageName, { type: entry.original!.type || "image/jpeg" }));
-      const result = await importImageFiles(project.id, dataset.id, files);
+      const result = await importImageFiles(project.id, dataset.id, files, (completed, total, saved) => {
+        setNotice("Preparing image " + completed.toLocaleString() + " of " + total.toLocaleString() + " · " + saved.toLocaleString() + " saved");
+      });
       if (result.rejected.length || result.imported.length !== entries.length) {
         throw new Error("Some archive images could not be added: " + result.rejected.slice(0, 4).map(item => item.name + " — " + item.reason).join("; "));
       }
