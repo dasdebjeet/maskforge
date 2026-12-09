@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Hand, Minus, Plus, Redo2, RotateCcw, Save, Trash2, Check, Pencil, Undo2, Pentagon, MousePointer2, Spline, Square, Circle, CircleDashed, Brush, Eraser, Download, FileUp, FileDown, ScanEye, Sparkles, Maximize2, Minimize2, X, LoaderCircle } from "lucide-react";
 import { importImageFiles } from "../datasets/imageIngestion";
-import { deleteProjectClassData, mergeProjectClassData, getAnnotation, getImagesForProject, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses } from "../../storage/database";
+import { deleteProjectClassData, mergeProjectClassData, getAnnotation, getImagesForProject, getOriginalImage, getProject, saveAnnotation, saveAnnotations, saveProjectClasses, updateDatasetImageSplit } from "../../storage/database";
 import { findTopmostVectorAt, moveVectorVertex, rasterizeVectorAnnotations, vectorizeBinaryMask } from "./vectorOperations";
 import { getVectorBounds, translateVectorAnnotation, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 import type { AnnotationClass, AnnotationInstance, AnnotationRecord, ImportedImage, RasterMaskAnnotation, StoredAnnotationRecord } from "../datasets/types";
@@ -1141,7 +1141,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
       const classMap=new Map(classes.map(item=>[item.id,item]));allMatches.forEach(({entry})=>entry.bundle.classes.forEach(item=>{if(!classMap.has(item.id))classMap.set(item.id,item);}));
       const sharedClasses=[...classMap.values()];
       const records=allMatches.map(({entry,target})=>({id:target.id,imageId:target.id,projectId:image.projectId,width:target.width,height:target.height,classes:sharedClasses,instances:entry.bundle.instances,vectorObjects:entry.bundle.annotations,updatedAt:Date.now()} satisfies AnnotationRecord));
-      await saveAnnotations(records,image.projectId);await saveProjectClasses(image.projectId,sharedClasses);
+      await saveAnnotations(records,image.projectId);await saveProjectClasses(image.projectId,sharedClasses);await Promise.all(allMatches.filter(({entry})=>entry.split).map(({entry,target})=>updateDatasetImageSplit(image.datasetId,target.id,entry.split!)));
       await onImagesImported?.();
       const currentMatch=allMatches.find(({target})=>target.id===image.id);
       if(currentMatch){setClasses(sharedClasses);setInstances(currentMatch.entry.bundle.instances);setActiveClassId(currentMatch.entry.bundle.classes[0]?.id??sharedClasses[0]?.id??DEFAULT_CLASS.id);updateAnnotations(currentMatch.entry.bundle.annotations);setSelectedId(null);}
