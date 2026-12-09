@@ -1,5 +1,6 @@
 import type { AnnotationClass, AnnotationInstance } from "../datasets/types";
 import { importAnnotationFile } from "./annotationFormats";
+import { ensureUniqueClassColors } from "./classColors";
 import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type VectorGeometry, type VectorPoint } from "./vectorGeometry";
 
 export type DatasetFormat = "maskforge" | "csv" | "yolo-detection" | "yolo-segmentation" | "coco" | "pascal-voc" | "labelme" | "cvat" | "supervisely";
@@ -475,7 +476,12 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   const archiveImages=[...files].filter(([name])=>/\.(jpg|jpeg|png|webp|bmp|avif|tif|tiff)$/i.test(name));
   const verified:ImportedDatasetItem[]=[];
   for(const entry of result){const match=archiveImages.find(([name])=>baseName(name).toLowerCase()===entry.imageName.toLowerCase());if(match){const digest=await sha256Bytes(match[1]);if(entry.sourceHash&&entry.sourceHash!==digest)throw new Error("The maskforge metadata checksum does not match the archived image "+entry.imageName+".");const splitMatch=match[0].match(/(?:^|\/)images\/(train|val|valid|validation|test)\//i);const split=splitMatch?(splitMatch[1].toLowerCase()==="train"?"train":splitMatch[1].toLowerCase()==="test"?"test":"validation"):undefined;const ext=match[0].split(".").pop()?.toLowerCase();const mime=ext==="png"?"image/png":ext==="webp"?"image/webp":ext==="bmp"?"image/bmp":ext==="avif"?"image/avif":"image/jpeg";verified.push({...entry,sourceHash:digest,original:new Blob([blobPart(match[1])],{type:mime}),split});}else verified.push(entry);}
-  return verified;
+  const canonicalClasses = ensureUniqueClassColors([...new Map(verified.flatMap(entry => entry.bundle.classes).map(item => [item.id, item])).values()]);
+  const colorsById = new Map(canonicalClasses.map(item => [item.id, item.color]));
+  return verified.map(entry => ({
+    ...entry,
+    bundle: { ...entry.bundle, classes: entry.bundle.classes.map(item => ({ ...item, color: colorsById.get(item.id) ?? item.color })) }
+  }));
 }
 
 export async function importSingleImageDatasetFormat(files: File[], format: DatasetFormat, current: { annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] }, image: { name: string; width: number; height: number; original: Blob }): Promise<{ annotations: VectorAnnotation[]; classes: AnnotationClass[]; instances: AnnotationInstance[] }> {
