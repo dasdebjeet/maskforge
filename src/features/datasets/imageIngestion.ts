@@ -21,24 +21,44 @@ async function createThumbnail(file: File): Promise<{ blob: Blob; width: number;
   return { blob, width, height };
 }
 
-export async function importImageFiles(projectId: string, datasetId: string, files: File[]): Promise<ImportResult> {
+export async function importImageFiles(
+  projectId: string,
+  datasetId: string,
+  files: File[],
+  onProgress?: (completed: number, total: number, saved: number) => void,
+): Promise<ImportResult> {
   const imported: ImageRecord[] = [];
   const rejected: RejectedFile[] = [];
-  for (const file of files) {
+  const batch: ImageRecord[] = [];
+  let saved = 0;
+  const batchSize = 40;
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index];
     if (!ACCEPTED_IMAGE_TYPES.has(file.type)) { rejected.push({ name: file.name, reason: "Unsupported image format." }); continue; }
     if (!file.size) { rejected.push({ name: file.name, reason: "The file is empty." }); continue; }
     if (file.size > MAX_IMAGE_SIZE_BYTES) { rejected.push({ name: file.name, reason: "Exceeds the 25 MB per-image limit." }); continue; }
     try {
       const preview = await createThumbnail(file);
-      imported.push({
+      const image: ImageRecord = {
         id: crypto.randomUUID(), projectId, datasetId, name: file.name, mimeType: file.type,
         size: file.size, width: preview.width, height: preview.height, createdAt: Date.now(),
         original: file, thumbnail: preview.blob,
-      });
+      };
+      imported.push(image);
+      batch.push(image);
     } catch {
       rejected.push({ name: file.name, reason: "The browser could not decode this image." });
     }
+    if (batch.length >= batchSize || index === files.length - 1) {
+      await saveImages(batch.splice(0, batch.length));
+      saved = imported.length;
+    }
+    onProgress?.(index + 1, files.length, saved);
   }
-  await saveImages(imported);
+  if (batch.length) {
+    await saveImages(batch);
+    saved = imported.length;
+  }
+  onProgress?.(files.length, files.length, saved);
   return { imported, rejected };
 }
