@@ -318,12 +318,15 @@ export function StandaloneAnnotate() {
         if (!target) throw new Error("Could not match imported image " + entry.imageName + " to its annotations.");
         return { id: target.id, projectId: QUICK_PROJECT_ID, imageId: target.id, width: target.width, height: target.height, classes: sharedClasses, instances: entry.bundle.instances, vectorObjects: entry.bundle.annotations, updatedAt: Date.now() } satisfies AnnotationRecord;
       });
-      await saveAnnotations(records, QUICK_PROJECT_ID);
+      for (let offset = 0; offset < records.length; offset += 100) await saveAnnotations(records.slice(offset, offset + 100), QUICK_PROJECT_ID);
       await saveProjectClasses(QUICK_PROJECT_ID, sharedClasses);
-      await Promise.all(entries.filter(entry => entry.split).map(entry => {
-        const target = importedByName.get(entry.imageName.toLowerCase());
-        return target ? updateDatasetImageSplit(QUICK_DATASET_ID, target.id, entry.split!) : Promise.resolve();
-      }));
+      const splitEntries = entries.filter(entry => entry.split);
+      for (let offset = 0; offset < splitEntries.length; offset += 50) {
+        await Promise.all(splitEntries.slice(offset, offset + 50).map(entry => {
+          const target = importedByName.get(entry.imageName.toLowerCase());
+          return target ? updateDatasetImageSplit(QUICK_DATASET_ID, target.id, entry.split!) : Promise.resolve();
+        }));
+      }
       const nextDataset = { ...dataset, imageCount: dataset.imageCount + result.imported.length, updatedAt: Date.now() };
       await saveDataset(nextDataset);
       setDataset(nextDataset);
