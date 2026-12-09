@@ -321,6 +321,7 @@ export function StandaloneAnnotate() {
       <AnnotationCanvas
         image={activeImage}
         images={images}
+        onImagesImported={async () => { await refreshImages(); const stored = await getImages(); const count = stored.filter(item => (item.datasetIds ?? [item.datasetId]).includes(QUICK_DATASET_ID)).length; if (dataset) { const next = { ...dataset, imageCount: count, updatedAt: Date.now() }; await saveDataset(next); setDataset(next); } }}
         onNavigate={image => { writeImageRoute(image, true); setActiveImage(image); }}
         onClose={closeEditor}
         backLabel="Back to images"
