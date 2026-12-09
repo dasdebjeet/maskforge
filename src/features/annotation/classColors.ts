@@ -30,13 +30,22 @@ export function getUniqueClassColor(classes: AnnotationClass[]): string {
   return nextPaletteColor(usedColors);
 }
 
-/** Preserve valid existing colors, replacing missing or duplicate colors deterministically. */
+/** Preserve existing unique colors and deterministically replace missing or duplicate colors. */
 export function ensureUniqueClassColors(classes: AnnotationClass[]): AnnotationClass[] {
-  const usedColors = new Set<string>();
-  return classes.map(item => {
+  const firstColorOwner = new Map<string, number>();
+  classes.forEach((item, index) => {
+    const color = typeof item.color === "string" ? item.color.trim().toLowerCase() : "";
+    if (/^#[0-9a-f]{6}$/.test(color) && !firstColorOwner.has(color)) firstColorOwner.set(color, index);
+  });
+
+  // Reserve all first-occurrence colors before generating replacements so no valid
+  // color later in the list is accidentally displaced by an earlier duplicate.
+  const usedColors = new Set(firstColorOwner.keys());
+  return classes.map((item, index) => {
     const normalized = typeof item.color === "string" ? item.color.trim().toLowerCase() : "";
-    const valid = /^#[0-9a-f]{6}$/.test(normalized);
-    const color = valid && !usedColors.has(normalized) ? normalized : nextPaletteColor(usedColors);
+    const color = firstColorOwner.get(normalized) === index
+      ? normalized
+      : nextPaletteColor(usedColors);
     usedColors.add(color);
     return color === item.color ? item : { ...item, color };
   });
