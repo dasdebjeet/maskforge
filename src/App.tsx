@@ -349,12 +349,15 @@ function DashboardApp() {
         if (!target) throw new Error("Could not match imported image " + entry.imageName + " to its annotations.");
         return { id: target.id, projectId: project.id, imageId: target.id, width: target.width, height: target.height, classes: sharedClasses, instances: entry.bundle.instances, vectorObjects: entry.bundle.annotations, updatedAt: Date.now() } satisfies AnnotationRecord;
       });
-      await saveAnnotations(records, project.id);
+      for (let offset = 0; offset < records.length; offset += 100) await saveAnnotations(records.slice(offset, offset + 100), project.id);
       await saveProjectClasses(project.id, sharedClasses);
-      await Promise.all(entries.filter(entry => entry.split).map(entry => {
-        const target = importedByName.get(entry.imageName.toLowerCase());
-        return target ? updateDatasetImageSplit(dataset.id, target.id, entry.split!) : Promise.resolve();
-      }));
+      const splitEntries = entries.filter(entry => entry.split);
+      for (let offset = 0; offset < splitEntries.length; offset += 50) {
+        await Promise.all(splitEntries.slice(offset, offset + 50).map(entry => {
+          const target = importedByName.get(entry.imageName.toLowerCase());
+          return target ? updateDatasetImageSplit(dataset.id, target.id, entry.split!) : Promise.resolve();
+        }));
+      }
       await saveDataset({ ...dataset, imageCount: dataset.imageCount + result.imported.length, updatedAt: Date.now() });
       await refreshWorkspace();
       setNotice("Imported " + result.imported.length + " images, " + records.reduce((sum, record) => sum + (record.vectorObjects?.length ?? 0), 0) + " polygons, and " + sharedClasses.length + " classes into “" + dataset.name + "”. Train/validation/test splits were preserved.");
