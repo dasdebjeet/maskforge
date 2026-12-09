@@ -4,9 +4,10 @@ import {
   Command, Database, FileImage, FolderKanban, Grid2X2, ImagePlus, Layers3,
   Plus, Search, Settings2, Sparkles, Upload, X,
 } from "lucide-react";
-import { getDatasets, getImages, getProjects, getProjectDatasetLinks, getStorageEstimate, saveDataset, saveProject } from "./storage/database";
+import { getDatasets, getImages, getProjects, getProjectDatasetLinks, getStorageEstimate, saveAnnotations, saveDataset, saveProject, saveProjectClasses, updateDatasetImageSplit } from "./storage/database";
 import { importImageFiles } from "./features/datasets/imageIngestion";
-import type { DatasetRecord, ImportedImage, ProjectDatasetLink, ProjectRecord, RejectedFile } from "./features/datasets/types";
+import type { AnnotationRecord, DatasetRecord, ImportedImage, ProjectDatasetLink, ProjectRecord, RejectedFile } from "./features/datasets/types";
+import { importDatasetArchive } from "./features/annotation/datasetArchiveFormats";
 import { AnnotationCanvas } from "./features/annotation/AnnotationCanvas";
 import { ProjectManagement } from "./features/projects/ProjectManagement";
 import { ProjectImageLibrary } from "./features/projects/ProjectImageLibrary";
@@ -132,6 +133,7 @@ function DashboardApp() {
   const [storageQuota, setStorageQuota] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const libraryFileRef = useRef<HTMLInputElement>(null);
+  const datasetArchiveRef = useRef<HTMLInputElement>(null);
   function startGuidedSetup(projectId: string, step = 1) {
     setSelectedProjectId(projectId);
     setGuidedProjectId(projectId);
@@ -306,6 +308,67 @@ function DashboardApp() {
     }
   }
 
+  async function handleYoloDatasetArchive(fileList: FileList | null) {
+    const file = fileList?.[0];
+    if (!file || isImporting) return;
+    const project = selectedProject;
+    if (!project) {
+      setNotice("Create or select a project before importing a YOLO dataset.");
+      return;
+    }
+    const dataset = datasets.find(item => (item.projectIds ?? (item.projectId ? [item.projectId] : [])).includes(project.id));
+    if (!dataset) {
+      setNotice("This project has no dataset yet. Create a dataset before importing a YOLO archive.");
+      return;
+    }
+    setIsImporting(true);
+    setNotice("Reading YOLO segmentation archive…");
+    setRejectedFiles([]);
+    try {
+      const entries = await importDatasetArchive(file, "yolo-segmentation");
+      if (!entries.length || entries.some(entry => !(entry.original instanceof Blob))) {
+        throw new Error("This ZIP must contain images/, labels/, and data.yaml for a complete YOLO segmentation import.");
+      }
+      const names = entries.map(entry => entry.imageName.toLowerCase());
+      if (new Set(names).size !== names.length) throw new Error("The archive contains duplicate image filenames.");
+      const existing = new Set(images.filter(image => (image.datasetIds ?? [image.datasetId]).includes(dataset.id)).map(image => image.name.split("/").pop()?.toLowerCase() ?? image.name.toLowerCase()));
+      if (names.some(name => existing.has(name))) throw new Error("Some filenames already exist in this dataset. Remove duplicates or import into an empty dataset.");
+      if (!window.confirm("Import " + entries.length + " images with their YOLO segmentation polygons and classes into “" + dataset.name + "”?")) return;
+      const files = entries.map(entry => new File([entry.original!], entry.imageName, { type: entry.original!.type || "image/jpeg" }));
+      const result = await importImageFiles(project.id, dataset.id, files, (completed, total, saved) => {
+        setNotice("Preparing image " + completed.toLocaleString() + " of " + total.toLocaleString() + " · " + saved.toLocaleString() + " saved");
+      });
+      if (result.rejected.length || result.imported.length !== entries.length) {
+        throw new Error("Some archive images could not be added: " + result.rejected.slice(0, 4).map(item => item.name + " — " + item.reason).join("; "));
+      }
+      const importedByName = new Map(result.imported.map(item => [item.name.toLowerCase(), item]));
+      const classMap = new Map(entries.flatMap(entry => entry.bundle.classes).map(cls => [cls.id, cls]));
+      const sharedClasses = [...classMap.values()].sort((a, b) => a.value - b.value);
+      const records = entries.map(entry => {
+        const target = importedByName.get(entry.imageName.toLowerCase());
+        if (!target) throw new Error("Could not match imported image " + entry.imageName + " to its annotations.");
+        return { id: target.id, projectId: project.id, imageId: target.id, width: target.width, height: target.height, classes: sharedClasses, instances: entry.bundle.instances, vectorObjects: entry.bundle.annotations, updatedAt: Date.now() } satisfies AnnotationRecord;
+      });
+      for (let offset = 0; offset < records.length; offset += 100) await saveAnnotations(records.slice(offset, offset + 100), project.id);
+      await saveProjectClasses(project.id, sharedClasses);
+      const splitEntries = entries.filter(entry => entry.split);
+      for (let offset = 0; offset < splitEntries.length; offset += 50) {
+        await Promise.all(splitEntries.slice(offset, offset + 50).map(entry => {
+          const target = importedByName.get(entry.imageName.toLowerCase());
+          return target ? updateDatasetImageSplit(dataset.id, target.id, entry.split!) : Promise.resolve();
+        }));
+      }
+      await saveDataset({ ...dataset, imageCount: dataset.imageCount + result.imported.length, updatedAt: Date.now() });
+      await refreshWorkspace();
+      setNotice("Imported " + result.imported.length + " images, " + records.reduce((sum, record) => sum + (record.vectorObjects?.length ?? 0), 0) + " polygons, and " + sharedClasses.length + " classes into “" + dataset.name + "”. Train/validation/test splits were preserved.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "YOLO segmentation dataset import failed.");
+    } finally {
+      setIsImporting(false);
+      if (datasetArchiveRef.current) datasetArchiveRef.current.value = "";
+    }
+  }
+
   async function handleFiles(fileList: FileList | null) {
     if (!fileList?.length) return;
     setIsImporting(true);
@@ -380,6 +443,7 @@ function DashboardApp() {
               links={projectDatasetLinks}
               isImporting={isImporting}
               onImportImages={() => libraryFileRef.current?.click()}
+              onImportYoloDataset={() => datasetArchiveRef.current?.click()}
               onOpenImage={(image) => {
                 const datasetId = (image.datasetIds ?? [image.datasetId]).find(id => selectedDatasetIds.includes(id));
                 if (!datasetId || !selectedProjectId) return;
@@ -436,6 +500,7 @@ function DashboardApp() {
           {notice && <div className="notice" role="status"><Check size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
           <input ref={fileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={(event) => void handleFiles(event.target.files)} />
           <input ref={libraryFileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={(event) => void handleLibraryFiles(event.target.files)} />
+          <input ref={datasetArchiveRef} className="visually-hidden" type="file" accept=".zip,application/zip" onChange={(event) => void handleYoloDatasetArchive(event.target.files)} />
           <footer className="footer"><span>maskforge <i>©</i> 2026</span><span>BUILT FOR PIXEL-PERFECT WORK <span className="footer-star">✳</span></span><span>LOCAL-FIRST BY DESIGN</span></footer>
         </div>
       </main>
