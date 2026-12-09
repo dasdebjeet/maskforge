@@ -14,6 +14,7 @@ import { importDatasetArchive } from "../annotation/datasetArchiveFormats";
 import type { AnnotationRecord, DatasetRecord, ImportedImage, RejectedFile, StoredAnnotationRecord } from "../datasets/types";
 import { MemoryManager } from "./MemoryManager";
 import { ModelSetupModal } from "./ModelSetupModal";
+import { DatasetImportDialog } from "./DatasetImportDialog";
 
 const QUICK_PROJECT_ID = "maskforge-quick-annotations";
 const QUICK_DATASET_ID = "maskforge-quick-images";
@@ -109,6 +110,17 @@ export function StandaloneAnnotate() {
   const [selected, setSelected] = useState<string[]>([]);
   const [isReady, setIsReady] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [datasetImportDialog, setDatasetImportDialog] = useState<{ mode: "loading" | "confirm"; title: string; description: string; detail?: string; progress?: number | null } | null>(null);
+  const datasetImportConfirmResolver = useRef<((accepted: boolean) => void) | null>(null);
+  function requestDatasetImportConfirmation(details: { title: string; description: string; detail: string }) {
+    return new Promise<boolean>(resolve => { datasetImportConfirmResolver.current = resolve; setDatasetImportDialog({ mode: "confirm", ...details }); });
+  }
+  function resolveDatasetImportConfirmation(accepted: boolean) {
+    setDatasetImportDialog(current => current ? { ...current, mode: "loading", title: "Importing your dataset", description: "Saving images, annotations, classes, and dataset splits…", detail: "Please keep this tab open." } : null);
+    datasetImportConfirmResolver.current?.(accepted);
+    datasetImportConfirmResolver.current = null;
+    if (!accepted) setDatasetImportDialog(null);
+  }
   const [isDragging, setIsDragging] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -292,24 +304,27 @@ export function StandaloneAnnotate() {
     const file = fileList?.[0];
     if (!file || !dataset || isImporting) return;
     setIsImporting(true);
-    setNotice("Reading YOLO segmentation archive…");
+    setDatasetImportDialog({ mode: "loading", title: "Reading your dataset", description: "Unpacking the ZIP and preparing YOLO segmentation annotations…", detail: file.name, progress: null });
+    setNotice("");
     setRejectedFiles([]);
     try {
       const entries = await importDatasetArchive(file, "yolo-segmentation");
-      if (!entries.length || entries.some(entry => !(entry.original instanceof Blob))) {
-        throw new Error("This ZIP must contain images/, labels/, and data.yaml for a complete YOLO segmentation import.");
-      }
+      if (!entries.length || entries.some(entry => !(entry.original instanceof Blob))) throw new Error("This ZIP must contain images/, labels/, and data.yaml for a complete YOLO segmentation import.");
       const names = entries.map(entry => entry.imageName.toLowerCase());
       if (new Set(names).size !== names.length) throw new Error("The archive contains duplicate image filenames.");
       const existing = new Set(images.map(item => item.name.split("/").pop()?.toLowerCase() ?? item.name.toLowerCase()));
       if (names.some(name => existing.has(name))) throw new Error("Some filenames already exist in your library. Use a fresh image library or remove the duplicates before importing.");
-      const answer = window.confirm("Import " + entries.length + " images with their YOLO segmentation polygons and classes into your image library?");
-      if (!answer) return;
+      const polygonCount = entries.reduce((sum, entry) => sum + entry.bundle.annotations.length, 0);
+      const classCount = new Set(entries.flatMap(entry => entry.bundle.classes.map(cls => cls.id))).size;
+      setDatasetImportDialog(null);
+      const accepted = await requestDatasetImportConfirmation({ title: "Import YOLO segmentation dataset?", description: "MaskForge found "+entries.length.toLocaleString()+" images. Their segmentation polygons, classes, and train/validation/test assignments will be added to your image library.", detail: entries.length.toLocaleString()+" images · "+polygonCount.toLocaleString()+" polygons · "+classCount+" classes" });
+      if (!accepted) return;
+      setDatasetImportDialog({ mode: "loading", title: "Importing your dataset", description: "Preparing images and saving them to your library…", detail: "0 of "+entries.length.toLocaleString()+" images processed", progress: 0 });
       const files = entries.map(entry => new File([entry.original!], entry.imageName, { type: entry.original!.type || "image/jpeg" }));
-      const result = await importImageFiles(QUICK_PROJECT_ID, QUICK_DATASET_ID, files);
-      if (result.rejected.length || result.imported.length !== entries.length) {
-        throw new Error("Some archive images could not be added: " + result.rejected.slice(0, 4).map(item => item.name + " — " + item.reason).join("; "));
-      }
+      const result = await importImageFiles(QUICK_PROJECT_ID, QUICK_DATASET_ID, files, (completed, total, saved) => {
+        setDatasetImportDialog({ mode: "loading", title: "Importing your dataset", description: "Preparing and saving source images…", detail: completed.toLocaleString()+" of "+total.toLocaleString()+" processed · "+saved.toLocaleString()+" saved", progress: total ? Math.round(completed / total * 100) : null });
+      });
+      if (result.rejected.length || result.imported.length !== entries.length) throw new Error("Some archive images could not be added: " + result.rejected.slice(0, 4).map(item => item.name + " — " + item.reason).join("; "));
       const importedByName = new Map(result.imported.map(item => [item.name.toLowerCase(), item]));
       const classMap = new Map(entries.flatMap(entry => entry.bundle.classes).map(cls => [cls.id, cls]));
       const sharedClasses = [...classMap.values()].sort((a, b) => a.value - b.value);
@@ -318,24 +333,26 @@ export function StandaloneAnnotate() {
         if (!target) throw new Error("Could not match imported image " + entry.imageName + " to its annotations.");
         return { id: target.id, projectId: QUICK_PROJECT_ID, imageId: target.id, width: target.width, height: target.height, classes: sharedClasses, instances: entry.bundle.instances, vectorObjects: entry.bundle.annotations, updatedAt: Date.now() } satisfies AnnotationRecord;
       });
-      for (let offset = 0; offset < records.length; offset += 100) await saveAnnotations(records.slice(offset, offset + 100), QUICK_PROJECT_ID);
+      for (let offset = 0; offset < records.length; offset += 100) {
+        await saveAnnotations(records.slice(offset, offset + 100), QUICK_PROJECT_ID);
+        setDatasetImportDialog({ mode: "loading", title: "Saving annotations", description: "Writing segmentation polygons and class metadata…", detail: Math.min(offset + 100, records.length).toLocaleString()+" of "+records.length.toLocaleString()+" annotation records saved", progress: Math.round(Math.min(offset + 100, records.length) / records.length * 100) });
+      }
       await saveProjectClasses(QUICK_PROJECT_ID, sharedClasses);
       const splitEntries = entries.filter(entry => entry.split);
-      for (let offset = 0; offset < splitEntries.length; offset += 50) {
-        await Promise.all(splitEntries.slice(offset, offset + 50).map(entry => {
-          const target = importedByName.get(entry.imageName.toLowerCase());
-          return target ? updateDatasetImageSplit(QUICK_DATASET_ID, target.id, entry.split!) : Promise.resolve();
-        }));
-      }
+      for (let offset = 0; offset < splitEntries.length; offset += 50) await Promise.all(splitEntries.slice(offset, offset + 50).map(entry => {
+        const target = importedByName.get(entry.imageName.toLowerCase());
+        return target ? updateDatasetImageSplit(QUICK_DATASET_ID, target.id, entry.split!) : Promise.resolve();
+      }));
       const nextDataset = { ...dataset, imageCount: dataset.imageCount + result.imported.length, updatedAt: Date.now() };
       await saveDataset(nextDataset);
       setDataset(nextDataset);
       await refreshImages();
-      setNotice("Imported " + result.imported.length + " images, " + records.reduce((sum, record) => sum + (record.vectorObjects?.length ?? 0), 0) + " polygons, and " + sharedClasses.length + " classes. Train/validation/test splits were preserved.");
+      setNotice("Imported " + result.imported.length + " images, " + polygonCount + " polygons, and " + sharedClasses.length + " classes. Train/validation/test splits were preserved.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "YOLO segmentation dataset import failed.");
     } finally {
       setIsImporting(false);
+      setDatasetImportDialog(null);
       if (datasetArchiveRef.current) datasetArchiveRef.current.value = "";
     }
   }
@@ -482,6 +499,7 @@ export function StandaloneAnnotate() {
       <input ref={datasetArchiveRef} className="visually-hidden" type="file" accept=".zip,application/zip" onChange={event => void handleYoloDatasetArchive(event.target.files)}/>
     </div>
 
+    {datasetImportDialog && <DatasetImportDialog mode={datasetImportDialog.mode} title={datasetImportDialog.title} description={datasetImportDialog.description} detail={datasetImportDialog.detail} progress={datasetImportDialog.progress} onConfirm={() => resolveDatasetImportConfirmation(true)} onCancel={() => resolveDatasetImportConfirmation(false)} />}
     {isDragging && <div className="standalone-drag-overlay" aria-hidden="true"><div><CloudUpload size={34}/><strong>Drop images to add them</strong><span>They’ll appear in your image library</span></div></div>}
 
     <MemoryManager imageBytes={totalImageBytes} imageCount={images.length} />
