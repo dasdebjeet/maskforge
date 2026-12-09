@@ -495,6 +495,7 @@ function DashboardApp() {
           {notice && <div className="notice" role="status"><Check size={15} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={14} /></button></div>}
           <input ref={fileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={(event) => void handleFiles(event.target.files)} />
           <input ref={libraryFileRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" multiple onChange={(event) => void handleLibraryFiles(event.target.files)} />
+          <input ref={datasetArchiveRef} className="visually-hidden" type="file" accept=".zip,application/zip" onChange={(event) => void handleYoloDatasetArchive(event.target.files)} />
           <footer className="footer"><span>maskforge <i>©</i> 2026</span><span>BUILT FOR PIXEL-PERFECT WORK <span className="footer-star">✳</span></span><span>LOCAL-FIRST BY DESIGN</span></footer>
         </div>
       </main>
