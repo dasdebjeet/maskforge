@@ -4,7 +4,7 @@ import { getVectorBounds, validateVectorAnnotation, type VectorAnnotation, type 
 
 export type DatasetFormat = "maskforge" | "csv" | "yolo-detection" | "yolo-segmentation" | "coco" | "pascal-voc" | "labelme" | "cvat" | "supervisely";
 export type DatasetImage = { id:string; name:string; width:number; height:number; mimeType:string; original:Blob; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
-export type ImportedDatasetItem = { imageName:string; width:number; height:number; sourceHash?:string; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
+export type ImportedDatasetItem = { imageName:string; width:number; height:number; sourceHash?:string; original?:Blob; split?:"train"|"validation"|"test"; bundle:{annotations:VectorAnnotation[];classes:AnnotationClass[];instances:AnnotationInstance[]} };
 type ZipEntry = { name:string; data:Uint8Array };
 const encoder = new TextEncoder();
 const blobPart = (bytes:Uint8Array):ArrayBuffer => bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength) as ArrayBuffer;
@@ -474,7 +474,7 @@ export async function importDatasetArchive(file:File,format:DatasetFormat):Promi
   if(sidecar){const exact=readmaskforgeBundle(JSON.parse(decoder.decode(sidecar[1])) as Record<string,unknown>);if(exact.length)result=exact;}
   const archiveImages=[...files].filter(([name])=>/\.(jpg|jpeg|png|webp|bmp|avif|tif|tiff)$/i.test(name));
   const verified:ImportedDatasetItem[]=[];
-  for(const entry of result){const match=archiveImages.find(([name])=>baseName(name).toLowerCase()===entry.imageName.toLowerCase());if(match){const digest=await sha256Bytes(match[1]);if(entry.sourceHash&&entry.sourceHash!==digest)throw new Error("The maskforge metadata checksum does not match the archived image "+entry.imageName+".");verified.push({...entry,sourceHash:digest});}else verified.push(entry);}
+  for(const entry of result){const match=archiveImages.find(([name])=>baseName(name).toLowerCase()===entry.imageName.toLowerCase());if(match){const digest=await sha256Bytes(match[1]);if(entry.sourceHash&&entry.sourceHash!==digest)throw new Error("The maskforge metadata checksum does not match the archived image "+entry.imageName+".");const splitMatch=match[0].match(/(?:^|\/)images\/(train|val|valid|validation|test)\//i);const split=splitMatch?(splitMatch[1].toLowerCase()==="train"?"train":splitMatch[1].toLowerCase()==="test"?"test":"validation"):undefined;const ext=match[0].split(".").pop()?.toLowerCase();const mime=ext==="png"?"image/png":ext==="webp"?"image/webp":ext==="bmp"?"image/bmp":ext==="avif"?"image/avif":"image/jpeg";verified.push({...entry,sourceHash:digest,original:new Blob([blobPart(match[1])],{type:mime}),split});}else verified.push(entry);}
   return verified;
 }
 
