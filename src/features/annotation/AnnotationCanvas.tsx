@@ -1122,7 +1122,7 @@ export function AnnotationCanvas({ image, images, onNavigate, onClose, onImagesI
   async function handleDatasetImport(event:ChangeEvent<HTMLInputElement>){
     const file=event.target.files?.[0];if(!file)return;setArchiveBusy(true);setShowImportProgress(true);setArchiveStatus("Reading and unpacking dataset archive…");setArchiveProgress(null);setError("");
     try{
-      const imported=await importDatasetArchive(file,datasetImportFormat);
+      const imported=await importDatasetArchive(file,datasetImportFormat,(completed,total)=>{setArchiveStatus("Inspecting image "+completed.toLocaleString()+" of "+total.toLocaleString()+" in small batches…");setArchiveProgress(total?Math.round(completed/total*100):null);});
       setArchiveStatus("Checking images, labels, and class metadata…");
       const byName=new Map(images.map(item=>[item.name.split("/").pop()?.toLowerCase()??item.name.toLowerCase(),item]));
       if(byName.size!==images.length)throw new Error("The selected dataset contains duplicate image filenames; resolve duplicates before importing.");
