@@ -267,7 +267,9 @@ export function StandaloneAnnotate() {
     setNotice("");
     setRejectedFiles([]);
     try {
-      const result = await importImageFiles(QUICK_PROJECT_ID, QUICK_DATASET_ID, files);
+      const result = await importImageFiles(QUICK_PROJECT_ID, QUICK_DATASET_ID, files, (completed, total, saved) => {
+        setNotice("Preparing image " + completed.toLocaleString() + " of " + total.toLocaleString() + " · " + saved.toLocaleString() + " saved");
+      });
       if (result.imported.length) {
         const nextDataset = { ...dataset, imageCount: dataset.imageCount + result.imported.length };
         await saveDataset(nextDataset);
