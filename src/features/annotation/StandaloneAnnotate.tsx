@@ -321,6 +321,7 @@ export function StandaloneAnnotate() {
       <AnnotationCanvas
         image={activeImage}
         images={images}
+        onImagesImported={refreshImages}
         onNavigate={image => { writeImageRoute(image, true); setActiveImage(image); }}
         onClose={closeEditor}
         backLabel="Back to images"
